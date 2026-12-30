@@ -89,6 +89,7 @@ struct PageRayon: View {
                     Lignes(la) { LigneDocument(espace: espace, document: $0) }
                 }
             }
+            .basLibre()
         }
     }
 }

@@ -136,6 +136,7 @@ actor SourceDEssai: Source {
 @MainActor final class AppareilDEssai: Appareil {
     var devant: [Cliche] = []
     var lent = false
+    var seul = false
     /// Tout ce qui est devant tient sur une seule photo.
     var ensemble = false
     private var retenu: CheckedContinuation<Void, Never>?

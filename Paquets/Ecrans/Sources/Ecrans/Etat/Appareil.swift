@@ -6,6 +6,8 @@ public protocol Appareil: AnyObject {
     /// Faux si l'iPhone le refuse.
     func ouvrir() async -> Bool
     func fermer()
+    /// La photo part toute seule quand le papier ne bouge plus.
+    var seul: Bool { get }
     /// Combien de papiers sont nets dans le viseur, à chaque changement.
     func voir(_ sujet: Sujet) -> AsyncStream<Int>
     func prendre(_ sujet: Sujet) async -> [Cliche]

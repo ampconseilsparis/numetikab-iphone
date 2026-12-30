@@ -122,13 +122,15 @@ public final class Espace {
     var permis: Bool?
     /// Le message qu'il vient de toucher : sa page s'ouvre dès que c'est possible.
     @ObservationIgnored var touche: (avis: Avis, photo: Bool)?
+    /// Ce qu'il a demandé depuis l'icône, Siri ou le bouton Action.
+    @ObservationIgnored var raccourci: Raccourci?
     /// L'adresse que le cabinet connaît déjà.
     @ObservationIgnored var adresse: AdresseIphone?
     @ObservationIgnored var adresseDonnee: AdresseIphone?
     /// L'heure où il a quitté l'application. Vide tant qu'il est dedans.
     @ObservationIgnored var sortie: Date?
 
-    enum Tache: Hashable { case mot, regard, viseur, suivi(Papier.ID), fiche, reprise, rappel }
+    enum Tache: Hashable { case mot, regard, viseur, declic, suivi(Papier.ID), fiche, reprise, rappel }
 
     public init(
         source: any Source, appareil: any Appareil, services: Services, reserve: Reserve? = nil, porte: Porte = .mail, revient: Bool = false,
@@ -294,6 +296,7 @@ public final class Espace {
     /// Referme la lampe et ramène la feuille.
     func eteindre() {
         taches[.viseur]?.cancel()
+        taches[.declic]?.cancel()
         if lampe == .prise { appareil.fermer() }
         withAnimation(mouvement(.glisse)) { lampe = nil }
         mot = nil

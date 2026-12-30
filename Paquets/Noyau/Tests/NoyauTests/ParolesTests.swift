@@ -140,11 +140,14 @@ struct ParolesTests {
         #expect(net(Paroles.viseur(.vise, nature: .facture)) == "Posez-la bien à plat.")
         #expect(net(Paroles.viseur(.vise, nature: .ticket)) == "Posez-le bien à plat.")
         #expect(net(Paroles.vois(4)) == "J’en vois 4, allez-y !")
+        #expect(net(Paroles.vois(4, seul: true)) == "J’en vois 4. Ne bougez plus.")
+        #expect(net(Paroles.jePrends(.facture)) == "Ne bougez plus, je la prends.")
+        #expect(net(Paroles.jePrends(.releve)) == "Ne bougez plus, je le prends.")
     }
 
     @Test func lesLignesDeLaListe() throws {
         let m = try Exemples.mois(), sous = { (id: String) in Textes.Factures.resume(m.fournisseurs.first { $0.id == id }!, mois: m.mois).replacing("\u{a0}", with: " ") }
-        #expect(sous("banque") == "Banque des Lilas, du 1er au 31 décembre")
+        #expect(sous("banque") == "Banque des Lilas, tout décembre")
         #expect(sous("primeurs") == "3 factures, les 4, 11 et 18 décembre")
         #expect(sous("froid") == "Le 12 décembre, par carte")
         #expect(sous("caisse") == "Tout décembre")

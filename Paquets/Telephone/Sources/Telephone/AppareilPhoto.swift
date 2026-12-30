@@ -20,6 +20,8 @@ public final class AppareilPhoto: Appareil {
 
     public init() {}
 
+    public var seul: Bool { true }
+
     public func ouvrir() async -> Bool {
         pris = []
         vus = []

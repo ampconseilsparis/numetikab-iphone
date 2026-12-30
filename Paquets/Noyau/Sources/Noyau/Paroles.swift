@@ -90,6 +90,9 @@ public enum Paroles {
         }
     }
 
+    /// L'anneau se remplit : la photo part toute seule.
+    public static func jePrends(_ n: Nature) -> Parole { Parole(t(n.estFeminin ? "Ne bougez plus, je la prends." : "Ne bougez plus, je le prends."), .yeux(.papier)) }
+
     // MARK: Plusieurs photos avant d'envoyer
 
     /// Un papier de plusieurs pages : laquelle montrer, et s'il en manque une.
@@ -124,7 +127,7 @@ public enum Paroles {
         return Parole(t(l.montant.map { "\(nom), \($0.complet)." } ?? "\(nom), c’est pris."), visage)
     }
     /// Plusieurs papiers côte à côte dans le viseur.
-    public static func vois(_ n: Int) -> Parole { Parole(t("J’en vois \(n), allez-y !"), .yeux(Regard(4, 4))) }
+    public static func vois(_ n: Int, seul: Bool = false) -> Parole { Parole(t(seul ? "J’en vois \(n). Ne bougez plus." : "J’en vois \(n), allez-y !"), .yeux(Regard(4, 4))) }
 
     /// Des photos prises, et pas encore envoyées.
     public static func enMain(_ n: Int) -> Parole {

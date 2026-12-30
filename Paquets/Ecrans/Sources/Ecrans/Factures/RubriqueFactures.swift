@@ -106,9 +106,7 @@ private struct LigneFournisseur: View {
     var body: some View {
         Button(action: ouvrir) {
             HStack(spacing: 13) {
-                DeuxBouts {
-                    NomEtSous(nom: fournisseur.nom, sous: Textes.Factures.resume(fournisseur, mois: mois))
-                } droite: {
+                NomMontantSous(nom: fournisseur.nom, sous: Textes.Factures.resume(fournisseur, mois: mois)) {
                     if let m = fournisseur.montantManquant { Somme(montant: m) }
                 }
                 Chevron()

@@ -28,8 +28,31 @@ extension Espace {
         suivreAvis()
     }
 
+    /// Ce qu'il peut demander sans ouvrir la liste : un appui long sur l'icône, Siri, le bouton Action.
+    public nonisolated enum Raccourci: String, Sendable { case photo, fichier, question }
+
+    public func prendre(_ r: Raccourci) {
+        raccourci = r
+        suivreAvis()
+    }
+
+    private func suivre(_ r: Raccourci) {
+        guard porte == .ouverte, etat == .pret, sortie == nil else { return }
+        raccourci = nil
+        guard !retient else { return }
+        if lampe != nil { eteindre() }
+        montrer(nil)
+        withAnimation(mouvement(.glisse)) { onglet = r == .question ? .questions : .factures }
+        switch r {
+        case .photo: photographier(.papier(nil))
+        case .fichier: choisir(.fichiers, pour: .papier(nil))
+        case .question: break
+        }
+    }
+
     /// Ouvre ce dont parle le message, une fois la porte passée et les papiers arrivés.
     func suivreAvis() {
+        if let r = raccourci { return suivre(r) }
         guard let (a, photo) = touche, porte == .ouverte, etat == .pret, sortie == nil else { return }
         if let id = a.societe, id != societe?.id {
             guard let autre = accueil?.societes.first(where: { $0.id == id }) else {

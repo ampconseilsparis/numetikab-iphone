@@ -71,7 +71,10 @@ struct ScenePhoto: View {
                 .frame(width: 66, height: 66)
                 .background(.white, in: .circle)
                 .padding(4.5)
-                .overlay { Circle().stroke(espace.prise.etape == .vise ? Color.jaune : .menthe, lineWidth: 4.5) }
+                .overlay {
+                    Circle().stroke(espace.prise.etape == .vise ? Color.jaune : .menthe.opacity(espace.prise.compte ? 0.28 : 1), lineWidth: 4.5)
+                    if espace.prise.compte { Anneau() }
+                }
                 .padding(4.5)
                 .contentShape(.circle)
         }
@@ -107,6 +110,20 @@ struct ScenePhoto: View {
         .frame(maxWidth: 118, alignment: .trailing)
         .frame(maxWidth: .infinity, alignment: .trailing)
         .transition(.opacity)
+    }
+}
+
+/// Il se remplit tant que le papier ne bouge pas. Plein, la photo part.
+private struct Anneau: View {
+    @Environment(\.pose) private var pose
+    @State private var plein = false
+
+    var body: some View {
+        Circle().trim(from: 0, to: pose ? 0.62 : plein ? 1 : 0)
+            .stroke(Color.menthe, style: StrokeStyle(lineWidth: 4.5, lineCap: .round))
+            .rotationEffect(.degrees(-90))
+            .onAppear { withAnimation(.linear(duration: DeclicSeul.compte)) { plein = true } }
+            .accessibilityHidden(true)
     }
 }
 

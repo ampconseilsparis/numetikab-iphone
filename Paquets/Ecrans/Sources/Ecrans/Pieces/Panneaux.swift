@@ -125,6 +125,9 @@ struct CoteACote<Boutons: View>: View {
 
 /// Le bas d'une page : les boutons restent sous le pouce, la liste s'efface derrière eux.
 extension View {
+    /// Une page sans bouton : elle s'efface avant la barre des rubriques.
+    func basLibre() -> some View { bas { Color.clear.frame(height: 0) } }
+
     func bas(@ViewBuilder _ boutons: () -> some View) -> some View {
         safeAreaInset(edge: .bottom, spacing: 0) {
             boutons().padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 10)

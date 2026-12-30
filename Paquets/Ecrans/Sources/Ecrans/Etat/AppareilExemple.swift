@@ -29,6 +29,8 @@ public final class AppareilExemple: Appareil {
     /// Pour montrer ce que dit l'application quand l'appareil photo est coupé, ou qu'une photo ne se lit pas.
     var coupe = false
     var flou = false
+    /// Dans la démonstration, c'est le client qui appuie.
+    public internal(set) var seul = false
     /// Et ce qu'elle dit d'un relevé du mois d'avant, ou du ticket Z d'un seul soir.
     enum Erreur { case autreMois, unSoir }
     var erreur: Erreur?

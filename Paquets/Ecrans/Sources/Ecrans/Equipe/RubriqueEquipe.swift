@@ -139,6 +139,7 @@ struct PageSalarie: View {
                 }
                 noter(s)
             }
+            .basLibre()
         }
     }
 
@@ -191,6 +192,7 @@ struct PageBulletins: View {
                     .accessibilityLabel(Textes.Papiers.partager(s.entier))
                 }
             }
+            .basLibre()
         }
     }
 }

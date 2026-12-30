@@ -143,9 +143,9 @@ extension Espace {
         let nature = natureVisee, floue = prise.refaire > 0, tas = prise.tas, pages = tas.last?.count ?? 0
         if prise.etape == .lit { return tas.count == 1 && pages > 1 ? Paroles.reunies(pages, nature) : Paroles.viseur(.lit, nature: nature) }
         if prise.etape == .net {
-            if prise.vus > 1 { return Paroles.vois(prise.vus) }
+            if prise.vus > 1 { return Paroles.vois(prise.vus, seul: prise.compte) }
             // Une fois la première prise, il dit plutôt ce qu'il vient de lire.
-            if tas.isEmpty, !floue { return Paroles.viseur(.net, nature: nature) }
+            if tas.isEmpty, !floue { return prise.compte ? Paroles.jePrends(nature) : Paroles.viseur(.net, nature: nature) }
         }
         if tas.isEmpty, !floue { return Paroles.viseur(.vise, nature: nature) }
         if let suite = prise.suite, !floue { return Paroles.montrez(page: suite ? pageSuivante : nil) }

@@ -127,7 +127,7 @@ public enum Textes {
         public static func achats(_ n: Int) -> String { Textes.nombre(n, "facture d’achat", "factures d’achat") }
         public static func voirAutres(_ n: Int) -> String { t(n > 1 ? "Voir les \(n) autres" : "Voir l’autre") }
 
-        /// Ce qu'il faut chercher : « Banque des Lilas, du 1er au 31 décembre », « 3 factures, les 4, 11 et 18 décembre ».
+        /// Ce qu'il faut chercher : « Banque des Lilas, tout décembre », « 3 factures, les 4, 11 et 18 décembre ».
         public static func resume(_ f: Fournisseur, mois: Int) -> String {
             let l = f.manquants, jours = l.compactMap(\.jour)
             if f.nature.duMois { return duMois(f, jours, mois: mois) }
@@ -144,13 +144,11 @@ public enum Textes {
             return t("les " + jours.dropLast().map(\.numero).joined(separator: ", ") + " et " + dernier.long)
         }
 
-        /// « du 1er au 31 décembre », « novembre et décembre », « depuis octobre »
+        /// « tout décembre », « novembre et décembre », « depuis octobre »
         private static func duMois(_ f: Fournisseur, _ jours: [Jour], mois: Int) -> String {
             let quand: String
             if let premier = jours.first, let dernier = jours.last, jours.count > 1 {
                 quand = jours.count == 2 ? "\(Jour.nom(duMois: premier.mois)) et \(Jour.nom(duMois: dernier.mois))" : "depuis \(Jour.nom(duMois: premier.mois))"
-            } else if f.nature == .releve, let fin = jours.first {
-                quand = Envoi.periode(f.nature, Jour(annee: fin.annee, mois: fin.mois, jour: 1), fin).minuscule
             } else {
                 quand = "tout \(Jour.nom(duMois: jours.first?.mois ?? mois))"
             }

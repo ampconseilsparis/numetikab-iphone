@@ -117,6 +117,7 @@ extension Espace {
         rappel = .lundi
         retirerRappel()
         touche = nil
+        raccourci = nil
         adresseDonnee = nil
         mail = ""
         code = ""

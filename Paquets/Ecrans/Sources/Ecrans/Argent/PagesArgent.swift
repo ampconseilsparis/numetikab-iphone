@@ -71,6 +71,7 @@ struct PageVotreMois: View {
                     }
                 }
             }
+            .basLibre()
         }
     }
 }

@@ -9,7 +9,7 @@ public enum Vitrine: String, CaseIterable, Sendable {
     case envoyer, dejaLa, sansVous, fini
     case fournisseur, sans, sansForce, retrouvee
     case releve, releveLu, mauvaisMois, caisse, caisseLue, unSoir, sansTicketZ, ouTrouver
-    case photo, lue, pages, reunies, rafale, enMain, lus, trajet
+    case photo, photoSeule, lue, pages, reunies, rafale, enMain, lus, trajet
     case doute, inconnu, garde, deja, coupe, refuse
     case autrement, rappel, rappelBloque
     case partage, partagePlusieurs, partageParti, partageSansAcces, partageRefus
@@ -78,6 +78,9 @@ public enum Vitrine: String, CaseIterable, Sendable {
             e.motif = .sansFacture
 
         case .photo: await viser(e, .papier(nil))
+        case .photoSeule:
+            a.seul = true
+            await viser(e, .papier(nil))
         case .lue: await prendre(e, .papier(nil))
         case .pages, .reunies:
             // La première dit « Page 1 sur 3 », et le robot demande la suite.

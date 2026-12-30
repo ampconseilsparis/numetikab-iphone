@@ -13,5 +13,32 @@
 	<false/>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
+	<key>UIApplicationShortcutItems</key>
+	<array>
+		<dict>
+			<key>UIApplicationShortcutItemType</key>
+			<string>photo</string>
+			<key>UIApplicationShortcutItemTitle</key>
+			<string>Prendre une photo</string>
+			<key>UIApplicationShortcutItemIconSymbolName</key>
+			<string>doc.viewfinder</string>
+		</dict>
+		<dict>
+			<key>UIApplicationShortcutItemType</key>
+			<string>fichier</string>
+			<key>UIApplicationShortcutItemTitle</key>
+			<string>Choisir un fichier</string>
+			<key>UIApplicationShortcutItemIconSymbolName</key>
+			<string>folder</string>
+		</dict>
+		<dict>
+			<key>UIApplicationShortcutItemType</key>
+			<string>question</string>
+			<key>UIApplicationShortcutItemTitle</key>
+			<string>Poser une question</string>
+			<key>UIApplicationShortcutItemIconSymbolName</key>
+			<string>bubble.left</string>
+		</dict>
+	</array>
 </dict>
 </plist>

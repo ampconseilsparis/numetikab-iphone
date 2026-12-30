@@ -121,6 +121,8 @@ struct Prise: Hashable {
     var etape = Etape.vise
     /// Combien de papiers sont nets dans le viseur.
     var vus = 0
+    /// Le papier ne bouge plus : l'anneau se remplit, et la photo va partir toute seule.
+    var compte = false
     /// Ce qui a été pris. Vide tant qu'il vise.
     var sujet: Sujet?
     /// Combien sont à refaire : floues, ou refusées.

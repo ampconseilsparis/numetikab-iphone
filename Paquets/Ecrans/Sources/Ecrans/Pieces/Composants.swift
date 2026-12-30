@@ -89,6 +89,21 @@ struct NomEtSous: View {
     }
 }
 
+/// Le nom et son montant sur la même ligne, le détail dessous sur toute la largeur.
+struct NomMontantSous<Droite: View>: View {
+    let nom: String
+    let sous: String
+    @ViewBuilder let droite: Droite
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 1) {
+            DeuxBouts { Text(Typo.afficher(nom)).texte(16.5, .semibold, .encre) } droite: { droite }
+            if !sous.isEmpty { Text(Typo.afficher(sous)).texte(14, .regular, .gris) }
+        }
+        .multilineTextAlignment(.leading)
+    }
+}
+
 struct Chevron: View {
     var body: some View {
         Image(systemName: "chevron.right").font(.system(size: 15, weight: .semibold)).foregroundStyle(Color.chevron).accessibilityHidden(true)

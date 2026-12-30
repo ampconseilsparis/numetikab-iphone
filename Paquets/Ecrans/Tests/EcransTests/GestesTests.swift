@@ -302,6 +302,47 @@ struct GestesTests {
         #expect(e.geste("primeurs")?.recus == 1 && e.geste("primeurs")?.etat == nil && e.aPrendreEncore == 16)
     }
 
+    // MARK: La photo part toute seule
+
+    @Test func laPhotoPartTouteSeuleUneSeuleFois() async {
+        let e = await ouvrir()
+        let page = Cliche(fichier: Data("froid".utf8), lecture: Lecture(nature: .facture, fournisseur: "Froid Express", jour: Jour(annee: 2026, mois: 12, jour: 12), montant: Montant(centimes: 28_417)))
+        appareil.seul = true
+        appareil.devant = [page, page]
+        e.photographier(.papier(nil))
+        await attendre { e.prise.compte }
+        #expect(e.parole == Paroles.vois(2, seul: true))
+        await attendre { e.prise.pile.count == 1 && e.prise.etape == .net }
+        // Le même papier est encore devant lui : l'anneau ne repart pas.
+        #expect(!e.prise.compte)
+        e.eteindre()
+    }
+
+    @Test func laMemePageNeComptePasDeuxFois() async {
+        let e = await ouvrir()
+        let lignes = ["Froid Express", "Facture du 12 décembre 2026", "Entretien de la vitrine", "TVA 47,36", "Total 284,17"]
+        let lecture = Lecture(nature: .facture, fournisseur: "Froid Express", jour: Jour(annee: 2026, mois: 12, jour: 12), montant: Montant(centimes: 28_417))
+        let page = Cliche(fichier: Data("une".utf8), lecture: lecture, lignes: lignes), encore = Cliche(fichier: Data("deux".utf8), lecture: lecture, lignes: lignes)
+        e.photographier(.papier(nil))
+        await enchainer([page, encore], e)
+        await attendre { e.lectures.isEmpty }
+        #expect(e.prise.pile.count == 1 && e.prise.papiers == 1 && e.parole == Paroles.dejaRecue)
+        e.eteindre()
+    }
+
+    @Test func unRaccourciOuvreLAppareilPhoto() async {
+        let e = await ouvrir()
+        e.prendre(.photo)
+        #expect(e.lampe == .prise && e.prise.but == .papier(nil))
+        // Une photo en main passe d'abord : le raccourci ne l'efface pas.
+        await enchainer([Cliche(fichier: Data("une".utf8), lecture: Lecture(nature: .facture, fournisseur: "Froid Express"))], e)
+        e.prendre(.question)
+        #expect(e.lampe == .prise && e.prise.pile.count == 1)
+        e.eteindre()
+        e.prendre(.question)
+        #expect(e.onglet == .questions && e.lampe == nil)
+    }
+
     // MARK: Le relevé et le ticket Z du mois
 
     /// Le ticket Z d'un soir de décembre. Il porte le nom du client, jamais celui de la caisse.

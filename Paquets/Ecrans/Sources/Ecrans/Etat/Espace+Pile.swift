@@ -89,7 +89,10 @@ extension Espace {
         withAnimation(mouvement(.glisse)) {
             if prise.pile[i].reprise { prise.refaire = max(0, prise.refaire - 1) }
             prise.refaire += max(1, lus.count) - nets.count
-            if let premier = nets.first {
+            if nets.count == 1, dejaLa(nets[0], sauf: photo) {
+                retirer(i)
+                dire(Paroles.dejaRecue)
+            } else if let premier = nets.first {
                 prise.pile[i].cliches = nets
                 prise.pile[i].apercu = premier
                 // Il est allé plus vite que la lecture : ce qui est écrit dessus range la page à sa place.
@@ -102,6 +105,11 @@ extension Espace {
             }
         }
         garderPile()
+    }
+
+    /// La même page, une seconde fois : il a appuyé deux fois, ou remis le même papier.
+    private func dejaLa(_ c: Cliche, sauf photo: UUID) -> Bool {
+        prise.pile.contains { p in p.id != photo && p.cliches.contains { Lecture.memePage($0.lecture, $0.lignes, c.lecture, c.lignes) } }
     }
 
     /// Elle s'en va, et la prochaine reprend sa place. Si c'était la première page, les suivantes restent ensemble.

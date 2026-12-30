@@ -7,6 +7,9 @@ import UserNotifications
 public final class Facteur: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
     private var adresse: AdresseIphone?
     private var touche: (avis: Avis, photo: Bool)?
+    private var raccourci: Espace.Raccourci?
+    /// Siri et l'icône parlent à celui-ci.
+    public private(set) static weak var courant: Facteur?
 
     /// L'application, une fois prête. Ce qui est arrivé avant elle l'attendait ici.
     public weak var espace: Espace? {
@@ -14,16 +17,33 @@ public final class Facteur: NSObject, UIApplicationDelegate, UNUserNotificationC
             guard let espace else { return }
             if let adresse { espace.noterAdresse(adresse) }
             if let touche { espace.toucher(touche.avis, photo: touche.photo) }
+            if let raccourci { espace.prendre(raccourci) }
             touche = nil
+            raccourci = nil
         }
     }
 
     public func application(_ application: UIApplication, didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         // Avant la fin de cette fonction : le message qui vient d'ouvrir l'application arrive juste après.
         UNUserNotificationCenter.current().delegate = self
+        Self.courant = self
         Rappels.preparer()
         application.registerForRemoteNotifications()
         return true
+    }
+
+    // MARK: Un raccourci
+
+    public func prendre(_ r: Espace.Raccourci) {
+        if let espace { espace.prendre(r) } else { raccourci = r }
+    }
+
+    /// Un appui long sur l'icône. L'application était fermée : le choix arrive ici. Elle était ouverte : il arrive à la fenêtre.
+    public func application(_ application: UIApplication, configurationForConnecting seance: UISceneSession, options: UIScene.ConnectionOptions) -> UISceneConfiguration {
+        if let r = options.shortcutItem.flatMap({ Espace.Raccourci(rawValue: $0.type) }) { prendre(r) }
+        let reglage = UISceneConfiguration(name: nil, sessionRole: seance.role)
+        reglage.delegateClass = Fenetre.self
+        return reglage
     }
 
     // MARK: L'adresse de cet iPhone
@@ -71,5 +91,13 @@ public final class Facteur: NSObject, UIApplicationDelegate, UNUserNotificationC
 
     private func porter(_ avis: Avis, photo: Bool) {
         if let espace { espace.toucher(avis, photo: photo) } else { touche = (avis, photo) }
+    }
+}
+
+final class Fenetre: NSObject, UIWindowSceneDelegate {
+    func windowScene(_ scene: UIWindowScene, performActionFor choix: UIApplicationShortcutItem, completionHandler fini: @escaping (Bool) -> Void) {
+        let r = Espace.Raccourci(rawValue: choix.type)
+        if let r { Facteur.courant?.prendre(r) }
+        fini(r != nil)
     }
 }

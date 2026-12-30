@@ -42,6 +42,7 @@ extension Espace {
 
     func viser() {
         taches[.viseur]?.cancel()
+        compter(false)
         prise.etape = .vise
         prise.vus = 0
         prise.sujet = nil
@@ -57,13 +58,30 @@ extension Espace {
                 prise.etape = .coupe
                 return
             }
+            // Le papier d'avant est encore devant lui : il faut qu'un autre arrive.
+            var declic = DeclicSeul(premier: prise.pile.isEmpty)
             for await vus in appareil.voir(sujet) {
                 guard !Task.isCancelled, estLa(id), prise.etape == .vise || prise.etape == .net else { return }
                 withAnimation(mouvement(.bref)) {
                     prise.vus = vus
                     prise.etape = vus > 0 ? .net : .vise
                 }
+                compter(declic.voir(vus, a: ProcessInfo.processInfo.systemUptime) && appareil.seul)
             }
+        }
+    }
+
+    /// Le papier ne bouge plus : l'anneau se remplit, puis la photo part. S'il bouge, tout s'arrête.
+    private func compter(_ oui: Bool) {
+        taches[.declic]?.cancel()
+        if prise.compte != oui { withAnimation(mouvement(.bref)) { prise.compte = oui } }
+        guard oui, !fige else { return }
+        let id = prise.id
+        taches[.declic] = Task {
+            try? await Task.sleep(for: .seconds(DeclicSeul.compte))
+            guard !Task.isCancelled, estLa(id), prise.compte, prise.etape == .net else { return }
+            // Dans une tâche à elle : celle-ci s'arrête dès que l'appareil vise la photo suivante.
+            Task { await declencher() }
         }
     }
 
@@ -90,6 +108,7 @@ extension Espace {
     func declencher() async {
         guard prise.etape == .net || prise.etape == .vise else { return }
         taches[.viseur]?.cancel()
+        compter(false)
         // Le stock est un chiffre à lire, pas un papier à envoyer.
         guard prise.but == .stock else { return await empiler() }
         let id = prise.id, pris = sujet
