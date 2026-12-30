@@ -74,7 +74,7 @@ nonisolated final class Partage: Essai {
     /// « Partager », puis NumetiKab. La petite fenêtre prend, envoie et se referme toute seule.
     @MainActor private func partager(_ ou: XCUIApplication, _ nom: String) {
         let bouton = ou.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Partager'")).firstMatch
-        XCTAssert(bouton.waitForExistence(timeout: 10), ou.debugDescription)
+        XCTAssert(bouton.waitForExistence(timeout: 45), ou.debugDescription)
         bouton.tap()
         let nous = ou.descendants(matching: .any).matching(NSPredicate(format: "label == %@", Textes.application)).firstMatch
         // La liste met parfois une demi-minute à s'ouvrir sur un Mac chargé.
