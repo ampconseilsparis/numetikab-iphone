@@ -16,7 +16,8 @@ nonisolated final class Partage: Essai {
         let images = photos.images.matching(NSPredicate(format: "label BEGINSWITH 'Photo'"))
         XCTAssert(images.firstMatch.waitForExistence(timeout: 15), photos.debugDescription)
         // La dernière prise est la dernière de la liste.
-        images.element(boundBy: images.count - 1).tap()
+        // Selon l'iOS, Photos ne la dit pas touchable : on touche l'endroit où elle est.
+        images.element(boundBy: images.count - 1).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         attendre(1.5)
         photo("photo-dans-photos")
         partager(photos, "photo")

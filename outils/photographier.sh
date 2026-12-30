@@ -21,6 +21,7 @@ mkdir -p "$boite"
 ouvrir() {
   rm -f "$boite/voulu" "$boite/montre"
   xcrun simctl launch "$iphone" fr.numetikab.client -seance > /dev/null
+  froid=oui
 }
 demander() {
   printf %s "$1" > "$boite/suivant"
@@ -48,6 +49,9 @@ for ecran in "$@"; do
     ouvrir
     continue
   fi
+  # Juste ouverte sur un Mac chargé, elle répond avant d'avoir fini de se dessiner.
+  [ -z "$froid" ] || sleep 4
+  froid=
   photo avant
   # Deux photos de suite identiques : plus rien ne bouge.
   for _ in 1 2 3 4 5 6 7 8; do

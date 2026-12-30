@@ -116,7 +116,7 @@ struct FeuilletVue: View {
                     Text(l.nom).font(.system(size: forte ? 12.5 : 12, weight: forte ? .semibold : .regular))
                     Spacer(minLength: 0)
                     Text(l.valeur).font(.system(size: forte ? 17 : 12, weight: forte ? .semibold : .regular)).monospacedDigit()
-                        .surligne(lu)
+                        .surligne(lu && !l.valeur.isEmpty)
                 }
                 .lineLimit(1)
                 .minimumScaleFactor(0.55)

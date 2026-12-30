@@ -28,4 +28,4 @@ restent=$(while read -r o; do
   [ "$(nm -u "$o" 2>/dev/null | grep -c "$verification" || true)" -eq 0 ] || qui "$o"
 done < "$liste")
 echo "$restent"
-if echo "$restent" | grep -v 'deinit$\| outlined ' | grep -q .; then exit 1; fi
+if echo "$restent" | grep -vE '\.deinit$| outlined ' | grep -q .; then exit 1; fi

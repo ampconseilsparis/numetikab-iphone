@@ -211,7 +211,11 @@ struct GestesTests {
     @Test func leReleveDUnAutreMoisPeutPartirQuandMeme() async throws {
         let e = await ouvrir()
         let novembre = Lecture(nature: .releve, fournisseur: "Banque des Lilas", debut: Jour(annee: 2026, mois: 11, jour: 1), jour: Jour(annee: 2026, mois: 11, jour: 30))
-        await photo(.papier("releve-12"), [Cliche(fichier: Data("novembre".utf8), lecture: novembre)], e)
+        e.photographier(.papier("releve-12"))
+        // Un relevé en papier tient rarement sur une page : il termine quand il veut.
+        #expect(e.prise.cadence == .pages && e.cadences == [.une, .pages])
+        await enchainer([Cliche(fichier: Data("novembre".utf8), lecture: novembre)], e)
+        await e.terminer()
         #expect(e.prise.etape == .autreMois(novembre, "releve-12") && e.mois?.reste == 7)
         await e.trancher("releve-12")
         let deposes = await source.deposes.map(\.paiement)
