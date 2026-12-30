@@ -345,7 +345,7 @@ extension Espace {
         }
         if r.trouve != nil {
             reussites += 1
-            dire(Paroles.trouve)
+            dire(Paroles.trouve(f.nature))
         } else if let dit = r.dit {
             dire(Parole(dit, .yeux(.bas)), pendant: 4.2)
         } else {

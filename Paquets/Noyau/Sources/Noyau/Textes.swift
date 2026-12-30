@@ -67,7 +67,6 @@ public enum Textes {
         public static func rouvrir(_ cabinet: String) -> String { t("Pour le rouvrir, écrivez à \(cabinet).") }
         public static let miseAJour = "Mettre à jour"
         public static let miseAJourPourquoi = t("Celle-ci ne sait plus parler avec le cabinet. La nouvelle est prête.")
-        public static func chiffre(_ n: Int) -> String { t("Chiffre \(n) sur 6") }
     }
 
     // MARK: Factures
@@ -402,7 +401,6 @@ public enum Textes {
     // MARK: Le ticket de carte
 
     public enum TicketCarte {
-        public static let titre = "Le ticket de carte"
         public static func manque(_ n: Int) -> String { t(n == 1 ? "Il manque une chose" : n == 2 ? "Il manque deux choses" : "Il manque \(n) choses") }
         public static let pourquoi = t("Ce ticket prouve le paiement, pas l’achat.")
         public static let queCa = t("Vous n’avez que ce ticket ?")
@@ -520,7 +518,6 @@ public enum Textes {
         public static let lettres = ["J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"]
 
         // Le mail prêt
-        public static let mail = "Le mail"
         public static let a = "À"
         public static let objet = "Objet"
         public static let bonjourMail = "Bonjour,"
@@ -571,13 +568,11 @@ public enum Textes {
         // Le fichier de l'année
         public static let choisir = "Choisir le fichier"
         public static let ecrire = "Lui écrire"
-        public static let jaiLeFichier = "J’ai le fichier"
         public static func recues(_ n: Int, sur total: Int) -> String { t(n > 1 ? "\(n) factures reçues sur \(total)" : "\(n) facture reçue sur \(total)") }
         public static func encore(_ n: Int) -> String { t(n > 1 ? "Il en manque encore \(n)." : "Il n’en manque plus qu’une.") }
         public static func lues(_ n: Int) -> String { t(n > 1 ? "\(n) factures lues" : "\(n) facture lue") }
         public static func manquaient(_ n: Int, _ m: Montant?) -> String { t(m.map { "\(n) manquaient, \($0.rond)" } ?? "\(n) manquaient") }
         public static func etaientLa(_ n: Int) -> String { t(n > 1 ? "\(n) étaient déjà là" : "\(n) était déjà là") }
-        public static func fichier(_ nom: String) -> String { t("Le fichier de \(nom)") }
 
         // Les deux chiffres
         public static let auTrenteEtUn = t("Au 31 décembre")
@@ -631,7 +626,6 @@ public enum Textes {
 
     public enum Compte {
         public static let titre = "Votre espace"
-        public static let societes = "Vos sociétés"
         public static let rappel = "Le rappel"
         public static let telephone = "Cet iPhone"
         public static func ouvertLe(_ j: Jour) -> String { t("Accès ouvert le \(j.long)") }
@@ -649,13 +643,11 @@ public enum Textes {
             t(n > 1 ? "\(n) papiers attendent encore le réseau. Si vous fermez, ils ne partiront pas."
                 : "Un papier attend encore le réseau. Si vous fermez, il ne partira pas.")
         }
-        public static let ferme = "Accès fermé"
     }
 
     // MARK: Envoyer à NumetiKab, depuis une autre application
 
     public enum Partage {
-        public static func ligne(_ nature: Nature, _ jour: Jour) -> String { t("\(Factures.nom(nature)) du \(jour.long)") }
         public static let pasEntre = t("Ouvrez d’abord NumetiKab, le temps de votre premier code.")
     }
 
@@ -664,8 +656,6 @@ public enum Textes {
     public enum Notification {
         public static func manque(_ n: Int) -> String { t(n > 1 ? "Il manque \(n) papiers" : "Il manque un papier") }
         public static let manqueSous = t("Une minute suffit, même sans vous asseoir.")
-        public static let reponse = "Votre réponse est là"
-        public static let reponseSous = "Ouvrez pour la lire."
         public static let photo = "Prendre en photo"
         public static let plusTard = "Plus tard"
     }
@@ -673,9 +663,6 @@ public enum Textes {
     // MARK: Pour lire à voix haute
 
     public enum Voix {
-        public static let robot = "Le robot de NumetiKab"
-        public static let ouvre = t("Touchez deux fois pour ouvrir")
-        public static func rampe(_ recus: Int, _ attendus: Int) -> String { t("\(recus) papiers sur \(attendus)") }
         public static let viseur = "Ce que voit l’appareil photo"
     }
 }

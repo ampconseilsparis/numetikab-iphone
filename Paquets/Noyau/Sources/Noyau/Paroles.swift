@@ -67,7 +67,7 @@ public enum Paroles {
 
     public static let pasGrave = Parole(t("Pas grave, dites-moi."))
     public static let cherche = Parole(t("Je cherche…"), .lire)
-    public static let trouve = Parole(t("La voilà, je l’avais déjà !"), .content)
+    public static func trouve(_ n: Nature) -> Parole { Parole(t("\(n.estFeminin ? "La" : "Le") voilà, je l’avais déjà !"), .content) }
     public static func pasTrouve(_ n: Nature, _ collaborateur: String) -> Parole {
         Parole(t("Je ne \(n.estFeminin ? "la" : "le") trouve pas. \(collaborateur) regarde."), .desole)
     }
