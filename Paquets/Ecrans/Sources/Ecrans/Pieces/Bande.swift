@@ -41,7 +41,7 @@ struct Bande: View {
     }
 
     @ViewBuilder private var coin: some View {
-        if espace.lampe != nil {
+        if espace.porte == .ouverte, espace.lampe != nil {
             Button { espace.eteindre() } label: {
                 Image(systemName: Icone.fermer.rawValue).font(.system(size: 15, weight: .bold)).foregroundStyle(.white)
                     .frame(width: 40, height: 40).background(Color.voute, in: .circle)

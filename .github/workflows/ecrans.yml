@@ -13,12 +13,12 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+  DEVELOPER_DIR: /Applications/Xcode_27.3.app/Contents/Developer
 
 jobs:
   construire:
     name: L’application
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -39,21 +39,29 @@ jobs:
   photographier:
     name: Photos, ${{ matrix.nom }}
     needs: construire
-    runs-on: macos-26
+    runs-on: ${{ matrix.machine }}
     timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
         include:
           - nom: iphone-17
+            machine: xcode-27
+            xcode: "27.3"
             type: iPhone-17
-            texte: large
-          - nom: iphone-se
-            type: iPhone-SE-3rd-generation
             texte: large
           - nom: grand-texte
+            machine: xcode-27
+            xcode: "27.3"
             type: iPhone-17
             texte: accessibility-large
+          # Le plus petit iPhone, avec le plus vieil iOS que l’application accepte.
+          - nom: iphone-se
+            machine: macos-26
+            xcode: "26.6"
+            ios: "26.0"
+            type: iPhone-SE-3rd-generation
+            texte: large
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -63,6 +71,8 @@ jobs:
           name: produits
       - name: Photographier
         env:
+          DEVELOPER_DIR: /Applications/Xcode_${{ matrix.xcode }}.app/Contents/Developer
+          IOS: ${{ matrix.ios }}
           NOM: ${{ matrix.nom }}
           TYPE: ${{ matrix.type }}
           TEXTE: ${{ matrix.texte }}
@@ -79,7 +89,7 @@ jobs:
   filmer:
     name: Le film
     needs: construire
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

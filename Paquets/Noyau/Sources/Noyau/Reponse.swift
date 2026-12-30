@@ -1,0 +1,81 @@
+/// Ce que le client répond. Gardé sur l'iPhone, puis envoyé au cabinet dans l'ordre où il l'a dit.
+/// Une réponse devenue inutile, parce que le papier est arrivé entre-temps, est acceptée sans effet.
+public struct Reponse: Codable, Hashable, Sendable {
+    public enum Quoi: Codable, Hashable, Sendable {
+        /// « Je ne l'ai pas », et pourquoi.
+        case explique(paiement: Paiement.ID, motif: Motif)
+        /// « Changer » : il reprend sa réponse.
+        case reprend(paiement: Paiement.ID)
+        case question(id: Question.ID, choix: String?)
+        case confie(proposition: Proposition.ID, oui: Bool)
+        /// Un geste de l'année : le mail est parti, ou le client continue sans.
+        case geste(id: Geste.ID, etat: Geste.Etat)
+        /// Au 31 décembre. Vide : on garde celui de l'an dernier.
+        case chiffres(stock: Montant?, caisse: Montant?)
+        case sansPetits
+        case rappel(quand: Rappel)
+    }
+
+    public var societe: Societe.ID?
+    public var quoi: Quoi
+    public var le: Moment
+
+    public init(societe: Societe.ID?, quoi: Quoi, le: Moment) {
+        self.societe = societe
+        self.quoi = quoi
+        self.le = le
+    }
+}
+
+// La même liste se tient à jour de la même façon sur l'iPhone et chez le cabinet.
+extension Manque {
+    /// Une réponse du client. Un papier déjà reçu l'emporte toujours.
+    public mutating func appliquer(_ r: Reponse) {
+        switch r.quoi {
+        case .explique(let p, let motif):
+            if !aRecu(p) { mois?.noter(.explique(motif), pour: p) }
+        case .reprend(let p):
+            if !aRecu(p) { mois?.noter(nil, pour: p) }
+        case .question(let id, let choix):
+            if mois?.question?.id == id { mois?.question?.reponse = choix }
+        case .confie(let p, let oui):
+            mois?.confier(p, oui)
+        case .geste(let id, let etat):
+            if bilan?.gestes.first(where: { $0.id == id })?.etat != .recu { bilan?.noter(etat, pour: id, a: r.le) }
+        case .chiffres(let stock, let caisse):
+            guard let g = bilan?.gestes.first(where: { $0.genre == .chiffres }) else { return }
+            bilan?.noter(stock == nil || caisse == nil ? .force : .recu, pour: g.id)
+        case .sansPetits:
+            bilan?.petits = nil
+        case .rappel:
+            break
+        }
+    }
+
+    /// Un envoi arrivé : sa ligne, ou son geste, avance.
+    public mutating func recevoir(_ recu: Recu, _ depot: Depot) {
+        switch recu {
+        case .courrier:
+            break
+        case .fichier(let lu):
+            if let g = depot.geste { bilan?.ajouter(lu.nouvelles, pour: g) }
+        case .papier(let papier):
+            // Le ticket de carte prouve le paiement, pas l'achat : on continue sans facture.
+            let ticket = depot.lecture.nature == .ticketCarte
+            if let p = depot.paiement, !ticket || !aRecu(p) { mois?.noter(ticket ? .explique(.sansFacture) : .recu(papier: papier.id), pour: p) }
+            if let g = depot.geste {
+                bilan?.ajouter(pour: g, mois: papier.jour.annee == bilan?.annee ? papier.jour.mois : nil, ticket ? .force : .recu)
+            }
+        }
+    }
+
+    /// Un envoi encore sur l'iPhone : le client n'a plus rien à faire, mais rien n'est reçu.
+    public mutating func attendre(_ envoi: Envoi.ID, _ depot: Depot) {
+        if let p = depot.paiement, !aRecu(p) { mois?.noter(.attend(envoi: envoi), pour: p) }
+        if let g = depot.geste { bilan?.retenir(depot.genre == .annee ? nil : 1, pour: g) }
+    }
+
+    private func aRecu(_ paiement: Paiement.ID) -> Bool {
+        mois?.fournisseurs.contains { $0.paiements.contains { $0.id == paiement && $0.estRecu } } ?? false
+    }
+}

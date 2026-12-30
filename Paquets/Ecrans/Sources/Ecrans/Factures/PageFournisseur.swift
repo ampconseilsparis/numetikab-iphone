@@ -69,13 +69,8 @@ private struct LignePaiement: View {
                     }
                     Button(Textes.Factures.pasLa) { espace.montrer(.sansPapier(paiement.id)) }.buttonStyle(BoutonCarte())
                 }
-            case .recu(let papier):
-                HStack(spacing: 8) {
-                    Image(systemName: Icone.coche.rawValue).font(.system(size: 13, weight: .bold)).accessibilityHidden(true)
-                    Text(recu(papier)).texte(15, .medium)
-                }
-                .foregroundStyle(Color.vertFonce)
-                .frame(minHeight: 24)
+            case .recu(let papier): fait(.coche, recu(papier), .vertFonce)
+            case .attend: fait(.nuage, Textes.Factures.partira(fournisseur.nature), .ambreFonce)
             case .explique(let motif):
                 HStack {
                     Text(Textes.SansPapier.etat(motif, collaborateur: espace.collaborateur)).texte(15, .medium, .encreDouce)
@@ -89,6 +84,15 @@ private struct LignePaiement: View {
     }
 
     private var titre: String { paiement.jour?.long ?? Textes.Envoi.releve(mois.mois) }
+
+    private func fait(_ icone: Icone, _ texte: String, _ couleur: Color) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: icone.rawValue).font(.system(size: 13, weight: .bold)).accessibilityHidden(true)
+            Text(texte).texte(15, .medium)
+        }
+        .foregroundStyle(couleur)
+        .frame(minHeight: 24)
+    }
 
     private func recu(_ papier: Papier.ID) -> String {
         if let ou = espace.retrouves[paiement.id] { return Textes.Factures.retrouvee(fournisseur.nature, ou) }

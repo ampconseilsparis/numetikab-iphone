@@ -29,7 +29,7 @@ final class Arrivee: UIViewController {
             // Une adresse de fichier n'est pas le fichier.
             let genres = p.registeredTypeIdentifiers.compactMap { UTType($0) }.filter { $0.conforms(to: .data) && !$0.conforms(to: .url) }
             guard let genre = genres.first?.identifier else { continue }
-            if let d = await p.donnees(genre) { lus.append(d) }
+            lus.append(await p.donnees(genre) ?? Data())
         }
         return lus
     }

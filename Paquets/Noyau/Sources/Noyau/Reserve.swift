@@ -1,0 +1,64 @@
+import Foundation
+
+/// Ce que le client a fait et que le cabinet n'a pas encore reçu. Gardé sur l'iPhone : l'application peut se fermer, rien n'est perdu.
+/// « Partager » écrit au même endroit : chaque papier a donc ses propres fichiers, et l'un ne gêne pas l'autre.
+public struct Reserve: Sendable {
+    public struct Garde: Codable, Hashable, Sendable {
+        public var envoi: Envoi
+        public var depot: Depot
+        public var le: Date
+    }
+
+    private let dossier: URL
+
+    public init(dossier: URL) { self.dossier = dossier }
+
+    // MARK: Les papiers
+
+    public func garder(_ envoi: Envoi, _ depot: Depot, le: Date = .now) throws {
+        try ouvrir()
+        // L'original d'abord : une fiche sans son papier ne servirait à rien.
+        try depot.fichier.write(to: original(envoi.id), options: .atomic)
+        try JSONEncoder().encode(Garde(envoi: envoi, depot: depot, le: le)).write(to: fiche(envoi.id), options: .atomic)
+    }
+
+    /// Du plus ancien au plus récent. `sauf` : ceux qu'on a déjà en main.
+    public func papiers(sauf connus: Set<Envoi.ID> = []) -> [Garde] {
+        let fichiers = (try? FileManager.default.contentsOfDirectory(at: dossier, includingPropertiesForKeys: nil)) ?? []
+        return fichiers.compactMap { f -> Garde? in
+            guard f.pathExtension == "fiche", !connus.contains(f.deletingPathExtension().lastPathComponent),
+                  let ecrit = try? Data(contentsOf: f), var garde = try? JSONDecoder().decode(Garde.self, from: ecrit),
+                  let papier = try? Data(contentsOf: original(garde.envoi.id)) else { return nil }
+            garde.depot.fichier = papier
+            return garde
+        }
+        .sorted { ($0.le, $0.envoi.id) < ($1.le, $1.envoi.id) }
+    }
+
+    public func oublier(_ id: Envoi.ID) {
+        // La fiche d'abord : sans elle, l'original ne compte plus.
+        for f in [fiche(id), original(id)] { try? FileManager.default.removeItem(at: f) }
+    }
+
+    // MARK: Les réponses
+
+    public func garder(_ reponses: [Reponse]) throws {
+        try ouvrir()
+        try JSONEncoder().encode(reponses).write(to: carnet, options: .atomic)
+    }
+
+    public func reponses() -> [Reponse] {
+        guard let ecrit = try? Data(contentsOf: carnet) else { return [] }
+        return (try? JSONDecoder().decode([Reponse].self, from: ecrit)) ?? []
+    }
+
+    /// Le client ferme son accès : rien ne reste.
+    public func vider() { try? FileManager.default.removeItem(at: dossier) }
+
+    // MARK: Où
+
+    private var carnet: URL { dossier.appending(path: "reponses.json") }
+    private func fiche(_ id: Envoi.ID) -> URL { dossier.appending(path: id + ".fiche") }
+    private func original(_ id: Envoi.ID) -> URL { dossier.appending(path: id + ".original") }
+    private func ouvrir() throws { try FileManager.default.createDirectory(at: dossier, withIntermediateDirectories: true) }
+}

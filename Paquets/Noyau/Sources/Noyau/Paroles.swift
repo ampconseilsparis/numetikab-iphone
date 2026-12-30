@@ -21,12 +21,16 @@ public enum Paroles {
         return switch m.reste {
         case 2...: Parole(t("Il me manque \(m.reste) papiers pour \(mois)."))
         case 1: Parole(t("Plus qu’un papier pour \(mois) !"))
-        default: m.questionOuverte ? Parole(t("Plus qu’une question pour \(mois)."), .yeux(.bas)) : Parole(t("Tout y est. Merci \(prenom) !"), .content)
+        default: m.enRoute > 0 ? toutPris : m.questionOuverte ? Parole(t("Plus qu’une question pour \(mois)."), .yeux(.bas)) : Parole(t("Tout y est. Merci \(prenom) !"), .content)
         }
     }
 
+    /// Plus rien à prendre, mais tout n'est pas encore arrivé au cabinet.
+    public static let toutPris = Parole(t("Tout est pris. Je l’envoie dès que je peux."), .content)
+
     public static func fournisseur(_ f: Fournisseur) -> Parole {
         let n = f.manquants.count
+        if n == 0, f.enRoute > 0 { return toutPris }
         if f.nature == .releve { return Parole(t(n > 0 ? "Il me manque votre relevé." : "Votre relevé est là."), n > 0 ? .yeux() : .content) }
         return switch n {
         case 2...: Parole(t("Il en manque \(n) chez \(f.nom)."))
@@ -51,6 +55,13 @@ public enum Paroles {
         Parole(t(enAttente > 0 ? "Pas de réseau. Je garde tout, et j’envoie dès qu’il revient." : "Pas de réseau. Vous pouvez quand même prendre vos photos."), .desole)
     }
     public static let panne = Parole(t("Le cabinet ne répond pas. Je réessaie toutes les minutes."), .desole)
+    /// Une question, une recherche : elle ne se garde pas, le client la refait.
+    public static let pasParti = Parole(t("Ça n’est pas parti. Réessayez dans un moment."), .desole)
+    /// Des papiers pris, mais pas encore arrivés.
+    public static func garde(_ n: Int, reseau: Bool) -> Parole {
+        guard reseau else { return Parole(t(n > 1 ? "Pas de réseau. Je les garde, ils partiront tout seuls." : "Pas de réseau. Je le garde, il partira tout seul."), .content) }
+        return Parole(t(n > 1 ? "Le cabinet ne répond pas. Je les garde, et je réessaie." : "Le cabinet ne répond pas. Je le garde, et je réessaie."), .content)
+    }
 
     // MARK: Je ne l'ai pas
 
@@ -92,12 +103,16 @@ public enum Paroles {
         return Parole(t(p.nature.estFeminin ? "Elle est dans vos comptes." : "Il est dans vos comptes."), .content)
     }
 
-    public static let laquelle = Parole(t("Deux paiements se ressemblent."), .yeux(.bas))
+    public static func laquelle(_ n: Int) -> Parole {
+        Parole(t(n == 1 ? "Je ne suis pas sûr. C’est bien ça ?" : n == 2 ? "Deux paiements se ressemblent." : "Plusieurs paiements se ressemblent."), .yeux(.bas))
+    }
     public static let inconnu = Parole(t("Je ne le vois pas dans la liste."), .yeux(.bas))
     public static let dejaRecue = Parole(t("Je l’ai déjà, merci !"), .content)
     public static func refuse(_ r: Envoi.Refus) -> Parole {
         Parole(t(r == .illisible ? "Celle-ci, je n’arrive pas à la lire." : "Ce fichier ne passe pas."), .desole)
     }
+    /// Plusieurs papiers d'un coup, et certains sont à refaire.
+    public static func presque(_ n: Int) -> Parole { Parole(t(n > 1 ? "J’en ai pris \(n). Il en reste à refaire." : "J’en ai pris un. Il en reste à refaire."), .yeux(.bas)) }
     public static let camera = Parole(t("Je ne vois rien, l’appareil photo est coupé."), .desole)
     public static let adresseCopiee = Parole(t("L’adresse est copiée. Donnez-la aussi à vos fournisseurs."), .mail)
     public static let dansLaListe = Parole(t("Je suis dans la liste, à côté de Mail."), .yeux(.papier))
@@ -108,6 +123,8 @@ public enum Paroles {
     public static let mefiance = Parole(t("Je peux le prendre, mais attention."), .yeux(.bas))
     public static func pris(_ collaborateur: String) -> Parole { Parole(t("D’accord, je le prends. \(collaborateur) le voit aussi."), .content) }
     public static let bonne = Parole(t("C’est la bonne, merci."), .content)
+    /// Une facture de l'année sur plusieurs : on continue.
+    public static func encore(_ n: Int) -> Parole { Parole(t(n > 1 ? "Merci ! Encore \(n), et c’est complet." : "Merci ! Encore une, et c’est complet."), .calcul(String(n))) }
 
     // MARK: Le bilan
 
@@ -127,6 +144,7 @@ public enum Paroles {
     public static func geste(_ g: Geste) -> Parole {
         switch g.etat {
         case .recu: return Parole(t("\(g.nom), tout est là."), .content)
+        case .attend: return toutPris
         case .demande: return Parole(t("J’attends la réponse."), .mail)
         case .force:
             let dit = switch g.piece {
@@ -138,7 +156,7 @@ public enum Paroles {
         case nil: break
         }
         return switch (g.genre, g.piece) {
-        case (.fichier, _): Parole(t("Un seul fichier pour les \(g.nombre) factures."), .page)
+        case (.fichier, _): Parole(t(g.manquent > 1 ? "Un seul fichier pour les \(g.manquent) factures." : "Il n’en manque plus qu’une."), .page)
         case (.chiffres, _): Parole(t("Combien valait votre stock le 31 au soir ?"), .yeux(.bas))
         case (.mail, .echeancier): Parole(t("L’échéancier du contrat suffit pour l’année."), .mail)
         case (.mail, .facture): Parole(t("Je lui demande un double. Relisez, envoyez."), .mail)
@@ -185,10 +203,11 @@ public enum Paroles {
     // MARK: Depuis une autre application
 
     public static let partageArrive = Parole(t("Je regarde ce que c’est."), .lire)
-    public static func partageConnu(reste: Int) -> Parole {
-        Parole(t(reste > 1 ? "Je la cherchais ! Plus que \(reste)." : reste == 1 ? "Je la cherchais ! Plus qu’une." : "Je la cherchais ! Tout y est."), .content)
+    public static func partageConnu(_ n: Nature, reste: Int) -> Parole {
+        let cherchais = "Je \(n.estFeminin ? "la" : "le") cherchais ! "
+        return Parole(t(cherchais + (reste > 1 ? "Plus que \(reste)." : reste == 1 ? "Plus qu’un papier." : "Tout y est.")), .content)
     }
-    public static func partageFini(_ jour: Jour) -> Parole { Parole(t("C’est fini. Payée le \(jour.long)."), .content) }
+    public static func partageFini(_ p: Papier) -> Parole { Parole(t("C’est fini. \(p.nature.estFeminin ? "Payée" : "Payé") le \(p.jour.long)."), .content) }
 
     /// « six », « deux » : à voix haute, un petit nombre se dit en lettres.
     static func lettres(_ n: Int) -> String {

@@ -12,6 +12,8 @@ public final class Espace {
 
     // MARK: Ce que dit le cabinet
 
+    /// La liste du cabinet, avec ce qu'il a vraiment reçu. `mois` et `bilan` y ajoutent ce qui n'est pas encore parti.
+    @ObservationIgnored var base = Manque()
     var etat = Etat.ouvre
     var accueil: Accueil?
     var societe: Societe?
@@ -51,6 +53,8 @@ public final class Espace {
     var force: Geste.ID?
     var stock: Montant?
     var caisse: Montant?
+    /// Les chiffres repris de l'an dernier, que le client n'a pas écrits lui-même.
+    var repris: Set<ChampChiffre> = []
     var champ: ChampChiffre?
     var lecture: LectureFichier?
     var question = ""
@@ -76,24 +80,34 @@ public final class Espace {
     @ObservationIgnored let source: any Source
     @ObservationIgnored public let appareil: any Appareil
     @ObservationIgnored let services: Services
+    /// Ce qui attend le réseau, gardé même si l'application se ferme.
+    @ObservationIgnored let reserve: Reserve?
     @ObservationIgnored let horloge: () -> Moment
     /// Pour photographier un écran : rien ne bouge, rien ne s'efface.
     @ObservationIgnored let fige: Bool
     @ObservationIgnored var taches: [Tache: Task<Void, Never>] = [:]
     /// Le papier dont on parle : le client doit montrer son paiement, ou dire ce qu'il en fait.
     @ObservationIgnored var enMain: Cliche?
-    /// Les originaux qui attendent le réseau.
+    /// Les originaux qui attendent de partir.
     @ObservationIgnored var attente: [Envoi.ID: Depot] = [:]
+    /// Ses réponses qui attendent de partir, dans l'ordre où il les a données.
+    @ObservationIgnored var carnet: [Reponse] = []
+    /// Les gestes rouverts pour changer une réponse. S'il repart sans valider, l'ancienne revient.
+    @ObservationIgnored var rouverts: Set<Geste.ID> = []
+    @ObservationIgnored var rattrape = false
+    @ObservationIgnored var repond = false
+    @ObservationIgnored var rappelPose: RappelPose?
 
-    enum Tache: Hashable { case mot, regard, viseur, suivi(Papier.ID), fiche }
+    enum Tache: Hashable { case mot, regard, viseur, suivi(Papier.ID), fiche, reprise, rappel }
 
     public init(
-        source: any Source, appareil: any Appareil, services: Services, porte: Porte = .mail, revient: Bool = false, fige: Bool = false,
-        horloge: @escaping () -> Moment = { .maintenant }
+        source: any Source, appareil: any Appareil, services: Services, reserve: Reserve? = nil, porte: Porte = .mail, revient: Bool = false,
+        fige: Bool = false, horloge: @escaping () -> Moment = { .maintenant }
     ) {
         self.source = source
         self.appareil = appareil
         self.services = services
+        self.reserve = reserve
         self.porte = porte
         self.revient = revient
         self.fige = fige
@@ -102,10 +116,17 @@ public final class Espace {
 
     // MARK: Charger
 
+    /// Le cabinet sait qui est là, même si l'iPhone redemande un visage.
+    var connu: Bool { porte == .ouverte || porte == .confirmer }
+
     /// Tant que l'application est là : charger si la personne est connue, puis écouter le cabinet.
     func vivre() async {
         guard !fige else { return }
-        if etat != .pret, porte == .ouverte || porte == .confirmer { await charger() }
+        relireReserve()
+        if connu {
+            if etat != .pret { await charger() }
+            Task { await rattraper() }
+        }
         await ecouter()
     }
 
@@ -120,7 +141,12 @@ public final class Espace {
 
     /// Au retour dans l'application.
     func rafraichir() async {
-        guard porte == .ouverte else { return }
+        guard !fige, connu else { return }
+        // « Partager » a pu y laisser un papier.
+        relireReserve()
+        file.reprendre()
+        // Ses réponses d'abord : la liste qui revient en tient compte.
+        await repondreEnAttente()
         await charger()
         await rattraper()
     }
@@ -128,40 +154,47 @@ public final class Espace {
     public func changerReseau(_ present: Bool) {
         guard present != reseau else { return }
         withAnimation(mouvement(.glisse)) { reseau = present }
-        if present { Task { await rattraper() } }
+        guard present else { return }
+        file.reprendre()
+        Task {
+            if etat == .panne { await charger() }
+            await rattraper()
+        }
     }
 
     /// À l'ouverture, puis à chaque retour dans l'application.
     public func charger() async {
+        let demandee = societe?.id
         do {
             async let a = source.accueil(), m = source.manque(), p = source.papiers(), d = source.documents(), c = source.conversation()
             let (accueil, manque, papiers, documents, conversation) = try await (a, m, p, d, c)
+            // Une autre société a été choisie entre-temps : cette réponse ne la regarde pas.
+            guard societe?.id == demandee, demandee == nil || ici(manque.societe) else { return }
             self.accueil = accueil
-            societe = accueil.societes.first { $0.id == societe?.id } ?? accueil.societes.first
-            rappel = accueil.rappel
-            prendre(manque)
+            societe = accueil.societes.first { $0.id == demandee } ?? accueil.societes.first
+            rappel = rappelDit ?? accueil.rappel
+            base = manque
             self.papiers = papiers
             self.documents = documents
-            messages = conversation.messages
-            idees = conversation.idees
+            if !attendReponse {
+                messages = conversation.messages
+                idees = conversation.idees
+            }
             etat = .pret
+            recalculer()
         } catch {
-            if etat != .pret { etat = .panne }
+            if societe?.id == demandee, etat != .pret { etat = .panne }
         }
     }
 
     /// Écoute le cabinet tant que l'application est ouverte.
     public func ecouter() async {
-        for await manque in await source.nouvelles() {
+        for await manque in await source.nouvelles() where ici(manque.societe) {
             let avant = bilan
-            prendre(manque)
+            base = manque
+            withAnimation(mouvement(.route)) { recalculer() }
             annoncer(depuis: avant)
         }
-    }
-
-    private func prendre(_ m: Manque) {
-        mois = m.mois
-        bilan = m.bilan
     }
 
     // MARK: Ce que les écrans demandent souvent
@@ -199,6 +232,10 @@ public final class Espace {
             _ = chemins[onglet]?.popLast()
             force = nil
             champ = nil
+            if !rouverts.isEmpty {
+                rouverts = []
+                recalculer()
+            }
         }
         mot = nil
     }
@@ -227,19 +264,57 @@ public final class Espace {
         mot = nil
         lecture = nil
         neufs = 0
+        enMain = nil
         refermerFicheReglee()
     }
 
     /// Une autre société de la même personne : tout se recharge.
     func changerSociete(_ s: Societe) {
         guard s.id != societe?.id else { return }
-        societe = s
-        chemins = [:]
-        montrer(nil)
+        withAnimation(mouvement(.glisse)) {
+            vider()
+            societe = s
+        }
         Task {
             await source.choisir(s.id)
+            guard societe?.id == s.id else { return }
             await charger()
         }
+    }
+
+    /// Plus rien de la société à l'écran. Ce qui attend de partir reste : chaque papier sait à qui il est.
+    func vider() {
+        if lampe == .prise { appareil.fermer() }
+        for (nom, t) in taches where nom != .reprise && nom != .rappel { t.cancel() }
+        taches = taches.filter { $0.key == .reprise || $0.key == .rappel }
+        etat = .ouvre
+        base = Manque()
+        rouverts = []
+        mois = nil
+        bilan = nil
+        papiers = []
+        documents = .aucun
+        messages = []
+        idees = []
+        chemins = [:]
+        volet = .aEnvoyer
+        panneau = nil
+        lampe = nil
+        mot = nil
+        motif = nil
+        neufs = 0
+        retrouves = [:]
+        cherche = false
+        recherche = ""
+        force = nil
+        stock = nil
+        caisse = nil
+        repris = []
+        champ = nil
+        lecture = nil
+        question = ""
+        attendReponse = false
+        enMain = nil
     }
 
     /// Une phrase qui passe, puis s'efface.
@@ -292,6 +367,12 @@ enum Selecteur: Hashable {
 /// Le chiffre que le client est en train d'écrire.
 enum ChampChiffre: Hashable {
     case stock, caisse
+}
+
+/// Le rappel posé sur l'iPhone, et ce qu'il annonce. On n'y revient que si l'un des deux change.
+struct RappelPose: Hashable {
+    var rappel: Rappel
+    var manquent: Int
 }
 
 /// Un fichier entier que le robot lit : les factures se cochent une par une.

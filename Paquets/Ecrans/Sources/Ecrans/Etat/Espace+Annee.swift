@@ -25,61 +25,18 @@ extension Espace {
             withAnimation(mouvement(.glisse)) { force = g.id }
             return
         }
-        if g.genre == .chiffres {
-            try? await source.chiffres(stock: nil, caisse: nil)
-        }
-        noter(g, .force)
+        if g.genre == .chiffres { repondreChiffres(g) } else { noter(g, .force) }
         dire(Paroles.continueSans(collaborateur))
         await refermerGeste(g)
     }
 
-    func donnerChiffres(_ g: Geste) async {
-        guard let stock else {
-            champ = .stock
-            return dire(Paroles.stockManque)
-        }
-        guard let caisse else {
-            champ = .caisse
-            return dire(Paroles.caisseManque)
-        }
-        champ = nil
-        noter(g, .recu)
-        reussites += 1
-        dire(Paroles.merci)
-        try? await source.chiffres(stock: stock, caisse: caisse)
-        await refermerGeste(g)
-    }
-
-    /// « Je ne sais pas » : on reprend l'an dernier, en disant ce que ça change.
-    func reprendreAnDernier(_ g: Geste) {
-        withAnimation(mouvement(.glisse)) {
-            champ = nil
-            stock = stock ?? bilan?.stockPrecedent
-            caisse = caisse ?? bilan?.caissePrecedente
-            force = g.id
-        }
-    }
-
-    /// « Donner mes chiffres » : on reprend la page là où elle était, sans rien effacer.
-    func redonnerChiffres(_ g: Geste? = nil) {
-        withAnimation(mouvement(.glisse)) {
-            force = nil
-            if stock == bilan?.stockPrecedent { stock = nil }
-            if caisse == bilan?.caissePrecedente { caisse = nil }
-            if let g { bilan?.noter(nil, pour: g.id) }
-            champ = stock == nil ? .stock : caisse == nil ? .caisse : nil
-        }
+    func noter(_ g: Geste, _ etat: Geste.Etat) {
+        withAnimation(mouvement(.route)) { repondre(.geste(id: g.id, etat: etat)) }
     }
 
     func sePasserDesPetits() {
-        withAnimation(mouvement(.route)) { bilan?.petits = nil }
+        withAnimation(mouvement(.route)) { repondre(.sansPetits) }
         dire(Paroles.merci)
-        Task { try? await source.sePasserDesPetitsTickets() }
-    }
-
-    func noter(_ g: Geste, _ etat: Geste.Etat) {
-        withAnimation(mouvement(.route)) { bilan?.noter(etat, pour: g.id, a: horloge()) }
-        if g.genre != .chiffres { Task { try? await source.noter(g.id, etat) } }
     }
 
     private func refermerGeste(_ g: Geste) async {
@@ -88,53 +45,132 @@ extension Espace {
         force = nil
     }
 
+    // MARK: Les deux chiffres
+
+    func donnerChiffres(_ g: Geste) async {
+        guard stock != nil else {
+            champ = .stock
+            return dire(Paroles.stockManque)
+        }
+        guard caisse != nil else {
+            champ = .caisse
+            return dire(Paroles.caisseManque)
+        }
+        champ = nil
+        repondreChiffres(g)
+        reussites += 1
+        dire(Paroles.merci)
+        await refermerGeste(g)
+    }
+
+    /// Un chiffre repris de l'an dernier part vide : le cabinet sait qu'il reste à vérifier.
+    private func repondreChiffres(_ g: Geste) {
+        rouverts.remove(g.id)
+        withAnimation(mouvement(.route)) {
+            repondre(.chiffres(stock: repris.contains(.stock) ? nil : stock, caisse: repris.contains(.caisse) ? nil : caisse))
+        }
+    }
+
+    /// Le client écrit : ce chiffre est le sien.
+    func ecrit(_ champ: ChampChiffre) {
+        guard repris.remove(champ) != nil, repris.isEmpty else { return }
+        withAnimation(mouvement(.glisse)) { force = nil }
+    }
+
+    /// « Je ne sais pas » : on reprend l'an dernier, en disant ce que ça change.
+    func reprendreAnDernier(_ g: Geste) {
+        withAnimation(mouvement(.glisse)) {
+            champ = nil
+            if stock == nil {
+                stock = bilan?.stockPrecedent
+                repris.insert(.stock)
+            }
+            if caisse == nil {
+                caisse = bilan?.caissePrecedente
+                repris.insert(.caisse)
+            }
+            force = g.id
+        }
+    }
+
+    /// « Donner mes chiffres » : ce qu'il a écrit lui-même reste.
+    func redonnerChiffres(_ g: Geste? = nil) {
+        withAnimation(mouvement(.glisse)) {
+            force = nil
+            if repris.contains(.stock) { stock = nil }
+            if repris.contains(.caisse) { caisse = nil }
+            repris = []
+            if let g {
+                rouverts.insert(g.id)
+                recalculer()
+            }
+            champ = stock == nil ? .stock : caisse == nil ? .caisse : nil
+        }
+    }
+
+    /// La photo de sa liste part au cabinet, et son total s'écrit tout seul.
+    func lireStock(_ cliches: [Cliche]) async {
+        let id = prise.id, geste = bilan?.gestes.first { $0.genre == .chiffres }?.id
+        let parti = await envoyer(cliches.map { Piece($0) }, geste: geste)
+        guard estLa(id) else { return }
+        if parti.recus.isEmpty, parti.attendent == 0, !parti.refus.isEmpty { return conclure(parti) }
+        eteindre()
+        guard let montant = cliches.compactMap(\.lecture.montant).last else { return dire(Paroles.stockManque) }
+        stock = montant
+        ecrit(.stock)
+        champ = nil
+        dire(Paroles.stockLu(montant))
+    }
+
     // MARK: Un fichier entier
 
-    func lireFichier(_ g: Geste, _ fichier: Data) async {
-        do {
-            lecture = nil
-            eclairer(.fichier(g.id))
-            let lu = try await source.lireFichier(g.id, fichier)
-            lecture = LectureFichier(fichier: lu)
-            await patienter(0.65)
-            while let l = lecture, !l.finie {
-                withAnimation(mouvement(.bref)) { lecture?.cochees = fige ? l.fichier.lues : l.cochees + 1 }
-                await patienter(0.055)
-            }
-            guard lecture != nil else { return }
-            reussites += 1
-            noter(g, .recu)
-        } catch {
-            eteindre()
-            dire(Paroles.refuse(.illisible))
+    func lireFichier(_ g: Geste, _ cliches: [Cliche]) async {
+        let lisibles = cliches.filter { $0.refus == nil }
+        guard !lisibles.isEmpty else {
+            lire(cliches.count)
+            return passer(.refus(cliches.first?.refus ?? .vide))
         }
+        if lampe == .prise { appareil.fermer() }
+        lecture = nil
+        eclairer(.fichier(g.id))
+        let parti = await envoyer(lisibles.map { Piece($0, genre: .annee) }, geste: g.id)
+        guard lampe == .fichier(g.id) else { return }
+        let lus = parti.recus.compactMap { $0.recu.fichier }
+        guard let premier = lus.first else {
+            if parti.attendent > 0 {
+                terminerGeste()
+                return dire(Paroles.garde(parti.attendent, reseau: reseau), pendant: 4.2)
+            }
+            eclairer(.prise)
+            return conclure(parti)
+        }
+        await cocher(lus.dropFirst().reduce(premier, +), g.id)
+    }
+
+    /// Les factures se cochent une par une. Un gros fichier ne prend pas plus de temps qu'un petit.
+    private func cocher(_ fichier: FichierLu, _ id: Geste.ID) async {
+        lecture = LectureFichier(fichier: fichier)
+        let pas = fige ? fichier.lues : max(1, fichier.lues / 40)
+        await patienter(0.65)
+        while lampe == .fichier(id), let l = lecture, !l.finie {
+            withAnimation(mouvement(.bref)) { lecture?.cochees = min(fichier.lues, l.cochees + pas) }
+            await patienter(0.055)
+        }
+        if lecture != nil { reussites += 1 }
     }
 
     /// « Continuer », après la lecture : retour à la route de l'année.
     func terminerFichier() {
         let n = lecture?.fichier.nouvelles ?? 0
         terminerGeste()
-        dire(Paroles.dUnCoup(n))
+        dire(n > 1 ? Paroles.dUnCoup(n) : n == 1 ? Paroles.merci : Paroles.dejaRecue)
     }
 
-    /// Le geste est fait : on éteint la lampe, et on retrouve la route de l'année.
+    /// On éteint la lampe. Si le geste est réglé, on retrouve la route de l'année.
     func terminerGeste() {
         eteindre()
-        withAnimation(mouvement(.glisse)) {
-            if case .geste? = page { _ = chemins[onglet]?.popLast() }
-        }
-    }
-
-    // MARK: La liste de stock
-
-    func lireStock(_ c: Cliche) async {
-        await patienter(1.1)
-        let geste = bilan?.gestes.first { $0.genre == .chiffres }
-        eteindre()
-        guard let montant = c.lecture.montant else { return dire(Paroles.stockManque) }
-        stock = montant
-        champ = nil
-        if geste != nil { dire(Paroles.stockLu(montant)) }
+        guard case .geste(let id)? = page, let etat = geste(id)?.etat, etat != .demande else { return }
+        withAnimation(mouvement(.glisse)) { _ = chemins[onglet]?.popLast() }
     }
 
     /// Une réponse vient d'arriver : on dit de qui.

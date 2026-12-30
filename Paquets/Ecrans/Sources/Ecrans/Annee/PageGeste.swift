@@ -21,6 +21,11 @@ struct PageGeste: View {
                     }
                 case .demande:
                     CarteMot(titre: Textes.Bilan.parti(g.destinataire ?? g.nom), texte: g.demandeLe.map { Textes.Bilan.attente($0, aujourdhui: espace.aujourdhui) } ?? Textes.Bilan.toutSeul)
+                case .attend:
+                    let n = max(1, g.enRoute ?? 1)
+                    CarteMot(titre: Textes.Factures.attendReseau(n), texte: n > 1 ? Textes.Factures.partiraSeul : Textes.Factures.partiraSeulUn)
+                case .force where g.genre == .chiffres:
+                    CarteMot(titre: Textes.Bilan.repris, texte: espace.repris == [.caisse] ? Textes.Alertes.caisse(espace.collaborateur) : Textes.Alertes.stock(espace.collaborateur))
                 case .force:
                     CarteMot(titre: Textes.Bilan.sans(g.piece), texte: Textes.Bilan.sansSuite(g.piece))
                 case .recu:
@@ -33,8 +38,8 @@ struct PageGeste: View {
     }
 
     private func alertes(_ g: Geste) -> [Alerte] {
-        guard g.genre == .chiffres else { return PasserOutre.sansFacture(g.montant, piece: g.piece, collaborateur: espace.collaborateur) }
-        return PasserOutre.chiffres(stock: espace.stock == espace.bilan?.stockPrecedent, caisse: espace.caisse == espace.bilan?.caissePrecedente, collaborateur: espace.collaborateur)
+        guard g.genre == .chiffres else { return PasserOutre.sansFacture(g.montantManquant, piece: g.piece, collaborateur: espace.collaborateur) }
+        return PasserOutre.chiffres(stock: espace.repris.contains(.stock), caisse: espace.repris.contains(.caisse), collaborateur: espace.collaborateur)
     }
 }
 
@@ -64,7 +69,7 @@ private struct Boutons: View {
                 }
             case .force:
                 Button(geste.genre == .chiffres ? Textes.Bilan.donner : Textes.Bilan.jaRetrouve(geste.piece), action: reprendre).buttonStyle(BoutonPrincipal())
-            case .recu: EmptyView()
+            case .recu, .attend: EmptyView()
             }
         }
     }
@@ -88,7 +93,9 @@ private struct Boutons: View {
             Button(Textes.Bilan.garderAnDernier, action: outre).buttonStyle(BoutonSecond(large: true))
         } else {
             Button(Textes.Bilan.valider) { Task { await espace.donnerChiffres(geste) } }.buttonStyle(BoutonPrincipal())
-            Button(Textes.Bilan.jeNeSaisPas) { espace.reprendreAnDernier(geste) }.buttonStyle(BoutonLien())
+            // Les deux chiffres sont là : il sait.
+            let sait = espace.stock != nil && espace.caisse != nil
+            Button(Textes.Bilan.jeNeSaisPas) { espace.reprendreAnDernier(geste) }.buttonStyle(BoutonLien()).disabled(sait).opacity(sait ? 0.35 : 1)
         }
     }
 
@@ -113,6 +120,9 @@ private struct Boutons: View {
 private struct CarteMois: View {
     let geste: Geste
 
+    /// Ce qui manque encore. Une fois tout reçu, ce que ça pesait.
+    private var montant: String { (geste.etat == .recu ? geste.montant : geste.montantManquant).rond }
+
     var body: some View {
         let haut = min(3, geste.parMois.max() ?? 1)
         Carte {
@@ -120,7 +130,7 @@ private struct CarteMois: View {
                 DeuxBouts {
                     Text(Textes.Bilan.combien(geste)).texte(16.5, .semibold, .encre)
                 } droite: {
-                    Text(geste.montant.rond).texte(16.5, .semibold, .encre).monospacedDigit()
+                    Text(montant).texte(16.5, .semibold, .encre).monospacedDigit()
                 }
                 HStack(spacing: 0) {
                     ForEach(Array(geste.parMois.enumerated()), id: \.offset) { i, n in
@@ -145,7 +155,7 @@ private struct CarteMois: View {
             .padding(.vertical, 13)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Textes.Bilan.parMois(geste) + ", " + geste.montant.rond)
+        .accessibilityLabel(Textes.Bilan.parMois(geste) + ", " + montant)
     }
 }
 
@@ -244,8 +254,12 @@ private struct DeuxChiffres: View {
 
     var body: some View {
         Group {
-            CarteChiffre(qui: .stock, nom: Textes.Bilan.stock, sous: Textes.Bilan.stockSous, avant: espace.bilan?.stockPrecedent, valeur: $espace.stock, champ: $champ)
-            CarteChiffre(qui: .caisse, nom: Textes.Bilan.caisse, sous: Textes.Bilan.caisseSous, avant: espace.bilan?.caissePrecedente, valeur: $espace.caisse, champ: $champ)
+            CarteChiffre(qui: .stock, nom: Textes.Bilan.stock, sous: Textes.Bilan.stockSous, avant: espace.bilan?.stockPrecedent, repris: espace.repris.contains(.stock), valeur: $espace.stock, champ: $champ) {
+                espace.ecrit(.stock)
+            }
+            CarteChiffre(qui: .caisse, nom: Textes.Bilan.caisse, sous: Textes.Bilan.caisseSous, avant: espace.bilan?.caissePrecedente, repris: espace.repris.contains(.caisse), valeur: $espace.caisse, champ: $champ) {
+                espace.ecrit(.caisse)
+            }
             Button { espace.photographier(.stock) } label: { Label(Textes.Bilan.photoStock, systemImage: Icone.photo.rawValue) }
                 .buttonStyle(BoutonLien())
                 .frame(maxWidth: .infinity)
@@ -260,8 +274,12 @@ private struct CarteChiffre: View {
     let nom: String
     let sous: String
     let avant: Montant?
+    /// Repris de l'an dernier, et pas encore corrigé.
+    let repris: Bool
     @Binding var valeur: Montant?
     let champ: FocusState<ChampChiffre?>.Binding
+    /// Il écrit lui-même ce chiffre.
+    let ecrit: () -> Void
     @State private var texte = ""
 
     var body: some View {
@@ -285,7 +303,7 @@ private struct CarteChiffre: View {
                 .onTapGesture { champ.wrappedValue = qui }
                 .padding(.top, 11)
                 if let avant {
-                    Text(valeur == avant ? Textes.Bilan.repris : Textes.Bilan.anDernier(avant)).texte(14, .regular, .gris).padding(.top, 8)
+                    Text(repris ? Textes.Bilan.repris : Textes.Bilan.anDernier(avant)).texte(14, .regular, .gris).padding(.top, 8)
                 }
             }
             .padding(16)
@@ -295,7 +313,10 @@ private struct CarteChiffre: View {
         .onChange(of: texte) {
             let propre = Self.ranger(texte)
             if propre != texte { texte = propre }
-            valeur = Montant(lu: propre)
+            let lu = Montant(lu: propre)
+            guard lu != valeur else { return }
+            valeur = lu
+            ecrit()
         }
     }
 

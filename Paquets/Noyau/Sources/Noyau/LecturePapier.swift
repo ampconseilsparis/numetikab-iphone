@@ -48,7 +48,7 @@ extension Lecture {
         montant = Self.total(plates)
         fournisseur = Self.fournisseur(lignes, connus: connus)
 
-        nature = if dit(["releve de compte", "releve bancaire", "releve de votre compte"]) {
+        nature = if dit(["releve de compte", "releve bancaire", "releve de votre compte", "extrait de compte", "extrait de votre compte"]) {
             .releve
         } else if dit(["impots", "finances publiques", "urssaf"]), dit(["rappel", "avis", "mise en demeure", "relance"]) {
             .courrier

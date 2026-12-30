@@ -4,11 +4,19 @@ extension Fournisseur {
     /// Les papiers que le client peut encore envoyer.
     public var manquants: [Paiement] { paiements.filter { $0.etat == nil } }
 
+    /// Ceux qui attendent le réseau.
+    public var enRoute: Int { paiements.count { $0.enRoute } }
+
     /// Ce que pèsent les papiers qui manquent. Vide pour un relevé, qui n'a pas de montant.
     public var montantManquant: Montant? {
         let sommes = manquants.compactMap(\.montant)
         return sommes.isEmpty ? nil : sommes.reduce(.zero, +)
     }
+}
+
+extension Paiement {
+    public var enRoute: Bool { if case .attend = etat { true } else { false } }
+    public var estRecu: Bool { if case .recu = etat { true } else { false } }
 }
 
 public enum Regroupement {
@@ -54,13 +62,13 @@ extension MoisEnCours {
     public var reste: Int { fournisseurs.reduce(0) { $0 + $1.manquants.count } }
     /// Ceux qui ne viendront pas, mais dont le cabinet sait quoi faire.
     public var expliques: Int {
-        fournisseurs.flatMap(\.paiements).reduce(0) { n, p in
-            if case .explique = p.etat { n + 1 } else { n }
-        }
+        fournisseurs.flatMap(\.paiements).count { if case .explique = $0.etat { true } else { false } }
     }
-    public var recus: Int { max(0, attendus - reste - expliques) }
+    /// Ceux que le client a pris, et qui attendent le réseau.
+    public var enRoute: Int { fournisseurs.reduce(0) { $0 + $1.enRoute } }
+    public var recus: Int { max(0, attendus - reste - expliques - enRoute) }
     public var questionOuverte: Bool { question.map { $0.reponse == nil } ?? false }
-    public var fini: Bool { reste == 0 && !questionOuverte }
+    public var fini: Bool { reste == 0 && enRoute == 0 && !questionOuverte }
 
     public mutating func noter(_ etat: EtatPaiement?, pour paiement: Paiement.ID) {
         for i in fournisseurs.indices {
@@ -68,6 +76,10 @@ extension MoisEnCours {
                 fournisseurs[i].paiements[j].etat = etat
             }
         }
+    }
+
+    public mutating func confier(_ proposition: Proposition.ID, _ oui: Bool) {
+        for i in propositions.indices where propositions[i].id == proposition { propositions[i].acceptee = oui }
     }
 }
 
@@ -111,16 +123,29 @@ public struct Rampe: Hashable, Sendable {
     }
 }
 
+extension Geste {
+    /// Un relevé couvre l'année, un double suffit. Des factures, il les faut toutes.
+    public var suffitDUn: Bool { piece != .factures || nombre <= 1 }
+    /// Celles que le cabinet n'a pas encore.
+    public var manquent: Int { max(0, nombre - (recus ?? 0)) }
+    /// Celles que le client doit encore trouver : les autres sont prises, et attendent le réseau.
+    public var aTrouver: Int { max(0, manquent - (enRoute ?? 0)) }
+
+    /// Ce que pèse ce qui manque : la part des factures qui ne sont pas arrivées.
+    public var montantManquant: Montant { recus == nil || nombre < 1 ? montant : Montant(centimes: montant.centimes * manquent / nombre) }
+}
+
 extension BilanEnCours {
     private func estRegle(_ g: Geste) -> Bool { g.etat == .recu || g.etat == .force }
 
     /// Les gestes que le client n'a pas encore faits.
     public var aFaire: [Geste] { gestes.filter { $0.etat == nil } }
-    public var demandes: [Geste] { gestes.filter { $0.etat == .demande } }
+    /// Ceux qu'il a faits, et dont la réponse n'est pas encore là.
+    public var demandes: [Geste] { gestes.filter { $0.etat == .demande || $0.etat == .attend } }
     public var fini: Bool { gestes.allSatisfy(estRegle) }
 
     /// Combien de factures ces gestes retrouvent, petits tickets compris.
-    public var facturesManquantes: Int { aFaire.reduce(petits?.nombre ?? 0) { $0 + $1.nombre } }
+    public var facturesManquantes: Int { aFaire.reduce(petits?.nombre ?? 0) { $0 + $1.aTrouver } }
 
     /// La part des dépenses de l'année qui a son papier, de 0 à 100. Cent seulement quand tout est réglé.
     public var pourcentage: Int {
@@ -131,7 +156,7 @@ extension BilanEnCours {
 
     /// Les dépenses qui ont leur papier, ou dont le client a dit qu'il n'en aurait pas.
     private var acquis: Montant {
-        let manque = gestes.reduce(petits?.montant ?? .zero) { estRegle($1) ? $0 : $0 + $1.montant }
+        let manque = gestes.reduce(petits?.montant ?? .zero) { estRegle($1) ? $0 : $0 + $1.montantManquant }
         return Montant(centimes: max(0, total.centimes - manque.centimes))
     }
 
@@ -146,9 +171,9 @@ extension BilanEnCours {
     /// La route de l'année : ce qui est là, ce qui est demandé, le prochain geste, le reste.
     public var route: [Troncon] {
         guard total.centimes > 0 else { return [] }
-        let demande = demandes.reduce(Montant.zero) { $0 + $1.montant }
+        let demande = demandes.reduce(Montant.zero) { $0 + $1.montantManquant }
         var parts: [(Troncon.Genre, Montant)] = [(.la, fini ? total : acquis), (.demande, demande)]
-        for (i, g) in aFaire.enumerated() { parts.append((i == 0 ? .prochain : .reste, g.montant)) }
+        for (i, g) in aFaire.enumerated() { parts.append((i == 0 ? .prochain : .reste, g.montantManquant)) }
         if !fini, let petits { parts.append((.reste, petits.montant)) }
         var debut = 0.0
         return parts.compactMap { genre, m in
@@ -166,5 +191,33 @@ extension BilanEnCours {
         guard let i = gestes.firstIndex(where: { $0.id == geste }) else { return }
         gestes[i].etat = etat
         if etat == .demande { gestes[i].demandeLe = moment }
+    }
+
+    /// Des papiers de plus pour ce geste. Il n'est réglé que quand le compte y est. `mois` : celui de la facture, s'il se lit.
+    public mutating func ajouter(_ n: Int = 1, pour geste: Geste.ID, mois: Int? = nil, _ etat: Geste.Etat = .recu) {
+        guard n > 0, let i = aSuivre(geste) else { return }
+        guard !gestes[i].suffitDUn else { return gestes[i].etat = etat }
+        gestes[i].recus = min(gestes[i].nombre, (gestes[i].recus ?? 0) + n)
+        if let mois, gestes[i].parMois.indices.contains(mois - 1), gestes[i].parMois[mois - 1] > 0 { gestes[i].parMois[mois - 1] -= 1 }
+        if gestes[i].manquent == 0 { gestes[i].etat = .recu }
+    }
+
+    /// Des papiers pris pour ce geste, qui attendent le réseau. Vide : un fichier entier, il compte pour tout.
+    public mutating func retenir(_ n: Int?, pour geste: Geste.ID) {
+        guard let i = aSuivre(geste) else { return }
+        gestes[i].enRoute = min(gestes[i].manquent, (gestes[i].enRoute ?? 0) + (n ?? gestes[i].manquent))
+        if gestes[i].suffitDUn || gestes[i].aTrouver == 0 { gestes[i].etat = .attend }
+    }
+
+    private func aSuivre(_ geste: Geste.ID) -> Int? {
+        gestes.firstIndex { $0.id == geste && $0.genre != .chiffres && $0.etat != .recu }
+    }
+}
+
+extension FichierLu {
+    /// Deux fichiers du même fournisseur se lisent à la suite.
+    public static func + (a: FichierLu, b: FichierLu) -> FichierLu {
+        let sommes = [a.montant, b.montant].compactMap { $0 }
+        return FichierLu(lues: a.lues + b.lues, deja: a.deja + b.deja.map { $0 + a.lues }, montant: sommes.isEmpty ? nil : sommes.reduce(.zero, +))
     }
 }

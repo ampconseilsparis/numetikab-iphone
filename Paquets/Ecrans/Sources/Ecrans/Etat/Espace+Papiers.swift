@@ -7,32 +7,54 @@ extension Espace {
     // MARK: Prendre en photo
 
     func photographier(_ but: Prise.But) {
-        prise = Prise(but: but)
-        essaiPhoto = 0
+        commencer(but)
         eclairer(.prise)
         viser()
     }
 
+    private func commencer(_ but: Prise.But) {
+        prise = Prise(but: but)
+        enMain = nil
+        neufs = 0
+        // Plusieurs factures pour un même geste : dans la démonstration, la suivante est une autre.
+        essaiPhoto = gesteVise.map { ($0.recus ?? 0) + ($0.enRoute ?? 0) } ?? 0
+    }
+
+    /// Cette prise est-elle encore sous la lampe ? Il a pu la fermer, ou en commencer une autre.
+    func estLa(_ id: UUID) -> Bool { prise.id == id && lampe == .prise }
+
+    /// Combien il reste à prendre ici : dans le mois, ou pour ce geste de l'année.
+    var aPrendreEncore: Int {
+        if case .papier = prise.but { return mois?.reste ?? 0 }
+        guard let g = gesteVise, !g.suffitDUn, g.etat != .recu else { return 0 }
+        return g.aTrouver
+    }
+
     /// Un ou plusieurs papiers sous la lampe.
     func basculerPlusieurs() {
-        withAnimation(mouvement(.bref)) {
-            prise.plusieurs.toggle()
-            prise.etape = .vise
-            prise.vus = 0
-        }
+        withAnimation(mouvement(.bref)) { prise.plusieurs.toggle() }
         viser()
     }
 
     func viser() {
         taches[.viseur]?.cancel()
         prise.etape = .vise
+        prise.vus = 0
+        prise.sujet = nil
+        let id = prise.id
         taches[.viseur] = Task {
-            guard await appareil.ouvrir() else {
+            let ouvert = await appareil.ouvrir()
+            guard !Task.isCancelled, estLa(id) else {
+                // Fermé pendant que l'appareil s'allumait : il ne reste pas allumé.
+                if lampe != .prise { appareil.fermer() }
+                return
+            }
+            guard ouvert else {
                 prise.etape = .coupe
                 return
             }
             for await vus in appareil.voir(sujet) {
-                guard !Task.isCancelled, prise.etape == .vise || prise.etape == .net else { return }
+                guard !Task.isCancelled, estLa(id), prise.etape == .vise || prise.etape == .net else { return }
                 withAnimation(mouvement(.bref)) {
                     prise.vus = vus
                     prise.etape = vus > 0 ? .net : .vise
@@ -41,32 +63,41 @@ extension Espace {
         }
     }
 
+    /// Ce qu'il photographie. Une fois la photo prise, ça ne bouge plus, même si la liste avance.
     var sujet: Sujet {
+        if let pris = prise.sujet { return pris }
         // Sans paiement précis, un relevé passe après les factures : il se choisit plutôt dans un fichier.
         let manquants = mois?.aEnvoyer.flatMap(\.manquants) ?? []
         let attendus = (manquants.filter { $0.montant != nil } + manquants.filter { $0.montant == nil }).map(\.id)
-        let quoi: Sujet.Quoi = switch prise.but {
-        case .papier(let p?): .papiers([p] + attendus.filter { $0 != p })
-        case .papier(nil): .papiers(attendus)
-        case .geste(let g): .geste(g)
-        case .courrier: .courrier
-        case .stock: .stock
+        var connus = mois?.fournisseurs.map(\.nom) ?? []
+        let quoi: Sujet.Quoi
+        switch prise.but {
+        case .papier(let p?): quoi = .papiers([p] + attendus.filter { $0 != p })
+        case .papier(nil): quoi = .papiers(attendus)
+        case .geste(let g):
+            quoi = .geste(g)
+            if let g = geste(g) { connus = [g.nom, g.destinataire].compactMap { $0 } }
+        case .courrier: quoi = .courrier
+        case .stock: quoi = .stock
         }
-        return Sujet(quoi: quoi, connus: mois?.fournisseurs.map(\.nom) ?? [], plusieurs: prise.plusieurs, essai: essaiPhoto)
+        return Sujet(quoi: quoi, connus: connus, plusieurs: prise.plusieurs, essai: essaiPhoto)
     }
 
     func declencher() async {
         guard prise.etape == .net || prise.etape == .vise else { return }
         taches[.viseur]?.cancel()
+        let id = prise.id, pris = sujet
+        prise.sujet = pris
         withAnimation(mouvement(.bref)) { prise.etape = .lit }
-        await recevoir(appareil.prendre(sujet))
+        let cliches = await appareil.prendre(pris)
+        guard estLa(id) else { return }
+        await recevoir(cliches)
     }
 
     /// Choisir dans l'iPhone, au lieu de photographier.
     func choisir(_ quoi: Selecteur, pour but: Prise.But) {
-        prise = Prise(but: but)
-        essaiPhoto = 0
-        panneau = nil
+        commencer(but)
+        montrer(nil)
         guard let deja = appareil.echantillon(sujet, origine: quoi == .photos ? .photo : .fichier) else {
             selecteur = quoi
             return
@@ -74,73 +105,114 @@ extension Espace {
         Task { await recevoirChoix(deja) }
     }
 
-    /// Les fichiers que l'iPhone vient de rendre.
+    /// Les fichiers que l'iPhone vient de rendre. Les ouvrir peut prendre un moment : la lampe s'allume d'abord.
     func recevoirFichiers(_ fichiers: [Data], origine: Papier.Origine) async {
         guard !fichiers.isEmpty else { return }
-        await recevoirChoix(appareil.lire(fichiers, sujet, origine: origine))
+        lire(fichiers.count)
+        let id = prise.id
+        let cliches = await appareil.lire(fichiers, sujet, origine: origine)
+        guard estLa(id) else { return }
+        await recevoirChoix(cliches)
     }
 
     private func recevoirChoix(_ cliches: [Cliche]) async {
-        if case .geste(let id) = prise.but, let g = geste(id), g.genre == .fichier {
-            return await lireFichier(g, cliches.first?.fichier ?? Data())
-        }
+        if let g = gesteVise, g.genre == .fichier { return await lireFichier(g, cliches) }
+        lire(cliches.count)
         await recevoir(cliches)
     }
 
-    /// Des photos, un fichier, un partage : tout passe ici.
-    func recevoir(_ cliches: [Cliche]) async {
-        prise.etape = .lit
+    /// « Je lis… », sous la lampe.
+    func lire(_ combien: Int) {
         if lampe != .prise {
-            prise.vus = cliches.count
-            prise.plusieurs = cliches.count > 1
+            prise.vus = combien
+            prise.plusieurs = combien > 1
             eclairer(.prise)
         }
-        guard let premier = cliches.first else { return viser() }
-        if let refus = premier.refus { return passer(.refus(refus)) }
-
-        switch prise.but {
-        case .courrier: return await recevoirCourrier(premier)
-        case .stock: return await lireStock(premier)
-        case .geste(let id):
-            await patienter(1.1)
-            enMain = premier
-            return passer(premier.lecture.nature == .ticketCarte ? .carte(premier.lecture, force: false) : .bonne(premier.lecture), reussi: premier.lecture.nature != .ticketCarte, geste: id)
-        case .papier: break
-        }
-
-        if premier.lecture.nature == .courrier, cliches.count == 1 { return await recevoirCourrier(premier) }
-        guard let mois else { return await deposer(cliches.map { ($0, nil) }) }
-
-        var liste = mois.fournisseurs, prets: [(Cliche, Paiement.ID?)] = []
-        for c in cliches {
-            if cliches.count == 1, c.lecture.nature == .ticketCarte {
-                enMain = c
-                return passer(.carte(c.lecture, force: false))
-            }
-            switch Rapprochement.chercher(c.lecture, dans: liste) {
-            case .sur(let p):
-                prets.append((c, p))
-                // Deux photos de suite ne vont pas sur le même paiement.
-                for i in liste.indices { liste[i].paiements.removeAll { $0.id == p } }
-            case .aConfirmer(let choix) where cliches.count == 1:
-                enMain = c
-                return passer(.doute(c.lecture, choix))
-            case .inconnu where cliches.count == 1:
-                enMain = c
-                return passer(.inconnu(c.lecture))
-            default: prets.append((c, nil))
-            }
-        }
-        await deposer(prets)
+        prise.sujet = sujet
+        withAnimation(mouvement(.bref)) { prise.etape = .lit }
     }
 
-    private func passer(_ e: Prise.Etape, reussi: Bool = false, geste: Geste.ID? = nil) {
+    func passer(_ e: Prise.Etape, reussi: Bool = false) {
         withAnimation(mouvement(.glisse)) { prise.etape = e }
         if reussi { reussites += 1 }
-        if let geste, case .bonne = e {
-            bilan?.noter(.recu, pour: geste)
-            Task { try? await source.noter(geste, .recu) }
+    }
+
+    // MARK: Trouver leur place
+
+    /// Des photos, un fichier, un partage : tout passe ici. Un papier illisible n'arrête pas les autres.
+    func recevoir(_ cliches: [Cliche]) async {
+        let lisibles = cliches.filter { $0.refus == nil }
+        guard let premier = lisibles.first else {
+            if cliches.isEmpty, quitter == nil { return viser() }
+            return passer(.refus(cliches.first?.refus ?? .vide))
         }
+        switch prise.but {
+        case .courrier: return await recevoirCourrier(lisibles)
+        case .stock: return await lireStock(lisibles)
+        case .papier, .geste: break
+        }
+
+        // Un ticket de carte ne vaut pas facture. Seul, on le dit ; dans un lot, il est à reprendre.
+        let bons = lisibles.filter { $0.lecture.nature != .ticketCarte }
+        prise.refaire = cliches.count - max(1, bons.count)
+        guard !bons.isEmpty else {
+            enMain = premier
+            return passer(.carte(premier.lecture, force: false))
+        }
+        if let g = gesteVise { return await deposer(bons.map { Piece($0) }, geste: g.id) }
+
+        // Une lettre au milieu des factures n'est pas une dépense : elle part chez la personne qui suit le dossier.
+        let lettres = prise.but == .papier(nil) ? bons.filter { $0.lecture.nature == .courrier } : []
+        let papiers = bons.filter { !lettres.contains($0) }
+        if papiers.isEmpty { return await recevoirCourrier(lettres) }
+        if papiers.count == 1, lettres.isEmpty { return await rapprocher(papiers[0]) }
+
+        var liste = mois?.fournisseurs ?? []
+        var pieces = lettres.map { Piece($0, genre: .courrier) }
+        for c in papiers {
+            guard case .sur(let p) = Rapprochement.chercher(c.lecture, dans: liste) else {
+                pieces.append(Piece(c))
+                continue
+            }
+            pieces.append(Piece(c, paiement: p))
+            // Deux photos ne vont pas sur le même paiement.
+            for i in liste.indices { liste[i].paiements.removeAll { $0.id == p } }
+        }
+        await deposer(pieces)
+    }
+
+    /// Un seul papier : son paiement se trouve tout seul, ou le client le montre.
+    private func rapprocher(_ c: Cliche) async {
+        if dejaParti(c) { return passer(.deja) }
+        guard let mois else { return await deposer([Piece(c)]) }
+        switch Rapprochement.chercher(c.lecture, dans: mois.fournisseurs) {
+        case .sur(let p): await deposer([Piece(c, paiement: p)])
+        case .aConfirmer(let choix):
+            // La ligne qu'il a touchée passe devant.
+            let touchee = [ligneTouchee].compactMap { $0 }
+            douter(c, Array((touchee + choix.filter { !touchee.contains($0) }).prefix(4)))
+        case .inconnu:
+            if let touchee = ligneTouchee { return douter(c, [touchee]) }
+            enMain = c
+            passer(.inconnu(c.lecture))
+        }
+    }
+
+    /// Exactement le même papier, déjà arrivé ou déjà en route.
+    private func dejaParti(_ c: Cliche) -> Bool {
+        guard !c.fichier.isEmpty, let envoi = file[Depot(fichier: c.fichier, lecture: c.lecture, societe: societe?.id).empreinte] else { return false }
+        return envoi.enCours || envoi.etat == .recu
+    }
+
+    private func douter(_ c: Cliche, _ choix: [Paiement.ID]) {
+        enMain = c
+        passer(.doute(c.lecture, choix))
+    }
+
+    /// La ligne qu'il a touchée, si son papier manque toujours.
+    private var ligneTouchee: Paiement.ID? {
+        guard case .papier(let p?) = prise.but, let (_, paiement) = fournisseur(de: p), paiement.etat == nil else { return nil }
+        return p
     }
 
     /// Le client a montré le bon paiement, ou aucun.
@@ -148,84 +220,46 @@ extension Espace {
         guard let c = enMain else { return }
         enMain = nil
         withAnimation(mouvement(.bref)) { prise.etape = .lit }
-        await deposer([(c, paiement)])
+        await deposer([Piece(c, paiement: paiement)])
     }
 
-    private func deposer(_ liste: [(Cliche, Paiement.ID?)]) async {
-        var recus: [Papier.ID] = []
-        for (c, paiement) in liste {
-            let depot = Depot(fichier: c.fichier, lecture: c.lecture, origine: c.origine, paiement: paiement)
-            guard reseau else {
-                mettreEnAttente(depot, pages: c.pages)
-                continue
-            }
-            do {
-                let papier = try await source.deposer(depot)
-                papiers.insert(papier, at: 0)
-                if let paiement { mois?.noter(.recu(papier: papier.id), pour: paiement) }
-                recus.append(papier.id)
-                suivre(papier.id)
-            } catch {
-                mettreEnAttente(depot, pages: c.pages)
-            }
-        }
-        guard !recus.isEmpty else {
-            // Pas de réseau : c'est gardé, on le dit, et on passe au suivant.
-            return eteindre()
-        }
-        reussites += 1
-        withAnimation(mouvement(.glisse)) {
+    private func deposer(_ pieces: [Piece], geste: Geste.ID? = nil) async {
+        let id = prise.id, parti = await envoyer(pieces, geste: geste)
+        // Fermée entre-temps : c'est parti quand même, il le verra dans sa liste.
+        guard estLa(id) else { return }
+        prise.refaire += parti.refus.count
+        let recus = parti.recus.compactMap { $0.recu.papier?.id }
+        guard !recus.isEmpty else { return conclure(parti) }
+        if geste == nil {
             neufs = recus.count
-            prise.etape = .lus(recus)
+            passer(.lus(recus), reussi: true)
+        } else {
+            passer(.bonne(pieces[0].cliche.lecture), reussi: true)
         }
     }
 
-    private func mettreEnAttente(_ depot: Depot, pages: Int) {
-        let cle = depot.empreinte
-        let envoi = Envoi(empreinte: cle, nom: depot.lecture.fournisseur ?? "", octets: max(1, depot.fichier.count), pages: pages, paiement: depot.paiement)
-        guard case .accepte = file.ajouter(envoi) else { return dire(Paroles.dejaRecue) }
-        attente[cle] = depot
-        if let p = depot.paiement { mois?.noter(.recu(papier: cle), pour: p) }
+    /// Rien n'est arrivé tout de suite : c'est gardé, refusé, ou déjà envoyé.
+    func conclure(_ parti: Parti) {
+        if parti.attendent > 0 { return passer(.garde(parti.attendent), reussi: true) }
+        if let raison = parti.refus.first { return passer(.refus(raison)) }
+        passer(.deja)
     }
 
-    /// Le réseau revient : tout ce qui attendait part, dans l'ordre.
-    func rattraper() async {
-        file.reprendre()
-        while let envoi = file.prochain(a: .now, reseau: reseau), let depot = attente[envoi.id] {
-            file.avance(envoi.id, 0)
-            do {
-                let papier = try await source.deposer(depot)
-                file.recu(envoi.id)
-                attente[envoi.id] = nil
-                papiers.insert(papier, at: 0)
-                if let p = depot.paiement { mois?.noter(.recu(papier: papier.id), pour: p) }
-                suivre(papier.id)
-            } catch {
-                file.echoue(envoi.id, a: .now)
-            }
-        }
-    }
-
-    private func suivre(_ id: Papier.ID) {
-        taches[.suivi(id)] = Task {
-            for await p in await source.suivre(id) {
-                guard let i = papiers.firstIndex(where: { $0.id == id }) else { return }
-                withAnimation(mouvement(.route)) { papiers[i] = p }
-            }
-            taches[.suivi(id)] = nil
-        }
-    }
-
-    /// « Photo suivante » : le papier suivant de la liste.
+    /// « Photo suivante » : le papier suivant de la liste, ou la facture suivante du même geste.
     func suivante() {
-        neufs = 0
-        withAnimation(mouvement(.glisse)) { prise = Prise(but: .papier(nil), plusieurs: false) }
+        let geste = gesteVise?.id, essai = essaiPhoto
+        withAnimation(mouvement(.glisse)) { commencer(geste.map { Prise.But.geste($0) } ?? .papier(nil)) }
+        if geste != nil { essaiPhoto = max(essaiPhoto, essai + 1) }
         viser()
     }
 
     func reprendrePhoto() {
         essaiPhoto += 1
-        withAnimation(mouvement(.glisse)) { prise.etape = .vise }
+        enMain = nil
+        withAnimation(mouvement(.glisse)) {
+            prise.etape = .vise
+            prise.refaire = 0
+        }
         viser()
     }
 
@@ -236,35 +270,35 @@ extension Espace {
 
     /// « Je sais » : le ticket est gardé et la dépense aussi, sans la TVA.
     func accepterTicket(_ l: Lecture) async {
-        if let g = gesteVise {
-            noter(g, .force)
-        } else if let paiement = paiementVise(l) {
-            mois?.noter(.explique(.sansFacture), pour: paiement)
-            try? await source.expliquer(paiement, .sansFacture)
+        guard let c = enMain else { return }
+        enMain = nil
+        withAnimation(mouvement(.bref)) { prise.etape = .lit }
+        let id = prise.id, geste = gesteVise?.id
+        let parti = await envoyer([Piece(c, paiement: geste == nil ? paiementVise(l) : nil)], geste: geste)
+        guard estLa(id) else { return }
+        guard !parti.recus.isEmpty else { return conclure(parti) }
+        if quitter == nil {
+            terminerGeste()
+            dire(Paroles.pris(collaborateur))
+        } else {
+            passer(.bonne(l), reussi: true)
         }
-        _ = try? await source.deposer(Depot(fichier: enMain?.fichier ?? Data(), lecture: l))
-        terminerGeste()
-        dire(Paroles.pris(collaborateur))
     }
 
     /// « Demander un double » : le mail est déjà écrit.
     func demanderDouble() async {
-        let l = enMain?.lecture
-        if let g = gesteVise {
-            terminerGeste()
-            await ecrire(g)
-        } else if let l, let paiement = paiementVise(l) {
-            eteindre()
-            await expliquer(paiement, .perdue)
-        } else {
-            eteindre()
-        }
+        let l = enMain?.lecture, g = gesteVise, paiement = g == nil ? l.flatMap(paiementVise) : nil
+        eteindre()
+        if let g, g.corps != nil { return await ecrire(g) }
+        if let paiement { return await expliquer(paiement, .perdue) }
+        guard let l, await services.ecrire(double(l.fournisseur ?? "", l.jour, l.montant)) else { return }
+        dire(l.fournisseur.map(Paroles.demande) ?? Paroles.merci)
     }
 
-    private var gesteVise: Geste? { if case .geste(let id) = prise.but { geste(id) } else { nil } }
+    var gesteVise: Geste? { if case .geste(let id) = prise.but { geste(id) } else { nil } }
 
     private func paiementVise(_ l: Lecture) -> Paiement.ID? {
-        if case .papier(let p?) = prise.but { return p }
+        if let p = ligneTouchee { return p }
         guard let mois, case .sur(let p) = Rapprochement.chercher(l, dans: mois.fournisseurs) else { return nil }
         return p
     }
@@ -272,16 +306,15 @@ extension Espace {
     // MARK: Je ne l'ai pas
 
     func expliquer(_ paiement: Paiement.ID, _ motif: Motif) async {
-        guard let (f, _) = fournisseur(de: paiement) else { return }
+        guard let (f, p) = fournisseur(de: paiement) else { return }
         if motif == .dejaEnvoyee { return await retrouver(paiement, f) }
         withAnimation(mouvement(.glisse)) {
-            mois?.noter(.explique(motif), pour: paiement)
             panneau = nil
+            repondre(.explique(paiement: paiement, motif: motif))
         }
-        try? await source.expliquer(paiement, motif)
         if motif == .perdue {
             dire(Paroles.mailPret)
-            _ = await services.ecrire(double(f, paiement))
+            _ = await services.ecrire(double(f.nom, p.jour, p.montant))
         } else {
             dire(Paroles.merci)
         }
@@ -289,18 +322,25 @@ extension Espace {
     }
 
     private func retrouver(_ paiement: Paiement.ID, _ f: Fournisseur) async {
+        guard !cherche else { return }
+        let demandee = societe?.id
         cherche = true
         mot = nil
-        let r = (try? await source.chercher(paiement)) ?? Recherche()
+        var rendu: Recherche?
+        if reseau { rendu = try? await source.chercher(paiement) }
+        guard societe?.id == demandee else { return }
         cherche = false
+        // Le cabinet n'a pas répondu : le panneau reste, il peut réessayer ou répondre autre chose.
+        guard let r = rendu else { return dire(Paroles.pasParti) }
         withAnimation(mouvement(.glisse)) {
-            panneau = nil
+            if panneau == .sansPapier(paiement) { panneau = nil }
             if let ou = r.trouve {
                 retrouves[paiement] = ou
-                mois?.noter(.recu(papier: "retrouve-" + paiement), pour: paiement)
+                base.mois?.noter(.recu(papier: "retrouve-" + paiement), pour: paiement)
                 neufs = 1
+                recalculer()
             } else if r.dit == nil {
-                mois?.noter(.explique(.dejaEnvoyee), pour: paiement)
+                repondre(.explique(paiement: paiement, motif: .dejaEnvoyee))
             }
         }
         if r.trouve != nil {
@@ -309,7 +349,6 @@ extension Espace {
         } else if let dit = r.dit {
             dire(Parole(dit, .yeux(.bas)), pendant: 4.2)
         } else {
-            try? await source.expliquer(paiement, .dejaEnvoyee)
             dire(Paroles.pasTrouve(f.nature, collaborateur))
         }
         refermerFicheReglee()
@@ -317,42 +356,36 @@ extension Espace {
 
     /// « Changer » : le papier est peut-être là, finalement.
     func changer(_ paiement: Paiement.ID) {
-        withAnimation(mouvement(.glisse)) { mois?.noter(nil, pour: paiement) }
-        Task { try? await source.revenir(paiement) }
+        withAnimation(mouvement(.glisse)) { repondre(.reprend(paiement: paiement)) }
     }
 
     /// Le mail pour demander un double à un fournisseur.
-    private func double(_ f: Fournisseur, _ paiement: Paiement.ID) -> Courriel {
-        let p = f.paiements.first { $0.id == paiement }
-        return Courriel(a: f.nom, objet: Textes.SansPapier.objetDouble(p?.jour, societe: societe?.nom ?? ""),
-                        corps: Textes.SansPapier.corpsDouble(p?.jour, p?.montant, reponse: societe?.adressePapiers ?? "", signature: signature))
+    private func double(_ fournisseur: String, _ jour: Jour?, _ montant: Montant?) -> Courriel {
+        Courriel(a: fournisseur, objet: Textes.SansPapier.objetDouble(jour, societe: societe?.nom ?? ""),
+                 corps: Textes.SansPapier.corpsDouble(jour, montant, reponse: societe?.adressePapiers ?? "", signature: signature))
     }
 
     var signature: String { Textes.Bilan.signature(accueil?.personne.entier ?? "", societe?.nom ?? "") }
 
     // MARK: Le reste du mois
 
-    func repondre(_ choix: String?) {
+    func repondre(question choix: String?) {
         guard let q = mois?.question else { return }
-        withAnimation(mouvement(.glisse)) { mois?.question?.reponse = choix }
+        withAnimation(mouvement(.glisse)) { repondre(.question(id: q.id, choix: choix)) }
         if choix != nil { dire(Paroles.merci) }
-        Task { try? await source.repondre(q.id, choix) }
     }
 
     func confier(_ p: Proposition.ID, _ oui: Bool) {
-        guard let i = mois?.propositions.firstIndex(where: { $0.id == p }) else { return }
-        withAnimation(mouvement(.bref)) { mois?.propositions[i].acceptee = oui }
-        Task { try? await source.confier(p, oui) }
+        withAnimation(mouvement(.bref)) { repondre(.confie(proposition: p, oui: oui)) }
     }
 
     func garderRappel(_ r: Rappel) {
         rappel = r
         montrer(nil)
+        // Il vient de le demander : c'est le moment où l'iPhone peut lui poser la question.
+        poserRappel(choisi: true)
+        repondre(.rappel(quand: r))
         dire(Paroles.rappelGarde(r))
-        Task {
-            try? await source.regler(r)
-            await services.rappeler(r, pastille)
-        }
     }
 
     // MARK: Autrement
@@ -377,13 +410,5 @@ extension Espace {
             let colle = ou.replacing(" ", with: "")
             return mots.allSatisfy { ou.contains($0) || colle.contains($0) }
         }
-    }
-}
-
-extension Depot {
-    /// Le même papier donne la même empreinte : il ne part pas deux fois.
-    var empreinte: String {
-        guard fichier.isEmpty else { return Empreinte.de(fichier) }
-        return [lecture.fournisseur ?? "", lecture.numero ?? "", lecture.montant?.complet ?? "", paiement ?? ""].joined(separator: "|")
     }
 }

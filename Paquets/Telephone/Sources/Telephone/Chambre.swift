@@ -60,14 +60,17 @@ actor Chambre {
     private nonisolated let file = DispatchSerialQueue(label: "fr.numetikab.appareil")
     nonisolated var unownedExecutor: UnownedSerialExecutor { file.asUnownedSerialExecutor() }
 
-    /// L'aperçu de l'écran s'y branche. Tout le reste passe par la file.
-    nonisolated(unsafe) let session = AVCaptureSession()
+    private nonisolated let seance = Seance()
+    private var session: AVCaptureSession { seance.session }
     private let photo = AVCapturePhotoOutput()
     private nonisolated let guetteur = Guetteur()
     private var prete = false
     private var declic: Declic?
 
     nonisolated enum Panne: Error { case pasDePhoto }
+
+    /// L'aperçu de l'écran se branche ici. Tout le reste passe par la file.
+    nonisolated func montrer(dans apercu: AVCaptureVideoPreviewLayer?) { apercu?.session = seance.session }
 
     func ouvrir() -> Bool {
         if !prete { prete = preparer() }
@@ -118,6 +121,11 @@ actor Chambre {
             photo.capturePhoto(with: AVCapturePhotoSettings(format: [AVVideoCodecKey: AVVideoCodecType.jpeg]), delegate: d)
         }
     }
+}
+
+/// L'écran la montre pendant que la file la règle : AVFoundation le permet, Swift ne peut pas le savoir.
+private nonisolated struct Seance: @unchecked Sendable {
+    let session = AVCaptureSession()
 }
 
 /// Attend une photo, et la rend une seule fois.

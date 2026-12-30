@@ -94,10 +94,12 @@ private struct BulleMessage: View {
         } else {
             HStack(alignment: .bottom, spacing: 8) {
                 Auteur(robot: message.auteur == .robot, initiale: Textes.initiale(collaborateur))
+                // Sans texte : le robot ne sait pas, la question est chez la personne qui suit le dossier.
+                let sait = !message.texte.isEmpty
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(message.texte).texte(16, .semibold, .encre)
+                    Text(sait ? message.texte : Textes.Questions.parti(collaborateur)).texte(16, .semibold, .encre)
                     if let d = message.detail { Text(d).texte(16, .regular, .encreDouce).lineSpacing(3) }
-                    if let s = message.source { Text(s).texte(13.5, .regular, .gris) }
+                    if let s = sait ? message.source : Textes.Questions.ici { Text(s).texte(13.5, .regular, .gris) }
                 }
                 .padding(.horizontal, 16)
                 .padding(.vertical, 12)

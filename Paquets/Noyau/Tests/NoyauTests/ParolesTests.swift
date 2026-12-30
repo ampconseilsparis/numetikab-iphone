@@ -39,6 +39,25 @@ struct ParolesTests {
         #expect(dit(b) == "C’est complet. Claire fait votre bilan.")
     }
 
+    /// Pris sans réseau : le robot dit que c'est gardé, jamais que c'est reçu.
+    @Test func ceQuiAttendLeReseau() throws {
+        var m = try Exemples.mois()
+        for p in m.fournisseurs.flatMap(\.paiements) { m.noter(.attend(envoi: p.id), pour: p.id) }
+        #expect(net(Paroles.mois(m, prenom: "Nadia")) == "Tout est pris. Je l’envoie dès que je peux.")
+        #expect(net(Paroles.garde(1, reseau: false)) == "Pas de réseau. Je le garde, il partira tout seul.")
+        #expect(net(Paroles.garde(3, reseau: true)) == "Le cabinet ne répond pas. Je les garde, et je réessaie.")
+    }
+
+    /// Une seule fois par semaine, et jamais en plein service.
+    @Test func leRappelTombeHorsDuService() {
+        for r in Rappel.allCases {
+            guard let heure = r.heure else { continue }
+            #expect([15, 20].contains(heure), "\(r)")
+        }
+        #expect(Rappel.jamais.heure == nil)
+        #expect(Textes.Rappels.nom(.lundi).replacing("\u{a0}", with: " ") == "Lundi à 15 h")
+    }
+
     @Test func leViseur() {
         #expect(net(Paroles.viseur(.vise, nature: .facture, combien: 1)) == "Posez-la bien à plat.")
         #expect(net(Paroles.viseur(.vise, nature: .ticket, combien: 1)) == "Posez-le bien à plat.")

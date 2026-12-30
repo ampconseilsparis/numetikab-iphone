@@ -51,7 +51,10 @@ public final class AppareilExemple: Appareil {
 
     public func prendre(_ sujet: Sujet) async -> [Cliche] {
         pris = feuillets(sujet)
-        return devant(sujet).map { Cliche(lecture: $0, refus: flou ? .illisible : nil) }
+        let lus = devant(sujet)
+        // Un ticket de carte ne part pas au cabinet : le temps de le lire se passe ici.
+        if !vite, lus.allSatisfy({ $0.nature == .ticketCarte }) { try? await Task.sleep(for: .seconds(1.1)) }
+        return lus.map { Cliche(lecture: $0, refus: flou ? .illisible : nil) }
     }
 
     public func lire(_ fichiers: [Data], _ sujet: Sujet, origine: Papier.Origine) async -> [Cliche] { echantillon(sujet, origine: origine) ?? [] }
@@ -72,10 +75,21 @@ public final class AppareilExemple: Appareil {
             let la = ids.compactMap { pile.papiers[$0] }
             if sujet.plusieurs { return Array(la.filter { $0.montant != nil }.prefix(4)) }
             return [la.first ?? pile.factureRetrouvee]
-        case .geste: return [sujet.essai == 0 ? pile.ticketCarte : pile.factureRetrouvee]
+        case .geste: return (0..<(sujet.plusieurs ? 4 : 1)).map { duGeste(sujet, $0) }
         case .courrier: return [Lecture(nature: .courrier, fournisseur: pile.courrier.expediteur, jour: pile.courrier.jour, montant: pile.courrier.montant)]
-        case .stock: return [Lecture(nature: .ticket, montant: pile.stock)]
+        case .stock: return [Lecture(nature: .ticket, fournisseur: Textes.Bilan.stock, montant: pile.stock)]
         }
+    }
+
+    /// Chez ce fournisseur, le client sort d'abord le ticket de carte. Chez les autres, une facture par mois.
+    private func duGeste(_ sujet: Sujet, _ rang: Int) -> Lecture {
+        let n = sujet.essai + rang
+        if let chez = pile.ticketCarte.fournisseur, sujet.connus.contains(chez) { return n == 0 ? pile.ticketCarte : pile.factureRetrouvee }
+        let montant = Montant(centimes: 21_460 + n * 1_735)
+        return Lecture(
+            nature: .facture, fournisseur: sujet.connus.first, jour: Jour(annee: 2026, mois: n % 12 + 1, jour: 8), montant: montant,
+            tva: Montant(centimes: montant.centimes / 6), numero: String(1_204 + n)
+        )
     }
 
     private func feuillets(_ sujet: Sujet) -> [Feuillet] {

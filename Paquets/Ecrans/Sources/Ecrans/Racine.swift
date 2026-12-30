@@ -28,7 +28,7 @@ public struct Racine: View {
             VStack(spacing: 0) {
                 Bande(espace: espace, tassee: clavier).zIndex(1)
                 ZStack(alignment: .bottom) {
-                    if let lampe = espace.lampe {
+                    if ouverte, let lampe = espace.lampe {
                         SousLaLampe(espace: espace, lampe: lampe).transition(.offset(y: 40).combined(with: .opacity))
                     }
                     if ouverte {
@@ -58,7 +58,7 @@ public struct Racine: View {
     /// La lumière du robot : sur un papier, ou sur la carte de la personne.
     private var faisceau: Bool {
         if espace.porte == .confirmer { return true }
-        guard let lampe = espace.lampe else { return false }
+        guard espace.porte == .ouverte, let lampe = espace.lampe else { return false }
         return lampe == .prise ? espace.prise.etape != .coupe : true
     }
 
@@ -87,20 +87,19 @@ public struct Racine: View {
         let choisies = photos
         photos = []
         Task {
+            // Celle qui ne s'ouvre pas compte aussi : le client saura qu'elle est à reprendre.
             var lues: [Data] = []
-            for p in choisies {
-                if let d = try? await p.loadTransferable(type: Data.self) { lues.append(d) }
-            }
+            for p in choisies { lues.append((try? await p.loadTransferable(type: Data.self)) ?? Data()) }
             await espace.recevoirFichiers(lues, origine: .photo)
         }
     }
 
     private func recevoirFichiers(_ r: Result<[URL], any Error>) {
         guard case .success(let urls) = r else { return }
-        let lus = urls.compactMap { url -> Data? in
+        let lus = urls.map { url -> Data in
             let permis = url.startAccessingSecurityScopedResource()
             defer { if permis { url.stopAccessingSecurityScopedResource() } }
-            return try? Data(contentsOf: url)
+            return (try? Data(contentsOf: url)) ?? Data()
         }
         Task { await espace.recevoirFichiers(lus, origine: .fichier) }
     }

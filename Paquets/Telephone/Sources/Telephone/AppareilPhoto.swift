@@ -12,12 +12,15 @@ public final class AppareilPhoto: Appareil {
     fileprivate var vus: [Quadrilatere] = []
     /// Ceux qui viennent d'être pris ou choisis, remis droits. Vide tant que l'on vise.
     private var pris: [Tirage] = []
+    /// L'appareil a servi. Un tableau ou une archive, choisi dans Fichiers, n'a pas d'image à montrer.
+    private var vise = false
 
     public init() {}
 
     public func ouvrir() async -> Bool {
         pris = []
         vus = []
+        vise = true
         guard await AVCaptureDevice.requestAccess(for: .video) else { return false }
         return await chambre.ouvrir()
     }
@@ -54,6 +57,8 @@ public final class AppareilPhoto: Appareil {
     }
 
     public func lire(_ fichiers: [Data], _ sujet: Sujet, origine: Papier.Origine) async -> [Cliche] {
+        pris = []
+        vise = false
         var lus: [Tire] = []
         for f in fichiers { lus.append(await Lecteur.lire(f, connus: sujet.connus)) }
         return garder(lus, origine)
@@ -67,7 +72,8 @@ public final class AppareilPhoto: Appareil {
     }
 
     public func image(_ sujet: Sujet, vus: Int, lu: Bool, bas: CGFloat) -> AnyView {
-        pris.isEmpty ? AnyView(Viseur(appareil: self, net: vus > 0, bas: bas)) : AnyView(TiragesVue(pris))
+        if !pris.isEmpty { return AnyView(TiragesVue(pris)) }
+        return vise ? AnyView(Viseur(appareil: self, net: vus > 0, bas: bas)) : AnyView(Color.clear)
     }
 }
 
@@ -81,7 +87,7 @@ private struct Viseur: View {
     var body: some View {
         GeometryReader { g in
             ZStack {
-                Apercu(session: appareil.chambre.session)
+                Apercu(chambre: appareil.chambre)
                 ForEach(Array(appareil.vus.enumerated()), id: \.offset) { _, q in
                     CoinsSuivis(coins: q.coins.map { Self.placer($0, g.size) })
                         .stroke(net ? Color(red: 0.37, green: 0.92, blue: 0.83) : Color(red: 1, green: 0.89, blue: 0.36), style: StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round))
@@ -129,7 +135,7 @@ private nonisolated struct CoinsSuivis: Shape {
 }
 
 private struct Apercu: UIViewRepresentable {
-    let session: AVCaptureSession
+    let chambre: Chambre
 
     final class Vue: UIView {
         override class var layerClass: AnyClass { AVCaptureVideoPreviewLayer.self }
@@ -139,7 +145,7 @@ private struct Apercu: UIViewRepresentable {
     func makeUIView(context: Context) -> Vue {
         let v = Vue()
         v.backgroundColor = .black
-        v.apercu?.session = session
+        chambre.montrer(dans: v.apercu)
         v.apercu?.videoGravity = .resizeAspectFill
         return v
     }

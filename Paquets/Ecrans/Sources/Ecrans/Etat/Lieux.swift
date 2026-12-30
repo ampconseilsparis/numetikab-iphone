@@ -72,14 +72,23 @@ struct Prise: Hashable {
         case inconnu(Lecture)
         /// La facture d'un geste de l'année.
         case bonne(Lecture)
+        /// Gardés sur l'iPhone : ils partiront tout seuls.
+        case garde(Int)
+        case deja
         case refus(Envoi.Refus)
         /// L'appareil photo est coupé dans les réglages.
         case coupe
     }
 
+    /// Une nouvelle prise remplace la précédente : ce qui arrive pour l'ancienne ne s'affiche plus.
+    let id = UUID()
     var but: But
     var plusieurs = false
     var etape = Etape.vise
     /// Combien de papiers sont nets dans le viseur.
     var vus = 0
+    /// Ce qui a été pris. Vide tant qu'il vise.
+    var sujet: Sujet?
+    /// Combien, dans un lot, sont à refaire.
+    var refaire = 0
 }

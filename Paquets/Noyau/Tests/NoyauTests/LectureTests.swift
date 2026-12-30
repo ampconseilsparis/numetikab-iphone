@@ -54,6 +54,7 @@ struct LectureTests {
 
     @Test func unReleveEtUnDevis() {
         #expect(Lecture(lignes: ["BANQUE DES LILAS", "RELEVE DE COMPTE", "du 01/12/2026 au 31/12/2026"]).nature == .releve)
+        #expect(Lecture(lignes: ["BANQUE DES LILAS", "EXTRAIT DE COMPTE N° 12", "Solde au 31/12/2026"]).nature == .releve)
         #expect(Lecture(lignes: ["MAISON VULCANO", "DEVIS N° 2027-014", "Total TTC 9 800,00 €"]).nature == .devis)
     }
 

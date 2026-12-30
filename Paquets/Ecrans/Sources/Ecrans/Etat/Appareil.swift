@@ -68,13 +68,13 @@ public struct Services {
     public var reconnaitre: @MainActor () async -> Bool
     /// Ouvre le mail tout prêt. Vrai s'il est parti.
     public var ecrire: @MainActor (Courriel) async -> Bool
-    /// Pose le rappel de la semaine, avec le nombre de papiers qui manquent.
-    public var rappeler: @MainActor (Rappel, Int) async -> Void
+    /// Pose le prochain rappel, avec le nombre de papiers qui manquent. Vrai à la fin si le client vient de le choisir.
+    public var rappeler: @MainActor (Rappel, Int, Bool) async -> Void
     public var copier: @MainActor (String) -> Void
 
     public init(
         moyen: Textes.Acces.Moyen = .visage, reconnaitre: @escaping @MainActor () async -> Bool, ecrire: @escaping @MainActor (Courriel) async -> Bool,
-        rappeler: @escaping @MainActor (Rappel, Int) async -> Void, copier: @escaping @MainActor (String) -> Void
+        rappeler: @escaping @MainActor (Rappel, Int, Bool) async -> Void, copier: @escaping @MainActor (String) -> Void
     ) {
         self.moyen = moyen
         self.reconnaitre = reconnaitre
@@ -84,5 +84,5 @@ public struct Services {
     }
 
     /// Tout va toujours bien : pour la démonstration.
-    public static let demonstration = Services(reconnaitre: { true }, ecrire: { _ in true }, rappeler: { _, _ in }, copier: { _ in })
+    public static let demonstration = Services(reconnaitre: { true }, ecrire: { _ in true }, rappeler: { _, _, _ in }, copier: { _ in })
 }

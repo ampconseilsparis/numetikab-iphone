@@ -50,7 +50,10 @@ extension Espace {
         prise = Prise(but: .papier(nil), etape: .lit)
         lampe = .prise
         if etat != .pret { await charger() }
+        lire(fichiers.count)
+        let id = prise.id
         let cliches = fichiers.isEmpty ? appareil.echantillon(sujet, origine: .partage) ?? [] : await appareil.lire(fichiers, sujet, origine: .partage)
+        guard estLa(id) else { return }
         await recevoir(cliches)
     }
 }

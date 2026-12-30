@@ -1,0 +1,232 @@
+import Demonstration
+@testable import Ecrans
+import Foundation
+import Noyau
+import Testing
+
+/// Les gestes du client, sans écran : ce qu'il donne n'est jamais perdu, et rien ne s'annonce trop tôt.
+@MainActor @Suite(.timeLimit(.minutes(2)))
+struct GestesTests {
+    private let source: SourceDEssai
+    private let appareil = AppareilDEssai()
+    private let notes = Notes()
+    private let dossier = FileManager.default.temporaryDirectory.appending(path: "gestes-" + UUID().uuidString)
+
+    init() throws { source = try SourceDEssai() }
+
+    /// L'application s'ouvre. Deux ouvertures de suite partagent ce qui est gardé sur l'iPhone.
+    private func ouvrir() async -> Espace {
+        var services = Services.demonstration
+        services.rappeler = { [notes] rappel, manquent, choisi in notes.rappels.append("\(rappel) \(manquent) \(choisi)") }
+        let e = Espace(source: source, appareil: appareil, services: services, reserve: Reserve(dossier: dossier), porte: .ouverte, horloge: { midi })
+        e.relireReserve()
+        await e.charger()
+        return e
+    }
+
+    /// La facture de ce paiement, telle que l'iPhone la lirait.
+    private func facture(_ paiement: Paiement.ID, _ e: Espace) throws -> Cliche {
+        let (f, p) = try #require(e.fournisseur(de: paiement))
+        return Cliche(fichier: Data(paiement.utf8), lecture: Lecture(nature: f.nature, fournisseur: f.nom, jour: p.jour, montant: p.montant))
+    }
+
+    private func photo(_ but: Prise.But, _ devant: [Cliche], _ e: Espace) async {
+        appareil.devant = devant
+        e.photographier(but)
+        await e.declencher()
+    }
+
+    private func attendre(_ fini: () -> Bool) async {
+        while !fini(), !Task.isCancelled { await Task.yield() }
+    }
+
+    // MARK: Rien ne se perd
+
+    @Test func sansReseauPuisFermee() async throws {
+        let e = await ouvrir()
+        e.changerReseau(false)
+        await photo(.papier(nil), [try facture("froid-1", e)], e)
+        #expect(e.prise.etape == .garde(1))
+        #expect(e.mois?.reste == 6 && e.mois?.enRoute == 1 && e.mois?.recus == 29)
+
+        // L'application s'est fermée. Rouverte avec le réseau, elle l'envoie toute seule.
+        let encore = await ouvrir()
+        #expect(encore.mois?.enRoute == 1)
+        await encore.rattraper()
+        let deposes = await source.deposes.map(\.paiement)
+        #expect(deposes == ["froid-1"])
+        #expect(encore.mois?.enRoute == 0 && encore.mois?.recus == 30)
+        #expect(Reserve(dossier: dossier).papiers().isEmpty)
+    }
+
+    @Test func leCabinetNeRepondPas() async throws {
+        let e = await ouvrir()
+        await source.couper(true)
+        await photo(.papier(nil), [try facture("four-1", e)], e)
+        #expect(e.prise.etape == .garde(1) && e.attendent == 1)
+
+        await source.couper(false)
+        e.file.reprendre()
+        await e.rattraper()
+        #expect(e.attendent == 0 && e.mois?.reste == 6 && e.mois?.enRoute == 0)
+    }
+
+    @Test func fermerPendantLaLecture() async throws {
+        let e = await ouvrir()
+        appareil.lent = true
+        appareil.devant = [try facture("froid-1", e)]
+        e.photographier(.papier(nil))
+        let photo = Task { await e.declencher() }
+        await attendre { appareil.enLecture }
+        e.eteindre()
+        appareil.rendre()
+        await photo.value
+        let deposes = await source.deposes
+        #expect(deposes.isEmpty)
+        #expect(e.lampe == nil && e.mois?.reste == 7)
+    }
+
+    @Test func lesReponsesPartentDansLOrdre() async {
+        let e = await ouvrir()
+        e.changerReseau(false)
+        await e.expliquer("froid-1", .inconnue)
+        e.changer("froid-1")
+        e.repondre(question: "Un salaire")
+        let avant = await source.reponses
+        #expect(avant.isEmpty && e.carnet.count == 3)
+        #expect(e.mois?.reste == 7 && e.mois?.questionOuverte == false)
+
+        e.changerReseau(true)
+        await attendre { e.carnet.isEmpty }
+        let apres = await source.reponses
+        let dans: [Reponse.Quoi] = [.explique(paiement: "froid-1", motif: .inconnue), .reprend(paiement: "froid-1"), .question(id: "virement-600", choix: "Un salaire")]
+        #expect(apres == dans)
+        #expect(e.mois?.questionOuverte == false)
+    }
+
+    @Test func uneQuestionRateeRevientSousSesDoigts() async {
+        let e = await ouvrir(), question = "Où en est mon dossier ?"
+        await source.couper(true)
+        await e.demander(question)
+        let restee = e.messages.contains { $0.texte == question }
+        #expect(e.question == question && !restee && !e.attendReponse)
+    }
+
+    @Test func leStockEcritALaMainReste() async throws {
+        let e = await ouvrir(), geste = try #require(e.geste("stock")), stock = Montant(euros: 2_340)
+        e.stock = stock
+        e.ecrit(.stock)
+        e.reprendreAnDernier(geste)
+        #expect(e.stock == stock && e.repris == [.caisse])
+        await e.passerOutre(geste)
+        await attendre { e.carnet.isEmpty }
+        // La caisse part vide : le cabinet sait qu'elle reste à vérifier.
+        let reponses = await source.reponses, attendue = Reponse.Quoi.chiffres(stock: stock, caisse: nil)
+        #expect(reponses == [attendue])
+        #expect(e.geste("stock")?.etat == .force)
+    }
+
+    // MARK: Rien ne s'annonce trop tôt
+
+    @Test func unIllisibleNArretePasLesAutres() async throws {
+        let e = await ouvrir()
+        await photo(.papier(nil), [Cliche(lecture: Lecture(nature: .facture), refus: .illisible), try facture("froid-1", e)], e)
+        guard case .lus(let ids) = e.prise.etape else { throw Inattendu(e) }
+        #expect(ids.count == 1 && e.prise.refaire == 1 && e.mois?.reste == 6)
+        #expect(e.parole == Paroles.presque(1))
+    }
+
+    @Test func leCabinetNArrivePasALeLire() async throws {
+        let e = await ouvrir()
+        await source.refuser(.illisible)
+        await photo(.papier(nil), [try facture("froid-1", e)], e)
+        #expect(e.prise.etape == .refus(.illisible))
+        // Sa ligne est revenue dans la liste.
+        #expect(e.mois?.reste == 7 && e.mois?.enRoute == 0)
+    }
+
+    @Test func leMemePapierDeuxFois() async throws {
+        let e = await ouvrir(), papier = try facture("froid-1", e)
+        await photo(.papier(nil), [papier], e)
+        await photo(.papier(nil), [papier], e)
+        #expect(e.prise.etape == .deja)
+        let deposes = await source.deposes.count
+        #expect(deposes == 1 && e.mois?.reste == 6)
+    }
+
+    @Test func unTicketDeCarteToucheDeuxFoisNePartQuUneFois() async throws {
+        let e = await ouvrir()
+        var papier = try facture("froid-1", e)
+        papier.lecture.nature = .ticketCarte
+        let ticket = papier.lecture
+        await photo(.papier("froid-1"), [papier], e)
+        #expect(e.prise.etape == .carte(ticket, force: false))
+        e.avertir(ticket)
+        let premier = Task { await e.accepterTicket(ticket) }, second = Task { await e.accepterTicket(ticket) }
+        await premier.value
+        await second.value
+        let deposes = await source.deposes.count
+        #expect(deposes == 1)
+        // Il prouve le paiement, pas l'achat : la dépense reste, sans sa facture.
+        #expect(e.mois?.expliques == 1 && e.mois?.recus == 29)
+    }
+
+    @Test func uneFactureSurDixSept() async {
+        let e = await ouvrir()
+        let mars = Lecture(nature: .facture, fournisseur: "Primeurs Lacroix", jour: Jour(annee: 2026, mois: 3, jour: 8), montant: Montant(centimes: 21_460))
+        await photo(.geste("primeurs"), [Cliche(fichier: Data("mars".utf8), lecture: mars)], e)
+        #expect(e.prise.etape == .bonne(mars) && e.parole == Paroles.encore(16))
+        #expect(e.geste("primeurs")?.recus == 1 && e.geste("primeurs")?.etat == nil && e.aPrendreEncore == 16)
+    }
+
+    // MARK: Chacun chez soi
+
+    @Test func changerDeSocieteNeMelangeRien() async throws {
+        let e = await ouvrir(), autre = try #require(e.accueil?.societes.last)
+        e.changerReseau(false)
+        await photo(.papier(nil), [try facture("froid-1", e)], e)
+        e.changerReseau(true)
+        e.changerSociete(autre)
+        #expect(e.mois == nil && e.papiers.isEmpty && e.lampe == nil && e.etat == .ouvre)
+        await attendre { e.etat == .pret && e.file.enAttente == 0 }
+        #expect(e.societe?.id == autre.id && e.mois == nil && e.papiers.isEmpty)
+        // La facture est arrivée chez la première.
+        let deposes = await source.deposes.map(\.societe)
+        #expect(deposes == ["pizza-soleil"])
+    }
+
+    @Test func leDoutePasseParLeVerrou() async throws {
+        let e = await ouvrir()
+        var papier = try facture("froid-1", e)
+        papier.lecture.montant = Montant(centimes: 99_999)
+        await photo(.papier("froid-1"), [papier], e)
+        #expect(e.prise.etape == .doute(papier.lecture, ["froid-1"]))
+        e.verrouiller()
+        #expect(e.porte == .confirmer && e.lampe == .prise)
+        await e.entrer()
+        await e.trancher("froid-1")
+        #expect(e.mois?.reste == 6)
+    }
+
+    @Test func leRappelSuitCeQuiManque() async throws {
+        let e = await ouvrir()
+        await photo(.papier(nil), [try facture("froid-1", e)], e)
+        e.garderRappel(.dimanche)
+        await e.fermerAcces(partout: true)
+        await e.taches[.rappel]?.value
+        #expect(notes.rappels == ["lundi 7 false", "lundi 6 false", "dimanche 6 true", "jamais 0 false"])
+        #expect(e.mois == nil && e.accueil == nil && Reserve(dossier: dossier).papiers().isEmpty)
+    }
+}
+
+/// Le 13 janvier 2027, à 14 h 02.
+private let midi = Moment(jour: Jour(annee: 2027, mois: 1, jour: 13)!, heure: 14, minute: 2)
+
+@MainActor private final class Notes {
+    var rappels: [String] = []
+}
+
+private struct Inattendu: Error, CustomStringConvertible {
+    let description: String
+    @MainActor init(_ e: Espace) { description = "\(e.prise.etape)" }
+}

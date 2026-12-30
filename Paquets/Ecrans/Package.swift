@@ -13,5 +13,10 @@ let package = Package(
             resources: [.copy("Polices")],
             swiftSettings: [.treatAllWarnings(as: .error), .defaultIsolation(MainActor.self)]
         ),
+        .testTarget(
+            name: "EcransTests",
+            dependencies: ["Ecrans", .product(name: "Noyau", package: "Noyau"), .product(name: "Demonstration", package: "Noyau")],
+            swiftSettings: [.treatAllWarnings(as: .error)]
+        ),
     ]
 )

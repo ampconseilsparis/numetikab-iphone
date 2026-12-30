@@ -52,7 +52,7 @@ private struct LigneGeste: View {
                 DeuxBouts {
                     NomEtSous(nom: geste.nom, sous: Textes.Bilan.etat(geste, aujourdhui: aujourdhui), couleur: geste.etat == nil ? .gris : encre)
                 } droite: {
-                    if geste.montant > .zero { Text(geste.montant.rond).texte(16, .semibold, geste.etat == nil ? .encre : .gris).monospacedDigit() }
+                    if montant > .zero { Text(montant.rond).texte(16, .semibold, geste.etat == nil ? .encre : .gris).monospacedDigit() }
                 }
                 Chevron().opacity(geste.etat == .recu ? 0 : 1)
             }
@@ -66,11 +66,15 @@ private struct LigneGeste: View {
         .accessibilityAddTraits(.isButton)
     }
 
+    /// Ce qui manque encore. Une fois tout reçu, ce que ça pesait.
+    private var montant: Montant { geste.etat == .recu ? geste.montant : geste.montantManquant }
+
     private var icone: Icone {
         switch geste.etat {
         case .recu: .coche
         case .force: .attention
         case .demande: .attente
+        case .attend: .nuage
         case nil: geste.genre == .mail ? .mail : geste.genre == .fichier ? .fichier : .calcul
         }
     }
@@ -78,7 +82,7 @@ private struct LigneGeste: View {
     private var fond: Color {
         switch geste.etat {
         case .recu: .vertPale
-        case .force: .ambreClair
+        case .force, .attend: .ambreClair
         case .demande, nil: Color(0xE9EEFA)
         }
     }
@@ -86,7 +90,7 @@ private struct LigneGeste: View {
     private var encre: Color {
         switch geste.etat {
         case .recu: .vertFonce
-        case .force: .ambreFonce
+        case .force, .attend: .ambreFonce
         case .demande, nil: .lien
         }
     }

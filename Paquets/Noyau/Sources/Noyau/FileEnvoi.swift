@@ -9,7 +9,7 @@ public struct Envoi: Codable, Hashable, Sendable, Identifiable {
         case refuse(Refus)
     }
 
-    public enum Refus: String, Codable, Hashable, Sendable {
+    public enum Refus: String, Codable, Hashable, Sendable, Error {
         case tropLourd = "trop_lourd"
         case tropDePages = "trop_de_pages"
         case vide
@@ -21,27 +21,32 @@ public struct Envoi: Codable, Hashable, Sendable, Identifiable {
     public var nom: String
     public var octets: Int
     public var pages: Int
-    /// Le paiement auquel il répond, si le client l'a envoyé depuis une ligne.
-    public var paiement: Paiement.ID?
     public var etat: Etat
     public var essais: Int
     /// Pas avant cette heure-là.
     public var reprise: Date?
 
-    public init(empreinte: String, nom: String, octets: Int, pages: Int = 1, paiement: Paiement.ID? = nil) {
+    /// Pas encore arrivé au cabinet.
+    public var enCours: Bool {
+        switch etat {
+        case .attend, .part: true
+        case .recu, .refuse: false
+        }
+    }
+
+    public init(empreinte: String, nom: String, octets: Int, pages: Int = 1) {
         id = empreinte
         self.nom = nom
         self.octets = octets
         self.pages = pages
-        self.paiement = paiement
         etat = .attend
         essais = 0
         reprise = nil
     }
 }
 
-/// La file des envois. Elle survit à la fermeture de l'application et reprend quand le réseau revient.
-public struct FileEnvoi: Codable, Hashable, Sendable {
+/// La file des envois. `Reserve` garde ce qui attend quand l'application se ferme.
+public struct FileEnvoi: Hashable, Sendable {
     public static let octetsMax = 20_000_000
     public static let pagesMax = 40
     /// Cinq secondes, puis de plus en plus rarement, jusqu'à un essai par quart d'heure.
@@ -59,8 +64,8 @@ public struct FileEnvoi: Codable, Hashable, Sendable {
 
     public mutating func ajouter(_ envoi: Envoi) -> Ajout {
         if let i = envois.firstIndex(where: { $0.id == envoi.id }) {
-            guard case .refuse(.illisible) = envois[i].etat else { return .dejaEnvoye }
-            return .refuse(.illisible)
+            if case .refuse(let raison) = envois[i].etat { return .refuse(raison) }
+            return .dejaEnvoye
         }
         if envoi.octets <= 0 { return .refuse(.vide) }
         if envoi.octets > Self.octetsMax { return .refuse(.tropLourd) }
@@ -92,23 +97,17 @@ public struct FileEnvoi: Codable, Hashable, Sendable {
         for i in envois.indices where envois[i].etat == .attend { envois[i].reprise = nil }
     }
 
-    /// L'application a été fermée au milieu d'un envoi : il repart du début.
-    public mutating func rouvrir() {
-        for i in envois.indices {
-            if case .part = envois[i].etat { envois[i].etat = .attend }
-        }
+    /// Quand réessayer. Vide si rien n'attend, ou si un papier est déjà en route.
+    public var prochaineReprise: Date? {
+        guard !envois.contains(where: { if case .part = $0.etat { true } else { false } }) else { return nil }
+        return envois.filter { $0.etat == .attend }.map { $0.reprise ?? .distantPast }.min()
     }
 
     public mutating func oublier(_ id: Envoi.ID) { envois.removeAll { $0.id == id } }
 
-    public var enAttente: Int {
-        envois.reduce(0) { n, e in
-            switch e.etat {
-            case .attend, .part: n + 1
-            default: n
-            }
-        }
-    }
+    public var enAttente: Int { envois.count(where: \.enCours) }
+
+    public subscript(_ id: Envoi.ID) -> Envoi? { envois.first { $0.id == id } }
 
     private mutating func changer(_ id: Envoi.ID, _ f: (inout Envoi) -> Void) {
         guard let i = envois.firstIndex(where: { $0.id == id }) else { return }

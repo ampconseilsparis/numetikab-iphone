@@ -10,12 +10,13 @@ public actor SourceExemple: Source {
     /// Jusqu'où avance un papier : pour photographier un trajet en cours de route.
     private let arret: Etape
     private var etat: Manque
-    private var depots: [Papier.ID: Papier] = [:]
-    private var recents: [Papier.ID] = []
-    private var questions = 0
+    private var rappel: Rappel?
+    private var recus: [Envoi.ID: Recu] = [:]
+    private var papiersRecus: [Papier] = []
+    private var echanges: [Message] = []
     private var essais = 5
     private var sortie: AsyncStream<Manque>.Continuation?
-    private var reponses: Task<Void, Never>?
+    private var retours: Task<Void, Never>?
 
     public init(dossier: URL, lenteur: Double = 1, arret: Etape = .rapprochee) throws {
         self.dossier = dossier
@@ -34,12 +35,25 @@ public actor SourceExemple: Source {
         try? await Task.sleep(for: .seconds(secondes * lenteur))
     }
 
-    public func accueil() throws -> Accueil { try Self.lire("accueil", dossier) }
+    // MARK: Ce que le cabinet dit
+
+    public func accueil() throws -> Accueil {
+        var a: Accueil = try Self.lire("accueil", dossier)
+        a.rappel = rappel ?? a.rappel
+        return a
+    }
+
     public func manque() -> Manque { etat }
     public func choisir(_ societe: Societe.ID) {}
-    public func papiers() throws -> [Papier] { try recents.reversed().compactMap { depots[$0] } + Self.lire("papiers", dossier) }
+    public func papiers() throws -> [Papier] { try papiersRecus.reversed() + Self.lire("papiers", dossier) }
     public func documents() throws -> Documents { try Self.lire("documents", dossier) }
-    public func conversation() throws -> Conversation { try Self.lire("conversation", dossier) }
+
+    public func conversation() throws -> Conversation {
+        var c: Conversation = try Self.lire("conversation", dossier)
+        c.messages += echanges
+        c.idees.removeAll { idee in echanges.contains { $0.texte == idee } }
+        return c
+    }
 
     public func nouvelles() -> AsyncStream<Manque> {
         let (flux, sortie) = AsyncStream.makeStream(of: Manque.self)
@@ -49,20 +63,34 @@ public actor SourceExemple: Source {
 
     // MARK: Les papiers
 
-    public func deposer(_ depot: Depot) async -> Papier {
+    public func deposer(_ envoi: Envoi.ID, _ depot: Depot) async throws -> Recu {
         await attendre(1.1)
+        if let deja = recus[envoi] { return deja }
+        let recu: Recu
+        switch depot.genre {
+        case .papier: recu = .papier(ranger(depot))
+        case .annee: recu = .fichier(try Self.lire("fichier", dossier))
+        case .courrier:
+            let courrier: Courrier = try Self.lire("courrier", dossier)
+            echanges.append(Message(id: envoi, auteur: .client, texte: "", courrier: courrier))
+            recu = .courrier(courrier)
+        }
+        recus[envoi] = recu
+        etat.recevoir(recu, depot)
+        return recu
+    }
+
+    private func ranger(_ depot: Depot) -> Papier {
         let l = depot.lecture, releve = l.nature == .releve, jour = l.jour ?? scenario.maintenant.jour
         let moyen = etat.mois?.fournisseurs.flatMap(\.paiements).first { $0.id == depot.paiement }?.moyen
         let papier = Papier(
-            id: "envoi-\(depots.count + 1)", fournisseur: l.fournisseur ?? "Papier", nature: l.nature, jour: jour, montant: l.montant, tva: l.tva,
+            id: "envoi-\(papiersRecus.count + 1)", fournisseur: l.fournisseur ?? "Papier", nature: l.nature, jour: jour, montant: l.montant, tva: l.tva,
             origine: depot.origine, sens: .achat,
             suivi: [Suivi(quand: scenario.maintenant), Suivi(lieu: (releve ? "Banque " : "Achats ") + String(jour.annee))],
             comptee: depot.paiement.flatMap { scenario.comptes[$0] },
             reglement: moyen.map { $0 + ", le " + jour.long }, reglementNom: moyen == nil ? nil : l.nature.estFeminin ? "Payée" : "Payé"
         )
-        depots[papier.id] = papier
-        recents.append(papier.id)
-        if let paiement = depot.paiement { etat.mois?.noter(.recu(papier: papier.id), pour: paiement) }
+        papiersRecus.append(papier)
         return papier
     }
 
@@ -79,11 +107,11 @@ public actor SourceExemple: Source {
     }
 
     private func avancer(_ id: Papier.ID, _ minutes: Int) -> Papier? {
-        guard let p = depots[id], p.etape < arret else { return nil }
+        guard let i = papiersRecus.firstIndex(where: { $0.id == id }), papiersRecus[i].etape < arret else { return nil }
         var quand = scenario.maintenant
         quand.minute += minutes
-        depots[id]?.suivi.append(Suivi(quand: quand))
-        return depots[id]
+        papiersRecus[i].suivi.append(Suivi(quand: quand))
+        return papiersRecus[i]
     }
 
     public func chercher(_ paiement: Paiement.ID) async -> Recherche {
@@ -93,61 +121,36 @@ public actor SourceExemple: Source {
         return r
     }
 
-    public func expliquer(_ paiement: Paiement.ID, _ motif: Motif) { etat.mois?.noter(.explique(motif), pour: paiement) }
-    public func revenir(_ paiement: Paiement.ID) { etat.mois?.noter(nil, pour: paiement) }
-    public func repondre(_ question: Question.ID, _ choix: String?) { etat.mois?.question?.reponse = choix }
-    public func confier(_ proposition: Proposition.ID, _ oui: Bool) {
-        guard let i = etat.mois?.propositions.firstIndex(where: { $0.id == proposition }) else { return }
-        etat.mois?.propositions[i].acceptee = oui
-    }
+    // MARK: Ses réponses
 
-    // MARK: L'année
-
-    public func noter(_ geste: Geste.ID, _ nouveau: Geste.Etat) {
-        etat.bilan?.noter(nouveau, pour: geste, a: scenario.maintenant)
+    public func repondre(_ reponse: Reponse) {
+        if case .rappel(let quand) = reponse.quoi { rappel = quand }
+        etat.appliquer(reponse)
         repondreUnParUn()
     }
 
-    /// Quand tout est demandé, les réponses arrivent l'une après l'autre.
+    /// Quand tout est demandé pour l'année, les fournisseurs répondent l'un après l'autre.
     private func repondreUnParUn() {
-        guard lenteur > 0, reponses == nil, let b = etat.bilan, b.aFaire.isEmpty, !b.demandes.isEmpty else { return }
-        reponses = Task {
+        guard lenteur > 0, retours == nil, let b = etat.bilan, b.aFaire.isEmpty, !b.demandes.isEmpty else { return }
+        retours = Task {
             await attendre(2.4)
             while let g = etat.bilan?.demandes.first {
                 etat.bilan?.noter(.recu, pour: g.id)
                 sortie?.yield(etat)
                 await attendre(2.8)
             }
-            reponses = nil
+            retours = nil
         }
     }
 
-    public func chiffres(stock: Montant?, caisse: Montant?) {
-        guard let g = etat.bilan?.gestes.first(where: { $0.genre == .chiffres }) else { return }
-        noter(g.id, stock == nil && caisse == nil ? .force : .recu)
-    }
-
-    public func lireFichier(_ geste: Geste.ID, _ fichier: Data) throws -> FichierLu { try Self.lire("fichier", dossier) }
-    public func sePasserDesPetitsTickets() { etat.bilan?.petits = nil }
-
-    // MARK: Les questions
-
-    public func demander(_ texte: String) async -> Message {
+    public func demander(_ question: String) async -> Message {
         await attendre(1.2)
-        questions += 1
-        let mots = texte.simplifie.replacing("\u{a0}", with: "").replacing("\u{202f}", with: "").replacing(" ", with: "")
-        guard let r = scenario.reponses.first(where: { $0.mots.contains { mots.contains($0) } }) else {
-            return Message(id: "reponse-\(questions)", auteur: .robot, texte: "")
-        }
-        return Message(id: "reponse-\(questions)", auteur: .robot, texte: r.texte, source: r.source)
+        let mots = question.simplifie.replacing("\u{a0}", with: "").replacing("\u{202f}", with: "").replacing(" ", with: "")
+        let sue = scenario.reponses.first { $0.mots.contains { mots.contains($0) } }, n = echanges.count
+        let reponse = Message(id: "reponse-\(n)", auteur: .robot, texte: sue?.texte ?? "", source: sue?.source)
+        echanges += [Message(id: "question-\(n)", auteur: .client, texte: question), reponse]
+        return reponse
     }
-
-    public func lireCourrier(_ photo: Data) async throws -> Courrier {
-        await attendre(1.1)
-        return try Self.lire("courrier", dossier)
-    }
-
-    public func regler(_ rappel: Rappel) {}
 
     // MARK: L'accès
 

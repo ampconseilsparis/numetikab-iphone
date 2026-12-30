@@ -26,7 +26,7 @@ enum Exemple {
     private static func espace(_ appareil: any Appareil, _ dossier: URL, _ scenario: Scenario, porte: Porte, services: Services, fige: Bool) -> Espace {
         guard let source = try? SourceExemple(dossier: dossier, lenteur: fige ? 0 : 1, arret: fige ? .saisie : .rapprochee) else { fatalError("Exemples") }
         let maintenant = scenario.maintenant
-        return Espace(source: source, appareil: appareil, services: services, porte: porte, fige: fige, horloge: { maintenant })
+        return Espace(source: source, appareil: appareil, services: services, reserve: fige ? nil : Reserve.commune, porte: porte, fige: fige, horloge: { maintenant })
     }
 
     /// Le dossier est dans l'application. La fenêtre de partage, rangée dedans, va le lire chez elle.

@@ -65,6 +65,7 @@ struct PanneauFermer: View {
                 .frame(maxWidth: .infinity, minHeight: 68, alignment: .leading)
                 .background(partout ? Color.ambrePale : .fond, in: .rect(cornerRadius: 14))
                 .padding(.top, 8)
+            if espace.file.enAttente > 0 { Avertissement(alertes: PasserOutre.fermer(enAttente: espace.file.enAttente)).padding(.top, 10) }
         } boutons: {
             Button(Textes.Compte.fermerAcces) { Task { await espace.fermerAcces(partout: partout) } }
                 .buttonStyle(BoutonPrincipal())

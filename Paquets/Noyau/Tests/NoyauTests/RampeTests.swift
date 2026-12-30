@@ -8,6 +8,10 @@ struct RampeTests {
         let m = try Exemples.mois()
         #expect(compter(Rampe(m).diodes) == [29, 0, 0, 7])
         #expect(compter(Rampe(m, neufs: 4).diodes) == [25, 4, 0, 7])
+        // Pris sans réseau : la diode ne s'allume que quand le papier est arrivé.
+        var attend = m
+        attend.noter(.attend(envoi: "e1"), pour: "froid-1")
+        #expect(compter(Rampe(attend).diodes) == [29, 0, 0, 7])
     }
 
     @Test func leMoisProchain() throws {

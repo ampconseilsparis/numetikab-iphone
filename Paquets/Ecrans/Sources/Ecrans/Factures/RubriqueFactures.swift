@@ -10,7 +10,7 @@ struct RubriqueFactures: View {
             if espace.mois != nil || !espace.papiers.isEmpty {
                 ChoixADeux([(.aEnvoyer, Textes.Factures.aEnvoyer), (.dejaLa, Textes.Factures.dejaLa)], $espace.volet)
             }
-            if espace.file.enAttente > 0 { AttendReseau(combien: espace.file.enAttente) }
+            if espace.attendent > 0 { AttendReseau(combien: espace.attendent) }
             switch espace.volet {
             case .aEnvoyer: AEnvoyer(espace: espace)
             case .dejaLa: DejaLa(espace: espace)
@@ -43,7 +43,7 @@ private struct AEnvoyer: View {
                 CarteSuite(mois: mois, collaborateur: espace.collaborateur)
             }
             if let bilan = espace.bilan { CarteBilan(bilan: bilan) { espace.ouvrir(.annee) } }
-            if let question = mois.question { CarteQuestion(question: question) { espace.repondre($0) } }
+            if let question = mois.question { CarteQuestion(question: question) { espace.repondre(question: $0) } }
             if mois.fini { Recents(espace: espace) }
             reglages(mois)
             if let verifie = espace.accueil?.verifie {

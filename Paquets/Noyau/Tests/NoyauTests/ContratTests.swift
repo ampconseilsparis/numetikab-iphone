@@ -21,16 +21,17 @@ struct ContratTests {
         try allerRetour("contrat-v1/courrier.json", Courrier.self)
         try allerRetour("contrat-v1/conversation.json", Conversation.self)
         try allerRetour("contrat-v1/message.json", Message.self)
+        try allerRetour("contrat-v1/reponses.json", [Reponse].self)
     }
 
     /// Un fichier ajouté aux exemples sans être relu ici passerait inaperçu.
     @Test func aucunFichierOublie() throws {
         let noms = try FileManager.default.contentsOfDirectory(atPath: Exemples.dossier.appending(path: "contrat-v1").path())
-        #expect(noms.filter { $0.hasSuffix(".json") }.count == 10)
+        #expect(noms.filter { $0.hasSuffix(".json") }.count == 11)
     }
 
     @Test func lesEtatsVoyagent() throws {
-        for etat in [EtatPaiement.recu(papier: "p1"), .explique(.sansFacture)] {
+        for etat in [EtatPaiement.recu(papier: "p1"), .explique(.sansFacture), .attend(envoi: "e1")] {
             let relu = try Contrat.lire(EtatPaiement.self, Contrat.ecrire(etat))
             #expect(relu == etat)
         }

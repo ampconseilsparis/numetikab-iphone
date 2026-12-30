@@ -21,6 +21,8 @@ struct ScenePhoto: View {
                 case .doute(let l, let choix): PanneauDoute(espace: espace, lecture: l, choix: choix)
                 case .inconnu(let l): PanneauInconnu(espace: espace, lecture: l)
                 case .bonne(let l): PanneauBonne(espace: espace, lecture: l)
+                case .garde(let n): PanneauGarde(espace: espace, combien: n)
+                case .deja: PanneauDeja(espace: espace)
                 case .refus(let r): PanneauRefus(espace: espace, refus: r)
                 case .coupe: PanneauCoupe(espace: espace)
                 }
@@ -65,10 +67,10 @@ struct ScenePhoto: View {
         .dynamicTypeSize(...(.xxLarge))
     }
 
-    /// Plusieurs papiers d'un coup : seulement pour le mois, et s'il en reste au moins deux.
+    /// Plusieurs papiers d'un coup, s'il en reste au moins deux.
     private var peutPlusieurs: Bool {
-        guard case .papier = espace.prise.but else { return false }
-        return (espace.mois?.reste ?? 2) > 1
+        if case .papier = espace.prise.but, espace.mois == nil { return true }
+        return espace.aPrendreEncore > 1
     }
 }
 
@@ -106,17 +108,9 @@ private struct PanneauLus: View {
                 }
                 Trajet(papiers, aujourdhui: espace.aujourdhui).padding(.top, 12)
             }
+            ResteDuLot(espace: espace)
         } boutons: {
-            if let quitter = espace.quitter {
-                Button(Textes.Envoi.terminer, action: quitter).buttonStyle(BoutonPrincipal())
-            } else if (espace.mois?.reste ?? 0) > 0 {
-                CoteACote {
-                    Button(Textes.Envoi.terminer) { espace.eteindre() }.buttonStyle(BoutonSecond())
-                    Button(Textes.Envoi.suivante) { espace.suivante() }.buttonStyle(BoutonPrincipal())
-                }
-            } else {
-                Button(Textes.Envoi.derniere) { espace.eteindre() }.buttonStyle(BoutonPrincipal())
-            }
+            Suite(espace: espace, fin: Textes.Envoi.derniere)
         }
     }
 
@@ -125,6 +119,99 @@ private struct PanneauLus: View {
     private func sous(_ p: Papier) -> String {
         if p.nature == .releve { return Textes.Envoi.releveComplet(p.jour.mois, fin: p.jour.jour) }
         return p.tva.map(Textes.Envoi.baisse) ?? Textes.Envoi.description(p)
+    }
+}
+
+/// Une facture de l'année. S'il en faut plusieurs, on dit où on en est.
+private struct PanneauBonne: View {
+    let espace: Espace
+    let lecture: Lecture
+
+    var body: some View {
+        let g = espace.gesteVise.flatMap { $0.suffitDUn ? nil : $0 }, encore = espace.aPrendreEncore
+        let complete = g == nil && lecture.absentes.isEmpty
+        PanneauBas {
+            VStack(alignment: .leading, spacing: 4) {
+                TitrePanneau(g.map { Textes.Bilan.recues($0.recus ?? $0.nombre, sur: $0.nombre) } ?? (complete ? Textes.TicketCarte.complet : Textes.TicketCarte.recu))
+                Text(encore > 0 ? Textes.Bilan.encore(encore) : Textes.TicketCarte.suite(lecture.nature)).texte(15, .regular, .encreDouce)
+            }
+            if complete { Mentions(lecture: lecture).padding(.top, 12) }
+            ResteDuLot(espace: espace)
+        } boutons: {
+            Suite(espace: espace, fin: Textes.continuer)
+        }
+    }
+}
+
+/// Le réseau manque, ou le cabinet ne répond pas : le papier est en sûreté ici, et il partira tout seul.
+private struct PanneauGarde: View {
+    let espace: Espace
+    let combien: Int
+
+    var body: some View {
+        PanneauBas {
+            HStack(spacing: 13) {
+                Pastille(icone: Icone.nuage.rawValue, cote: 44, fond: .ambreClair, encre: .ambreFonce)
+                VStack(alignment: .leading, spacing: 3) {
+                    TitrePanneau(Textes.Factures.attendReseau(combien))
+                    Text(combien > 1 ? Textes.Factures.partiraSeul : Textes.Factures.partiraSeulUn).texte(15, .regular, .encreDouce)
+                }
+            }
+            ResteDuLot(espace: espace, attente: false)
+        } boutons: {
+            Suite(espace: espace)
+        }
+    }
+}
+
+private struct PanneauDeja: View {
+    let espace: Espace
+
+    var body: some View {
+        PanneauBas {
+            VStack(alignment: .leading, spacing: 4) {
+                TitrePanneau(Textes.Envoi.deja)
+                Text(Textes.Envoi.dejaSous).texte(15, .regular, .encreDouce)
+            }
+            ResteDuLot(espace: espace)
+        } boutons: {
+            Suite(espace: espace)
+        }
+    }
+}
+
+/// Dans un lot, ceux qui sont à reprendre, et ceux qui attendent encore.
+private struct ResteDuLot: View {
+    let espace: Espace
+    var attente = true
+
+    var body: some View {
+        let refaire = espace.prise.refaire, attendent = attente ? espace.attendent : 0
+        if refaire > 0 { ligne(Textes.Envoi.aRefaire(refaire), .ambreFonce) }
+        if attendent > 0 { ligne(Textes.Factures.attendReseau(attendent), .encreDouce) }
+    }
+
+    private func ligne(_ texte: String, _ couleur: Color) -> some View {
+        Text(texte).texte(15, .medium, couleur).lineSpacing(2).padding(.top, 12)
+    }
+}
+
+/// « Terminer », avec « Photo suivante » tant qu'il en reste. Depuis une autre application, on y retourne.
+private struct Suite: View {
+    let espace: Espace
+    var fin = Textes.Envoi.terminer
+
+    var body: some View {
+        if let quitter = espace.quitter {
+            Button(Textes.Envoi.terminer, action: quitter).buttonStyle(BoutonPrincipal())
+        } else if espace.aPrendreEncore > 0 {
+            CoteACote {
+                Button(Textes.Envoi.terminer) { espace.terminerGeste() }.buttonStyle(BoutonSecond())
+                Button(Textes.Envoi.suivante) { espace.suivante() }.buttonStyle(BoutonPrincipal())
+            }
+        } else {
+            Button(fin) { espace.terminerGeste() }.buttonStyle(BoutonPrincipal())
+        }
     }
 }
 
@@ -147,11 +234,14 @@ private struct PanneauTicketCarte: View {
             } else {
                 Mentions(lecture: lecture)
             }
+            ResteDuLot(espace: espace, attente: false)
         } boutons: {
-            if force {
+            if espace.quitter != nil {
+                ailleurs
+            } else if force {
                 VStack(spacing: 9) {
                     Button(Textes.TicketCarte.double) { Task { await espace.demanderDouble() } }.buttonStyle(BoutonPrincipal())
-                    Button(Textes.TicketCarte.jeSais) { Task { await espace.accepterTicket(lecture) } }.buttonStyle(BoutonSecond(large: true))
+                    Button(Textes.TicketCarte.jeSais, action: accepter).buttonStyle(BoutonSecond(large: true))
                 }
             } else {
                 CoteACote {
@@ -162,6 +252,23 @@ private struct PanneauTicketCarte: View {
             }
         }
     }
+
+    /// Depuis une autre application, il n'y a pas de photo à reprendre : on ferme, ou on l'envoie en le sachant.
+    @ViewBuilder private var ailleurs: some View {
+        if force {
+            VStack(spacing: 9) {
+                Button(Textes.fermer) { espace.eteindre() }.buttonStyle(BoutonPrincipal())
+                Button(Textes.TicketCarte.jeSais, action: accepter).buttonStyle(BoutonSecond(large: true))
+            }
+        } else {
+            CoteACote {
+                Button(Textes.TicketCarte.jeNaiQueCa) { espace.avertir(lecture) }.buttonStyle(BoutonSecond())
+                Button(Textes.fermer) { espace.eteindre() }.buttonStyle(BoutonPrincipal())
+            }
+        }
+    }
+
+    private func accepter() { Task { await espace.accepterTicket(lecture) } }
 }
 
 /// Les quatre choses sans lesquelles un papier ne vaut pas facture.
@@ -188,24 +295,6 @@ private struct Mentions: View {
     }
 }
 
-private struct PanneauBonne: View {
-    let espace: Espace
-    let lecture: Lecture
-
-    var body: some View {
-        PanneauBas {
-            VStack(alignment: .leading, spacing: 4) {
-                TitrePanneau(Textes.TicketCarte.complet)
-                Text(Textes.TicketCarte.completSous).texte(15, .regular, .encreDouce)
-            }
-            .padding(.bottom, 12)
-            Mentions(lecture: lecture)
-        } boutons: {
-            Button(Textes.continuer) { espace.terminerGeste() }.buttonStyle(BoutonPrincipal())
-        }
-    }
-}
-
 // MARK: Un doute
 
 private struct PanneauDoute: View {
@@ -215,7 +304,7 @@ private struct PanneauDoute: View {
 
     var body: some View {
         PanneauBas {
-            TitrePanneau(Textes.Envoi.laquelle).padding(.bottom, 6)
+            TitrePanneau(Textes.Envoi.laquelle(choix.count, lecture.nature)).padding(.bottom, 6)
             ForEach(choix, id: \.self) { id in
                 if let (f, p) = espace.fournisseur(de: id) {
                     if id != choix.first { Trait() }
@@ -235,8 +324,7 @@ private struct PanneauDoute: View {
                 }
             }
         } boutons: {
-            Button(choix.count == 2 ? Textes.Envoi.aucune : Textes.Envoi.aucuneListe) { Task { await espace.trancher(nil) } }
-                .buttonStyle(BoutonSecond(large: true))
+            Button(Textes.Envoi.aucune(choix.count, lecture.nature)) { Task { await espace.trancher(nil) } }.buttonStyle(BoutonSecond(large: true))
         }
     }
 }
@@ -247,10 +335,14 @@ private struct PanneauInconnu: View {
 
     var body: some View {
         PanneauBas {
-            TitreLu(nom: lecture.fournisseur ?? Textes.Factures.nom(lecture.nature), montant: lecture.montant?.complet, sous: Textes.Envoi.pasDansLaListe)
+            TitreLu(nom: lecture.fournisseur ?? Textes.Factures.nom(lecture.nature), montant: lecture.montant?.complet, sous: Textes.Envoi.pasDansLaListe(lecture.nature))
         } boutons: {
             CoteACote {
-                Button(Textes.TicketCarte.reprendre) { espace.reprendrePhoto() }.buttonStyle(BoutonSecond())
+                if espace.quitter == nil {
+                    Button(Textes.TicketCarte.reprendre) { espace.reprendrePhoto() }.buttonStyle(BoutonSecond())
+                } else {
+                    Button(Textes.fermer) { espace.eteindre() }.buttonStyle(BoutonSecond())
+                }
                 Button(Textes.Envoi.garder) { Task { await espace.trancher(nil) } }.buttonStyle(BoutonPrincipal())
             }
         }
@@ -270,7 +362,17 @@ private struct PanneauRefus: View {
                 Text(Textes.Envoi.refusSuite(refus)).texte(15.5, .regular, .encreDouce).lineSpacing(2)
             }
         } boutons: {
-            Button(Textes.Envoi.reprendre) { espace.reprendrePhoto() }.buttonStyle(BoutonPrincipal())
+            if espace.quitter != nil {
+                Button(Textes.fermer) { espace.eteindre() }.buttonStyle(BoutonPrincipal())
+            } else if let g = espace.gesteVise, g.genre == .fichier {
+                Button(Textes.Bilan.choisir) {
+                    espace.eteindre()
+                    espace.choisir(.fichiers, pour: .geste(g.id))
+                }
+                .buttonStyle(BoutonPrincipal())
+            } else {
+                Button(Textes.Envoi.reprendre) { espace.reprendrePhoto() }.buttonStyle(BoutonPrincipal())
+            }
         }
     }
 }

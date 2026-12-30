@@ -1,0 +1,10 @@
+[
+  { "societe": "pizza-soleil", "le": "2027-01-13T14:02", "quoi": { "explique": { "paiement": "verger-1", "motif": "sans_facture" } } },
+  { "societe": "pizza-soleil", "le": "2027-01-13T14:02", "quoi": { "reprend": { "paiement": "verger-1" } } },
+  { "societe": "pizza-soleil", "le": "2027-01-13T14:03", "quoi": { "question": { "id": "virement-600", "choix": "Un achat" } } },
+  { "societe": "pizza-soleil", "le": "2027-01-13T14:03", "quoi": { "confie": { "proposition": "delmas", "oui": true } } },
+  { "societe": "pizza-soleil", "le": "2027-01-13T14:05", "quoi": { "geste": { "id": "loyer", "etat": "demande" } } },
+  { "societe": "pizza-soleil", "le": "2027-01-13T14:06", "quoi": { "chiffres": { "stock": 234000, "caisse": 31200 } } },
+  { "societe": "pizza-soleil", "le": "2027-01-13T14:06", "quoi": { "sans_petits": {} } },
+  { "societe": "pizza-soleil", "le": "2027-01-13T14:07", "quoi": { "rappel": { "quand": "dimanche" } } }
+]

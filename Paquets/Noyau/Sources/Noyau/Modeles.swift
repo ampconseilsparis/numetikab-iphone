@@ -42,6 +42,15 @@ public struct Societe: Codable, Hashable, Sendable, Identifiable {
 
 public enum Rappel: String, Codable, Hashable, Sendable, CaseIterable {
     case lundi, dimanche, premier, jamais
+
+    /// L'heure du message, en dehors du service. Vide pour qui n'en veut pas.
+    public var heure: Int? {
+        switch self {
+        case .lundi, .premier: 15
+        case .dimanche: 20
+        case .jamais: nil
+        }
+    }
 }
 
 /// Un moment à l'heure de Paris, tel qu'il s'affiche : « 2027-01-13T14:02 ».
@@ -89,8 +98,16 @@ extension Moment: Codable {
 // MARK: Ce qui manque
 
 public struct Manque: Codable, Hashable, Sendable {
+    /// De quelle société on parle : une liste arrivée pour une autre ne s'affiche pas.
+    public var societe: Societe.ID?
     public var mois: MoisEnCours?
     public var bilan: BilanEnCours?
+
+    public init(societe: Societe.ID? = nil, mois: MoisEnCours? = nil, bilan: BilanEnCours? = nil) {
+        self.societe = societe
+        self.mois = mois
+        self.bilan = bilan
+    }
 }
 
 public enum Nature: String, Codable, Hashable, Sendable {
@@ -136,17 +153,21 @@ public struct Paiement: Codable, Hashable, Sendable, Identifiable {
 }
 
 public enum EtatPaiement: Hashable, Sendable {
-    case recu(papier: String)
+    /// Gardé sur l'iPhone, il partira avec le réseau. Le cabinet n'écrit jamais cet état.
+    case attend(envoi: Envoi.ID)
+    case recu(papier: Papier.ID)
     case explique(Motif)
 }
 
 extension EtatPaiement: Codable {
-    enum Cles: String, CodingKey { case papier, motif }
+    enum Cles: String, CodingKey { case attend, papier, motif }
 
     public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: Cles.self)
         if let papier = try c.decodeIfPresent(String.self, forKey: .papier) {
             self = .recu(papier: papier)
+        } else if let envoi = try c.decodeIfPresent(String.self, forKey: .attend) {
+            self = .attend(envoi: envoi)
         } else {
             self = .explique(try c.decode(Motif.self, forKey: .motif))
         }
@@ -155,6 +176,7 @@ extension EtatPaiement: Codable {
     public func encode(to encoder: any Encoder) throws {
         var c = encoder.container(keyedBy: Cles.self)
         switch self {
+        case .attend(let envoi): try c.encode(envoi, forKey: .attend)
         case .recu(let papier): try c.encode(papier, forKey: .papier)
         case .explique(let motif): try c.encode(motif, forKey: .motif)
         }
@@ -233,7 +255,11 @@ public struct PetitsTickets: Codable, Hashable, Sendable {
 /// Un geste qui règle d'un coup toute l'année d'un fournisseur.
 public struct Geste: Codable, Hashable, Sendable, Identifiable {
     public enum Genre: String, Codable, Hashable, Sendable { case mail, fichier, chiffres }
-    public enum Etat: String, Codable, Hashable, Sendable { case demande, recu, force }
+    public enum Etat: String, Codable, Hashable, Sendable {
+        /// Tout est pris, mais attend le réseau. Le cabinet n'écrit jamais cet état.
+        case attend
+        case demande, recu, force
+    }
     /// Ce qu'on attend : le mot juste pour en parler.
     public enum Piece: String, Codable, Hashable, Sendable { case releve, factures, facture, echeancier, chiffres }
 
@@ -244,6 +270,10 @@ public struct Geste: Codable, Hashable, Sendable, Identifiable {
     public var genre: Genre
     public var piece: Piece
     public var nombre: Int
+    /// Combien sont déjà arrivées, quand le client les envoie une par une.
+    public var recus: Int?
+    /// Combien sont prises, et attendent le réseau. Le cabinet n'écrit jamais ce nombre.
+    public var enRoute: Int?
     public var montant: Montant
     public var parMois: [Int]
     public var jour: Jour?

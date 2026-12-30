@@ -38,7 +38,25 @@ struct RapprochementTests {
     @Test func rienNeSInvente() throws {
         let l = try liste()
         #expect(Rapprochement.chercher(papier("Primeurs Lacroix", 999, "11/12/2026"), dans: l) == .inconnu)
-        #expect(Rapprochement.chercher(papier("Primeurs Lacroix", nil), dans: l) == .inconnu)
+        #expect(Rapprochement.chercher(papier("Autre maison", nil), dans: l) == .inconnu)
+    }
+
+    /// Le total est froissé, mais le nom se lit : le client montre lequel.
+    @Test func sansMontantOnDemandeLequel() throws {
+        #expect(Rapprochement.chercher(papier("Primeurs Lacroix", nil), dans: try liste()) == .aConfirmer(["primeurs-1", "primeurs-2", "primeurs-3"]))
+    }
+
+    /// Un loyer, un abonnement : la même somme chaque mois.
+    @Test func laMemeSommeChaqueMois() {
+        let mois = (1...12).compactMap { Jour(annee: 2026, mois: $0, jour: 5) }.map { Paiement(id: "l\($0.mois)", jour: $0, montant: Montant(euros: 180)) }
+        let l = { (p: [Paiement]) in [Fournisseur(id: "four", nom: "Location du four", nature: .facture, ou: "", paiements: p)] }
+        // Il ne manque que mai : la facture d'octobre n'est pas la bonne, même si le nom et la somme vont ensemble.
+        #expect(Rapprochement.chercher(papier("Location du four", 18_000, "01/10/2026"), dans: l([mois[4]])) == .aConfirmer(["l5"]))
+        // Payée quatre jours après : c'est octobre, pas novembre.
+        #expect(Rapprochement.chercher(papier("Location du four", 18_000, "01/10/2026"), dans: l([mois[8], mois[9]])) == .sur("l10"))
+        // Douze possibles : on n'en montre que quatre, les plus proches.
+        #expect(Rapprochement.chercher(papier("Location du four", 18_000, "20/06/2026"), dans: l(mois)) == .aConfirmer(["l5", "l6", "l7", "l8"]))
+        #expect(Rapprochement.chercher(papier("Location du four", 18_000), dans: l(mois)) == .aConfirmer(["l9", "l10", "l11", "l12"]))
     }
 
     @Test func unReleveVaALaBanque() throws {

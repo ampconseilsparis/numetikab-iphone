@@ -10,29 +10,18 @@ public protocol Source: Sendable {
     func documents() async throws -> Documents
     func conversation() async throws -> Conversation
 
-    /// Envoie un papier. La réponse dit déjà où il est rangé.
-    func deposer(_ depot: Depot) async throws -> Papier
+    /// Envoie un papier, un courrier, ou le fichier de toute une année. `envoi` est l'empreinte de l'original : s'il arrive deux fois,
+    /// parce que la réponse s'est perdue, il ne compte qu'une fois. Lève `Envoi.Refus` quand il est inutile de réessayer.
+    func deposer(_ envoi: Envoi.ID, _ depot: Depot) async throws -> Recu
     /// La suite de son trajet, jusqu'au paiement retrouvé.
     func suivre(_ papier: Papier.ID) async -> AsyncStream<Papier>
     /// Ce qui change chez le cabinet pendant que l'application est ouverte : une réponse arrivée, une liste refaite.
     func nouvelles() async -> AsyncStream<Manque>
     /// « Je l'ai déjà envoyée » : le cabinet cherche dans tout ce qu'il a reçu.
     func chercher(_ paiement: Paiement.ID) async throws -> Recherche
-    func expliquer(_ paiement: Paiement.ID, _ motif: Motif) async throws
-    /// « Changer » : le client reprend sa réponse.
-    func revenir(_ paiement: Paiement.ID) async throws
-    func repondre(_ question: Question.ID, _ choix: String?) async throws
-    func confier(_ proposition: Proposition.ID, _ oui: Bool) async throws
-
-    /// Un geste de l'année : le mail est parti, le fichier est là, ou le client continue sans.
-    func noter(_ geste: Geste.ID, _ etat: Geste.Etat) async throws
-    func chiffres(stock: Montant?, caisse: Montant?) async throws
-    func lireFichier(_ geste: Geste.ID, _ fichier: Data) async throws -> FichierLu
-    func sePasserDesPetitsTickets() async throws
-
-    func demander(_ texte: String) async throws -> Message
-    func lireCourrier(_ photo: Data) async throws -> Courrier
-    func regler(_ rappel: Rappel) async throws
+    func repondre(_ reponse: Reponse) async throws
+    /// Un message sans texte : le robot ne sait pas, la question est chez la personne qui suit le dossier.
+    func demander(_ question: String) async throws -> Message
 
     func envoyerCode(_ mail: String) async throws
     func entrer(_ mail: String, code: String) async throws(Refus)
@@ -47,16 +36,47 @@ public enum Refus: Error, Hashable, Sendable {
 }
 
 /// Un papier prêt à partir : l'original tel qu'il a été pris, et ce que le téléphone en a compris.
-public struct Depot: Hashable, Sendable {
-    public var fichier: Data
+public struct Depot: Codable, Hashable, Sendable {
+    public enum Genre: String, Codable, Hashable, Sendable {
+        case papier
+        /// Une lettre : le cabinet l'explique, et y répond s'il le faut.
+        case courrier
+        /// Un seul fichier pour toute l'année d'un fournisseur.
+        case annee
+    }
+
+    /// L'original voyage à part de sa fiche : il pèse lourd.
+    public var fichier = Data()
+    public var genre: Genre
     public var lecture: Lecture
     public var origine: Papier.Origine
+    public var societe: Societe.ID?
+    /// Le paiement, ou le geste de l'année, auquel il répond.
     public var paiement: Paiement.ID?
+    public var geste: Geste.ID?
 
-    public init(fichier: Data = Data(), lecture: Lecture, origine: Papier.Origine = .photo, paiement: Paiement.ID? = nil) {
+    private enum CodingKeys: String, CodingKey { case genre, lecture, origine, societe, paiement, geste }
+
+    public init(
+        fichier: Data = Data(), genre: Genre = .papier, lecture: Lecture, origine: Papier.Origine = .photo, societe: Societe.ID? = nil,
+        paiement: Paiement.ID? = nil, geste: Geste.ID? = nil
+    ) {
         self.fichier = fichier
+        self.genre = genre
         self.lecture = lecture
         self.origine = origine
+        self.societe = societe
         self.paiement = paiement
+        self.geste = geste
     }
+}
+
+/// Ce que le cabinet répond tout de suite à un envoi : où il est rangé, ce qu'il a compris, ce qu'il y a trouvé.
+public enum Recu: Hashable, Sendable {
+    case papier(Papier)
+    case courrier(Courrier)
+    case fichier(FichierLu)
+
+    public var papier: Papier? { if case .papier(let p) = self { p } else { nil } }
+    public var fichier: FichierLu? { if case .fichier(let f) = self { f } else { nil } }
 }

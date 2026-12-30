@@ -8,10 +8,10 @@ public enum Vitrine: String, CaseIterable, Sendable {
     case envoyer, dejaLa, sansVous, fini
     case fournisseur, sans, sansForce, retrouvee
     case photo, lue, plusieurs, lus, trajet
-    case doute, inconnu, coupe, refuse
+    case doute, inconnu, garde, deja, coupe, refuse
     case autrement, partage, rappel
     case annee, anneeMail, anneeSans, anneeEnvoye, anneeFichier, fichier, anneeChiffres, anneeDemandee
-    case ticketCarte, ticketForce, bonne
+    case ticketCarte, ticketForce, bonne, commence
     case documents, rayon, courrier, claire, reponse
     case espace, fermer, fermee
     case vide, enAttente, horsLigne, panne, miseAJour
@@ -67,6 +67,13 @@ public enum Vitrine: String, CaseIterable, Sendable {
             let l = Lecture(nature: .facture, fournisseur: f.nom, jour: p.jour, montant: p.montant)
             _ = await a.prendre(e.sujet)
             e.prise.etape = self == .inconnu ? .inconnu(l) : .doute(l, f.paiements.prefix(2).map(\.id))
+        case .garde:
+            e.reseau = false
+            await prendre(e, .papier(nil))
+        case .deja:
+            await viser(e, .papier(nil))
+            _ = await a.prendre(e.sujet)
+            e.prise.etape = .deja
         case .coupe:
             a.coupe = true
             await viser(e, .papier(nil))
@@ -78,29 +85,29 @@ public enum Vitrine: String, CaseIterable, Sendable {
         case .rappel: e.montrer(.rappel)
 
         case .annee: e.ouvrir(.annee)
-        case .anneeMail, .anneeSans, .anneeEnvoye, .ticketCarte, .ticketForce, .bonne:
+        case .anneeMail, .anneeSans, .anneeEnvoye:
             guard let g = geste(.mail) else { return }
             e.ouvrir(.annee)
             e.ouvrir(.geste(g.id))
-            switch self {
-            case .anneeSans: await e.passerOutre(g)
-            case .anneeEnvoye: e.noter(g, .demande)
-            case .ticketCarte: await prendre(e, .geste(g.id))
-            case .ticketForce:
-                await prendre(e, .geste(g.id))
-                if case .carte(let l, _) = e.prise.etape { e.avertir(l) }
-            case .bonne:
-                await prendre(e, .geste(g.id))
+            if self == .anneeSans { await e.passerOutre(g) }
+            if self == .anneeEnvoye { e.noter(g, .demande) }
+        case .ticketCarte, .ticketForce, .bonne, .commence:
+            // Une seule facture à retrouver, ou dix-sept.
+            guard let g = e.bilan?.gestes.first(where: { $0.id == (self == .commence ? "primeurs" : "froid") }) else { return }
+            e.ouvrir(.annee)
+            e.ouvrir(.geste(g.id))
+            await prendre(e, .geste(g.id))
+            if self == .ticketForce, case .carte(let l, _) = e.prise.etape { e.avertir(l) }
+            if self == .bonne {
                 e.reprendrePhoto()
                 await net(e)
                 await e.declencher()
-            default: break
             }
         case .anneeFichier, .fichier:
             guard let g = geste(.fichier) else { return }
             e.ouvrir(.annee)
             e.ouvrir(.geste(g.id))
-            if self == .fichier { await e.lireFichier(g, Data()) }
+            if self == .fichier { await e.lireFichier(g, [Cliche(lecture: Lecture(nature: .facture, fournisseur: g.nom), origine: .fichier)]) }
         case .anneeChiffres:
             guard let g = geste(.chiffres) else { return }
             e.ouvrir(.annee)
@@ -123,20 +130,18 @@ public enum Vitrine: String, CaseIterable, Sendable {
         case .espace: e.montrer(.espace)
         case .fermer: e.montrer(.fermerAcces)
         case .vide:
-            e.mois = nil
-            e.bilan = nil
+            e.base = Manque()
+            e.recalculer()
             e.papiers = []
         case .enAttente:
             e.reseau = false
             for _ in 0..<2 { await prendre(e, .papier(nil)) }
+            e.eteindre()
         case .horsLigne: e.reseau = false
         case .panne: e.etat = .panne
         }
-        e.mot = garde(e)
+        if self != .retrouvee { e.mot = nil }
     }
-
-    /// Une phrase qui passe resterait figée à l'écran : on garde celle du lieu, sauf quand c'est elle qu'on veut voir.
-    private func garde(_ e: Espace) -> Parole? { self == .retrouvee ? e.mot : nil }
 
     private func viser(_ e: Espace, _ but: Prise.But) async {
         e.photographier(but)
@@ -155,11 +160,12 @@ public enum Vitrine: String, CaseIterable, Sendable {
 
     /// Le mois est complet : tout est arrivé, et la question a sa réponse.
     private func toutEnvoyer(_ e: Espace) async {
-        while let p = e.mois?.aEnvoyer.first?.manquants.first {
+        for _ in 0..<40 {
+            guard let p = e.mois?.aEnvoyer.first?.manquants.first else { break }
             await prendre(e, .papier(p.id))
             e.eteindre()
         }
-        if let q = e.mois?.question { e.repondre(q.choix.first) }
+        if let q = e.mois?.question { e.repondre(question: q.choix.first) }
     }
 }
 

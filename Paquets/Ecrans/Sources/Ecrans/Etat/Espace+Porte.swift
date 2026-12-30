@@ -66,7 +66,10 @@ extension Espace {
         reussites += 1
         revient = false
         withAnimation(mouvement(.glisse)) { porte = .ouverte }
-        dire(Paroles.entre(prenom))
+        poserRappel()
+        // Il finissait une photo : elle l'attend sous la lampe.
+        if lampe == nil { dire(Paroles.entre(prenom)) }
+        Task { await rattraper() }
     }
 
     /// L'application est restée longtemps de côté : elle redemande qui est là.
@@ -75,7 +78,8 @@ extension Espace {
         taches[.viseur]?.cancel()
         appareil.fermer()
         revient = true
-        lampe = nil
+        // Un papier en main attend sa réponse : il la donnera en revenant.
+        if lampe != .prise || enMain == nil { lampe = nil }
         panneau = nil
         porte = .confirmer
     }
@@ -98,30 +102,19 @@ extension Espace {
 
     /// Plus rien des comptes ne reste dans l'application.
     private func oublier() {
-        for t in taches.values { t.cancel() }
-        taches = [:]
         fermePar = cabinet
-        etat = .ouvre
+        vider()
+        taches[.reprise]?.cancel()
+        taches[.reprise] = nil
         accueil = nil
         societe = nil
-        mois = nil
-        bilan = nil
-        papiers = []
-        documents = .aucun
-        messages = []
-        idees = []
-        chemins = [:]
         onglet = .factures
-        volet = .aEnvoyer
-        panneau = nil
-        lampe = nil
         file = FileEnvoi()
         attente = [:]
-        retrouves = [:]
-        stock = nil
-        caisse = nil
-        recherche = ""
-        question = ""
+        carnet = []
+        reserve?.vider()
+        rappel = .lundi
+        retirerRappel()
         mail = ""
         code = ""
     }

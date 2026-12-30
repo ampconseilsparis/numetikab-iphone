@@ -8,9 +8,9 @@ extension Espace {
 
     private var paroleDuLieu: Parole {
         guard porte == .ouverte else { return paroleDeLaPorte }
+        if let lampe { return parole(sous: lampe) }
         if etat == .ouvre { return Paroles.ouvre }
         if etat == .panne { return Paroles.panne }
-        if let lampe { return parole(sous: lampe) }
         if let panneau { return parole(sur: panneau) }
         if let page { return parole(de: page) }
         return paroleDeLaRubrique
@@ -37,7 +37,7 @@ extension Espace {
     private var paroleDeLaRubrique: Parole {
         switch onglet {
         case .factures:
-            if !reseau { return Paroles.sansReseau(file.enAttente) }
+            if !reseau { return Paroles.sansReseau(attendent) }
             guard let mois else { return bilan.map { Paroles.bilan($0, collaborateur: collaborateur) } ?? Paroles.vide(prenom) }
             return volet == .dejaLa && !papiers.isEmpty ? Paroles.toutEstIci : Paroles.mois(mois, prenom: prenom)
         case .documents:
@@ -87,20 +87,24 @@ extension Espace {
         case .papier(let id): return papier(id).map(Paroles.papier) ?? Paroles.merci
         case .document(let id): return documents.documents.first { $0.id == id }?.dit ?? Paroles.prets
         case .courrier(let id): return messages.first { $0.id == id }?.courrier?.dit ?? Paroles.trouveReponse
-        case .fichier:
+        case .fichier(let id):
             guard let lecture else { return Paroles.jeLis }
-            return lecture.finie ? Paroles.toutLu(lecture.fichier.nouvelles) : Paroles.litTout
+            guard lecture.finie else { return Paroles.litTout }
+            if let g = geste(id), g.etat != .recu, g.aTrouver > 0 { return Paroles.encore(g.aTrouver) }
+            return lecture.fichier.nouvelles > 0 ? Paroles.toutLu(lecture.fichier.nouvelles) : Paroles.dejaRecue
         }
     }
 
     private var paroleDeLaPrise: Parole {
         let nature = natureVisee, combien = prise.plusieurs ? max(2, prise.vus) : 1
+        if case .lus(let ids) = prise.etape, prise.refaire > 0 { return Paroles.presque(ids.count) }
         if quitter != nil {
             switch prise.etape {
             case .vise, .net, .lit: return Paroles.partageArrive
             case .lus(let ids):
                 guard let p = ids.first.flatMap(papier) else { return Paroles.partageArrive }
-                return p.etape == .rapprochee ? Paroles.partageFini(p.jour) : Paroles.partageConnu(reste: mois?.reste ?? 0)
+                if p.etape == .rapprochee { return Paroles.partageFini(p) }
+                return aSaPlace(p) ? Paroles.partageConnu(p.nature, reste: mois?.reste ?? 0) : Paroles.papier(p)
             default: break
             }
         }
@@ -108,22 +112,39 @@ extension Espace {
         case .vise: return Paroles.viseur(.vise, nature: nature, combien: combien)
         case .net: return Paroles.viseur(.net, nature: nature, combien: combien)
         case .lit: return Paroles.viseur(.lit, nature: nature, combien: combien)
-        case .lus(let ids): return Paroles.lus(ids.compactMap(papier))
+        case .lus(let ids):
+            let lus = ids.compactMap(papier)
+            if lus.count == 1, !aSaPlace(lus[0]) { return Paroles.papier(lus[0]) }
+            return Paroles.lus(lus)
         case .carte(_, let force): return force ? Paroles.mefiance : Paroles.ticketCarte
-        case .doute: return Paroles.laquelle
+        case .doute(_, let choix): return Paroles.laquelle(choix.count)
         case .inconnu: return Paroles.inconnu
-        case .bonne: return Paroles.bonne
+        case .bonne(let l): return parole(recu: l.nature)
+        case .garde(let n): return Paroles.garde(n, reseau: reseau)
+        case .deja: return Paroles.dejaRecue
         case .refus(let r): return Paroles.refuse(r)
         case .coupe: return Paroles.camera
         }
     }
+
+    private func parole(recu nature: Nature) -> Parole {
+        if let g = gesteVise, !g.suffitDUn, g.aTrouver > 0 { return Paroles.encore(g.aTrouver) }
+        return switch nature {
+        case .ticketCarte: Paroles.pris(collaborateur)
+        case .courrier: Paroles.jeLis
+        default: nature.estFeminin ? Paroles.bonne : Paroles.merci
+        }
+    }
+
+    /// Son paiement est retrouvé. Sinon, le robot dit seulement qu'il s'en occupe.
+    private func aSaPlace(_ p: Papier) -> Bool { p.nature == .releve || p.reglement != nil }
 
     /// Ce que le client s'apprête à poser devant l'appareil : « Posez-la », « Posez-le ».
     var natureVisee: Nature {
         switch prise.but {
         case .papier(let p?): fournisseur(de: p)?.0.nature ?? .facture
         case .papier(nil): .facture
-        case .geste: .facture
+        case .geste: gesteVise.map { $0.piece == .releve || $0.piece == .echeancier } == true ? .releve : .facture
         case .courrier, .stock: .courrier
         }
     }
@@ -137,17 +158,21 @@ extension Espace {
             guard lampe == .prise else { return .verte }
             return switch prise.etape {
             case .vise, .carte, .doute, .inconnu, .refus, .coupe: .jaune
-            case .net, .lit, .lus, .bonne: .verte
+            case .lus, .bonne: prise.refaire > 0 ? .jaune : .verte
+            case .net, .lit, .garde, .deja: .verte
             }
         }
         switch page {
         case .fournisseur(let id): return fournisseur(id)?.manquants.isEmpty == false ? .jaune : .verte
         case .sansVous, .rayon: return .verte
         case .annee: return bilan?.fini == false ? .jaune : .verte
-        case .geste(let id): return geste(id)?.etat == .recu ? .verte : .jaune
+        case .geste(let id):
+            let etat = geste(id)?.etat
+            return etat == .recu || etat == .attend ? .verte : .jaune
         case nil: break
         }
-        return onglet == .factures && mois?.fini == false ? .jaune : .verte
+        guard onglet == .factures, let mois else { return .verte }
+        return mois.reste > 0 || mois.questionOuverte ? .jaune : .verte
     }
 
     /// La rampe du mois. Elle s'efface quand on parle de l'année ou des documents.

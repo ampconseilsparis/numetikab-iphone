@@ -1,0 +1,55 @@
+import Foundation
+import Testing
+@testable import Noyau
+
+/// L'application se ferme au milieu d'un envoi, le téléphone s'éteint : tout est encore là.
+struct ReserveTests {
+    /// Un dossier avec une espace, comme sur l'iPhone.
+    private func reserve() -> Reserve { Reserve(dossier: FileManager.default.temporaryDirectory.appending(path: "En attente \(UUID().uuidString)")) }
+    private func envoi(_ id: String) -> Envoi { Envoi(empreinte: id, nom: "photo", octets: 3) }
+    private func depot(_ texte: String, _ paiement: String? = nil) -> Depot {
+        Depot(fichier: Data(texte.utf8), lecture: Lecture(nature: .facture, fournisseur: "Froid Express", montant: Montant(centimes: 28_417)), origine: .fichier, societe: "pizza-soleil", paiement: paiement)
+    }
+
+    @Test func lesPapiersReviennentDansLOrdre() throws {
+        let r = reserve(), t0 = Date(timeIntervalSinceReferenceDate: 0)
+        defer { r.vider() }
+        #expect(r.papiers().isEmpty)
+        try r.garder(envoi("b"), depot("deux", "froid-1"), le: t0.addingTimeInterval(60))
+        try r.garder(envoi("a"), depot("un"), le: t0.addingTimeInterval(120))
+        #expect(r.papiers().map(\.envoi.id) == ["b", "a"])
+        #expect(r.papiers().first?.depot == depot("deux", "froid-1"))
+        #expect(r.papiers(sauf: ["b"]).map(\.envoi.id) == ["a"])
+        r.oublier("b")
+        #expect(r.papiers().map(\.envoi.id) == ["a"])
+    }
+
+    @Test func lesReponsesAussi() throws {
+        let r = reserve(), le = Moment(jour: Jour(annee: 2027, mois: 1, jour: 13)!, heure: 14, minute: 2)
+        defer { r.vider() }
+        let dites = [Reponse(societe: nil, quoi: .chiffres(stock: Montant(euros: 5), caisse: nil), le: le), Reponse(societe: "s", quoi: .sansPetits, le: le)]
+        try r.garder(dites)
+        #expect(r.reponses() == dites && r.papiers().isEmpty)
+        try r.garder([])
+        #expect(r.reponses().isEmpty)
+    }
+
+    @Test func fermerSonAccesNeLaisseRien() throws {
+        let r = reserve()
+        try r.garder(envoi("a"), depot("un"))
+        r.vider()
+        #expect(r.papiers().isEmpty)
+        // Et l'application peut resservir.
+        try r.garder(envoi("a"), depot("un"))
+        #expect(r.papiers().count == 1)
+        r.vider()
+    }
+
+    @Test func uneFicheAbimeeNEmpecheRien() throws {
+        let dossier = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString), r = Reserve(dossier: dossier)
+        defer { r.vider() }
+        try r.garder(envoi("a"), depot("un"))
+        try Data("abc".utf8).write(to: dossier.appending(path: "b.fiche"))
+        #expect(r.papiers().map(\.envoi.id) == ["a"])
+    }
+}

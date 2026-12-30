@@ -50,15 +50,19 @@ struct FileEnvoiTests {
         #expect(f.prochain(a: quand, reseau: true)?.id == "a")
     }
 
-    /// L'application peut être fermée au milieu d'un envoi.
-    @Test func rienNeSePerd() throws {
+    @Test func onSaitQuandReessayer() {
         var f = FileEnvoi()
+        #expect(f.prochaineReprise == nil)
         for id in ["a", "b"] { _ = f.ajouter(envoi(id)) }
-        f.avance("a", 0.7)
-        var relue = try JSONDecoder().decode(FileEnvoi.self, from: JSONEncoder().encode(f))
-        #expect(relue == f)
-        relue.rouvrir()
-        #expect(relue.prochain(a: t0, reseau: true)?.id == "a" && relue.enAttente == 2)
+        #expect(f.prochaineReprise == .distantPast)
+        f.avance("a", 0)
+        #expect(f.prochaineReprise == nil)
+        f.echoue("a", a: t0)
+        f.avance("b", 0)
+        f.echoue("b", a: t0.addingTimeInterval(2))
+        #expect(f.prochaineReprise == t0.addingTimeInterval(5))
+        f.recu("a")
+        #expect(f.prochaineReprise == t0.addingTimeInterval(7) && f["a"]?.enCours == false)
     }
 
     @Test func unePhotoIllisibleSeReprend() {

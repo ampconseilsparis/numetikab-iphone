@@ -1,0 +1,135 @@
+import Demonstration
+import Ecrans
+import Foundation
+import Noyau
+import SwiftUI
+
+/// Le cabinet de la démonstration. On peut le couper, et il note ce qu'il reçoit. Il a une deuxième société, toute vide.
+actor SourceDEssai: Source {
+    private struct Coupee: Error {}
+
+    private let cabinet: SourceExemple
+    private var coupee = false
+    private var refus: Envoi.Refus?
+    private var ailleurs = false
+    private(set) var deposes: [Depot] = []
+    private(set) var reponses: [Reponse.Quoi] = []
+
+    init() throws {
+        let exemples = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../../../../Exemples").standardizedFileURL
+        cabinet = try SourceExemple(dossier: exemples, lenteur: 0)
+    }
+
+    func couper(_ oui: Bool) { coupee = oui }
+    func refuser(_ r: Envoi.Refus?) { refus = r }
+    private func joindre() throws { if coupee { throw Coupee() } }
+
+    func accueil() async throws -> Accueil {
+        try joindre()
+        var a = try await cabinet.accueil()
+        var autre = a.societes[0]
+        autre.id = "snack-lune"
+        autre.nom = "Snack Lune"
+        a.societes.append(autre)
+        return a
+    }
+
+    func choisir(_ societe: Societe.ID) { ailleurs = societe == "snack-lune" }
+
+    func manque() async throws -> Manque {
+        try joindre()
+        if ailleurs { return Manque(societe: "snack-lune") }
+        return await cabinet.manque()
+    }
+
+    func papiers() async throws -> [Papier] {
+        try joindre()
+        if ailleurs { return [] }
+        return try await cabinet.papiers()
+    }
+
+    func documents() async throws -> Documents {
+        try joindre()
+        return try await cabinet.documents()
+    }
+
+    func conversation() async throws -> Conversation {
+        try joindre()
+        return try await cabinet.conversation()
+    }
+
+    func deposer(_ envoi: Envoi.ID, _ depot: Depot) async throws -> Recu {
+        try joindre()
+        if let refus { throw refus }
+        deposes.append(depot)
+        return try await cabinet.deposer(envoi, depot)
+    }
+
+    func suivre(_ papier: Papier.ID) async -> AsyncStream<Papier> { await cabinet.suivre(papier) }
+    func nouvelles() async -> AsyncStream<Manque> { await cabinet.nouvelles() }
+
+    func chercher(_ paiement: Paiement.ID) async throws -> Recherche {
+        try joindre()
+        return await cabinet.chercher(paiement)
+    }
+
+    func repondre(_ reponse: Reponse) async throws {
+        try joindre()
+        reponses.append(reponse.quoi)
+        await cabinet.repondre(reponse)
+    }
+
+    func demander(_ question: String) async throws -> Message {
+        try joindre()
+        return await cabinet.demander(question)
+    }
+
+    func envoyerCode(_ mail: String) async throws {
+        try joindre()
+        await cabinet.envoyerCode(mail)
+    }
+
+    func entrer(_ mail: String, code: String) async throws(Refus) {
+        if coupee { throw .horsLigne }
+        try await cabinet.entrer(mail, code: code)
+    }
+
+    func fermerAcces(partout: Bool) async throws {
+        try joindre()
+        await cabinet.fermerAcces(partout: partout)
+    }
+}
+
+/// L'appareil photo : l'essai choisit ce qu'il voit, et quand il a fini de lire.
+@MainActor final class AppareilDEssai: Appareil {
+    var devant: [Cliche] = []
+    var lent = false
+    private var retenu: CheckedContinuation<Void, Never>?
+
+    var enLecture: Bool { retenu != nil }
+
+    func rendre() {
+        retenu?.resume()
+        retenu = nil
+    }
+
+    func ouvrir() async -> Bool { true }
+    func fermer() {}
+
+    func voir(_ sujet: Sujet) -> AsyncStream<Int> {
+        let vus = devant.count
+        return AsyncStream { sortie in
+            sortie.yield(vus)
+            sortie.finish()
+        }
+    }
+
+    func prendre(_ sujet: Sujet) async -> [Cliche] {
+        if lent { await withCheckedContinuation { retenu = $0 } }
+        return devant
+    }
+
+    func lire(_ fichiers: [Data], _ sujet: Sujet, origine: Papier.Origine) async -> [Cliche] { devant }
+    func echantillon(_ sujet: Sujet, origine: Papier.Origine) -> [Cliche]? { nil }
+    func image(_ sujet: Sujet, vus: Int, lu: Bool, bas: CGFloat) -> AnyView { AnyView(EmptyView()) }
+}
