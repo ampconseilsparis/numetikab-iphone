@@ -80,7 +80,7 @@ public struct Depot: Codable, Hashable, Sendable {
 }
 
 /// Ce que le cabinet répond tout de suite à un envoi : où il est rangé, ce qu'il a compris, ce qu'il y a trouvé.
-public enum Recu: Hashable, Sendable {
+public enum Recu: Codable, Hashable, Sendable {
     case papier(Papier)
     case courrier(Courrier)
     case fichier(FichierLu)

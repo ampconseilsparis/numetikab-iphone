@@ -4,6 +4,9 @@ import Telephone
 
 /// Ce que l'application branche en s'ouvrant : pour l'instant, la société d'exemple.
 enum Depart {
+    /// Le cabinet inventé se souvient de ce qu'il a reçu : l'application peut se fermer, rien n'est redemandé.
+    private static let memoire = URL.applicationSupportDirectory.appending(path: "cabinet.json")
+
     static func espace() -> Espace {
         #if targetEnvironment(simulator)
         return simule()
@@ -11,7 +14,7 @@ enum Depart {
         // Sur un vrai iPhone : son appareil photo, son visage, ses messages. La société est inventée, et aucun mail ne part.
         var services = iphone
         services.ecrire = Services.demonstration.ecrire
-        return Exemple.espace(appareil: AppareilPhoto(), porte: .confirmer, services: services)
+        return Exemple.espace(appareil: AppareilPhoto(), porte: .confirmer, services: services, memoire: memoire)
         #endif
     }
 
@@ -30,7 +33,8 @@ enum Depart {
         #endif
         var services = Services.demonstration
         services.copier = Iphone.copier
-        return Exemple.espace(porte: CommandLine.arguments.contains("-entree") ? .confirmer : .mail, services: services).0
+        let connu = CommandLine.arguments.contains("-entree"), garde = CommandLine.arguments.contains("-memoire")
+        return Exemple.espace(porte: connu ? .confirmer : .mail, services: services, memoire: garde ? memoire : nil).0
     }
 
     /// Ce que fait un vrai iPhone : le visage, le mail, le rappel.

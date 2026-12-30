@@ -43,8 +43,9 @@ nonisolated final class Partage: Essai {
 
     private static func recus(_ n: Int) -> String { Textes.Factures.avancee(recus: n, attendus: 36, sansVous: 22, expliques: 0) }
 
+    /// Le cabinet se souvient d'une ouverture à l'autre : le deuxième document s'ajoute au premier.
     @MainActor private func entrer() {
-        application.launchArguments = ["-entree"]
+        application.launchArguments = ["-entree", "-memoire"]
         application.launch()
         toucher(Textes.Acces.entrer(.visage))
     }

@@ -71,6 +71,34 @@ struct SourceExempleTests {
         #expect(fini.bilan?.gestes.first { $0.id == "halles" }?.etat == .recu)
     }
 
+    /// L'application se ferme juste après deux envois, puis se rouvre : le cabinet a continué, et il ne redemande rien.
+    @Test func ilSeSouvientEntreDeuxOuvertures() async throws {
+        let memoire = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString).appending(path: "cabinet.json")
+        defer { try? FileManager.default.removeItem(at: memoire.deletingLastPathComponent()) }
+        func ouvrir() throws -> SourceExemple { try SourceExemple(dossier: Self.dossier, lenteur: 0, memoire: memoire) }
+        let scenario = try Scenario(dossier: Self.dossier), papier = try #require(scenario.papiers.first), depot = Depot(lecture: papier.lecture, paiement: papier.paiement)
+        let premiere = try ouvrir()
+        _ = try await premiere.deposer("a", depot)
+        _ = try await premiere.deposer("b", Depot(genre: .aTrier, lecture: Lecture(nature: .document), origine: .partage, nom: "Releve decembre.pdf"))
+        await premiere.repondre(Reponse(societe: nil, quoi: .rappel(quand: .dimanche), le: scenario.maintenant))
+
+        let deuxieme = try ouvrir()
+        let manque = await deuxieme.manque(), accueil = try await deuxieme.accueil(), papiers = try await deuxieme.papiers()
+        #expect(manque.mois?.reste == 5 && accueil.rappel == .dimanche)
+        let venus = papiers.filter { $0.id.hasPrefix("envoi-") }
+        #expect(venus.map(\.nature) == [.releve, papier.lecture.nature] && venus.map(\.etape) == [.rapprochee, .rapprochee])
+        // Le même envoi repart parce que la réponse s'était perdue : il ne compte qu'une fois.
+        _ = try await deuxieme.deposer("a", depot)
+        let encore = await deuxieme.manque()
+        #expect(encore == manque)
+
+        // Son accès fermé partout, tout repart du premier jour.
+        await deuxieme.fermerAcces(partout: true)
+        let troisieme = try ouvrir(), neuf = try SourceExemple(dossier: Self.dossier, lenteur: 0)
+        let vide = await troisieme.manque(), debut = await neuf.manque()
+        #expect(vide == debut)
+    }
+
     @Test func laRechercheDitOuElleEtait() async throws {
         let source = try SourceExemple(dossier: Self.dossier, lenteur: 0)
         #expect(await source.chercher("primeurs-1").trouve != nil)
