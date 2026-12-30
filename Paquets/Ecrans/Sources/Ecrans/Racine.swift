@@ -151,9 +151,11 @@ private struct FeuilleBlanche: View {
             Tab(espace.collaborateur.isEmpty ? Textes.Questions.rubrique : espace.collaborateur, systemImage: Icone.questions.rawValue, value: Onglet.questions) {
                 Pile(espace: espace, onglet: .questions) { RubriqueQuestions(espace: espace) } dessus: { page($0) }
             }
+            .badge(espace.nonLus)
         }
         .tint(Color.marine)
         .onChange(of: espace.onglet) { espace.mot = nil }
+        .onChange(of: espace.decouvre, initial: true) { espace.voirReponses() }
     }
 
     @ViewBuilder private func page(_ p: Page) -> some View {

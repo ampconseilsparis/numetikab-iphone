@@ -32,7 +32,7 @@ struct RubriqueQuestions: View {
             .scrollIndicators(.hidden)
             .scrollDismissesKeyboard(.interactively)
             .defaultScrollAnchor(.bottom)
-            .onChange(of: espace.messages.count) { withAnimation(espace.mouvement(.glisse)) { lecteur.scrollTo("fin", anchor: .bottom) } }
+            .onChange(of: espace.messages.last) { withAnimation(espace.mouvement(.glisse)) { lecteur.scrollTo("fin", anchor: .bottom) } }
         }
         .bas {
             HStack(alignment: .bottom, spacing: 9) {

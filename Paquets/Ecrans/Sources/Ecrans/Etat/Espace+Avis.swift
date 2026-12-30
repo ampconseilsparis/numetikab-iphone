@@ -6,7 +6,11 @@ import SwiftUI
 extension Espace {
     // MARK: Sortir, revenir
 
-    func sortir() { sortie = .now }
+    func sortir() {
+        sortie = .now
+        guard !fige, file.enAttente > 0 else { return }
+        services.finir { [weak self] in await self?.finirDePartir() }
+    }
 
     func rentrer() {
         guard let depuis = sortie else { return }

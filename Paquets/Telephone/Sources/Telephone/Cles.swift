@@ -15,23 +15,31 @@ public nonisolated enum GenreCle: String, Sendable, CaseIterable {
 public nonisolated protocol TrousseauCles: Sendable {
     /// Deux clés neuves. Les anciennes s'effacent.
     func fabriquer() throws -> [GenreCle: Data]
-    func signer(_ message: Data, _ genre: GenreCle) throws -> Data
+    /// La clé qui lit ne sert qu'une fois la personne reconnue : on l'attend ici. Celle qui envoie est toujours prête.
+    func attendre(_ genre: GenreCle) async
+    func signer(_ message: Data, _ genre: GenreCle) async throws -> Data
     /// Le nom que le cabinet a donné à ce téléphone.
     var appareil: String? { get }
     func retenir(appareil: String) throws
     func oublier()
 }
 
-public nonisolated enum CleAbsente: Error { case absente, refusee(OSStatus) }
+public nonisolated enum CleAbsente: Error { case absente, sansCode, refusee(OSStatus) }
+
+/// Le visage reconnu, gardé tel quel : plus personne ne le modifie, il ne fait qu'ouvrir la clé qui lit.
+public nonisolated struct Reconnu: @unchecked Sendable {
+    let contexte: LAContext
+}
 
 public nonisolated struct ClesDeLaPuce: TrousseauCles {
-    /// Le visage déjà reconnu à l'ouverture : l'iPhone ne le redemande pas une seconde fois.
-    private let reconnu: @Sendable () -> LAContext?
+    /// Le visage reconnu à l'ouverture : l'iPhone ne le redemande pas une seconde fois. Tant qu'il ne l'est pas, on attend.
+    private let reconnu: @Sendable () async -> Reconnu
 
-    public init(reconnu: @escaping @Sendable () -> LAContext?) { self.reconnu = reconnu }
+    public init(reconnu: @escaping @Sendable () async -> Reconnu) { self.reconnu = reconnu }
 
     public func fabriquer() throws -> [GenreCle: Data] {
         oublier()
+        guard LAContext().canEvaluatePolicy(.deviceOwnerAuthentication, error: nil) else { throw CleAbsente.sansCode }
         var publiques: [GenreCle: Data] = [:]
         for genre in GenreCle.allCases {
             var drapeaux: SecAccessControlCreateFlags = .privateKeyUsage
@@ -44,9 +52,12 @@ public nonisolated struct ClesDeLaPuce: TrousseauCles {
         return publiques
     }
 
-    public func signer(_ message: Data, _ genre: GenreCle) throws -> Data {
+    public func attendre(_ genre: GenreCle) async { if genre == .lire { _ = await reconnu() } }
+
+    public func signer(_ message: Data, _ genre: GenreCle) async throws -> Data {
         guard let garde = lire(genre.rawValue) else { throw CleAbsente.absente }
-        let cle = try SecureEnclave.P256.Signing.PrivateKey(dataRepresentation: garde, authenticationContext: genre == .lire ? reconnu() : nil)
+        let visage: Reconnu? = if genre == .lire { await reconnu() } else { nil }
+        let cle = try SecureEnclave.P256.Signing.PrivateKey(dataRepresentation: garde, authenticationContext: visage?.contexte)
         return try cle.signature(for: message).derRepresentation
     }
 

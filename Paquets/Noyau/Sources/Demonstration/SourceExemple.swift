@@ -12,6 +12,7 @@ public actor SourceExemple: Source {
         /// Venus d'une autre application, pas encore triés.
         var aTrier: [Papier.ID: Depot] = [:]
         var echanges: [Message] = []
+        var nonLus: Int?
         /// Vide tant que rien n'a changé, ou dans un souvenir écrit avant que cette partie existe.
         var gestion: Gestion?
     }
@@ -28,7 +29,7 @@ public actor SourceExemple: Source {
     /// L'application vient de se rouvrir, et ce qu'elle avait envoyé n'est peut-être pas fini.
     private var revient = false
     private var essais = 5
-    private var sortie: AsyncStream<Manque>.Continuation?
+    private var sortie: AsyncStream<Nouvelle>.Continuation?
     private var retours: Task<Void, Never>?
 
     public init(dossier: URL, lenteur: Double = 1, arret: Etape = .rapprochee, memoire: URL? = nil) throws {
@@ -59,6 +60,7 @@ public actor SourceExemple: Source {
         for p in m.papiers where p.nature != .document {
             for minutes in [3, 4] { _ = avancer(p.id, minutes) }
         }
+        for q in m.echanges where q.auteur == .client { repondre(a: q) }
     }
 
     private static func lire<T: Decodable & Sendable>(_ nom: String, _ dossier: URL) throws -> T {
@@ -92,7 +94,9 @@ public actor SourceExemple: Source {
     public func documents() throws -> Documents { try Self.lire("documents", dossier) }
 
     public func conversation() throws -> Conversation {
+        reprendre()
         var c: Conversation = try Self.lire("conversation", dossier)
+        c.nonLus = m.nonLus
         c.messages += m.echanges
         c.idees.removeAll { idee in m.echanges.contains { $0.texte == idee } }
         return c
@@ -105,8 +109,8 @@ public actor SourceExemple: Source {
 
     public func gestion() throws -> Gestion { try m.gestion ?? Self.lire("gestion", dossier) }
 
-    public func nouvelles() -> AsyncStream<Manque> {
-        let (flux, sortie) = AsyncStream.makeStream(of: Manque.self)
+    public func nouvelles() -> AsyncStream<Nouvelle> {
+        let (flux, sortie) = AsyncStream.makeStream(of: Nouvelle.self)
         self.sortie = sortie
         return flux
     }
@@ -170,7 +174,7 @@ public actor SourceExemple: Source {
         depot.paiement = trouve.paiement
         m.papiers[i] = lu(depot, id)
         m.etat.recevoir(.papier(m.papiers[i]), depot)
-        sortie?.yield(m.etat)
+        sortie?.yield(.manque(m.etat))
         return m.papiers[i]
     }
 
@@ -227,22 +231,41 @@ public actor SourceExemple: Source {
             await attendre(2.4)
             while let g = m.etat.bilan?.demandes.first {
                 m.etat.bilan?.noter(.recu, pour: g.id)
-                sortie?.yield(m.etat)
+                sortie?.yield(.manque(m.etat))
                 await attendre(2.8)
             }
             retours = nil
         }
     }
 
-    public func demander(_ question: String) async -> Message {
+    public func demander(_ question: String, id: Message.ID) async -> Message {
         await attendre(1.2)
-        let mots = question.simplifie.replacing("\u{a0}", with: "").replacing("\u{202f}", with: "").replacing(" ", with: "")
-        let sue = scenario.reponses.first { $0.mots.contains { mots.contains($0) } }, n = m.echanges.count
-        // Chaque réponse est relue par le cabinet avant de partir ; le robot ne parle seul que pour dire qu’il a transmis.
-        let reponse = Message(id: "reponse-\(n)", auteur: sue == nil ? .robot : .cabinet, texte: sue?.texte ?? "", source: sue?.source)
-        m.echanges += [Message(id: "question-\(n)", auteur: .client, texte: question), reponse]
-        return reponse
+        let q = Message(id: id, auteur: .client, texte: question), attente = Message(id: Self.attente(q), auteur: .robot, texte: "")
+        guard !m.echanges.contains(where: { $0.id == id }) else { return attente }
+        m.echanges += [q, attente]
+        if lenteur == 0 {
+            repondre(a: q)
+        } else {
+            Task {
+                await attendre(5)
+                repondre(a: q)
+            }
+        }
+        return attente
     }
+
+    private static func attente(_ q: Message) -> Message.ID { q.id + "-attend" }
+
+    /// Le robot a préparé la réponse, le cabinet l'a relue : elle prend la place de la bulle qui attendait. Sans réponse connue, elle attend encore.
+    private func repondre(a q: Message) {
+        let mots = q.texte.simplifie.replacing("\u{a0}", with: "").replacing("\u{202f}", with: "").replacing(" ", with: "")
+        guard let i = m.echanges.firstIndex(where: { $0.id == Self.attente(q) }), let r = scenario.reponses.first(where: { $0.mots.contains { mots.contains($0) } }) else { return }
+        m.echanges[i] = Message(id: "reponse-" + q.id, auteur: .cabinet, texte: r.texte, source: r.source)
+        m.nonLus = (m.nonLus ?? 0) + 1
+        if let c = try? conversation() { sortie?.yield(.conversation(c, societe: m.etat.societe)) }
+    }
+
+    public func lue(_ message: Message.ID) { m.nonLus = nil }
 
     // MARK: L'accès
 

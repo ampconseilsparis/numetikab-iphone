@@ -7,6 +7,7 @@ public enum Paroles {
     public static func codeFaux(reste: Int) -> Parole {
         Parole(t(reste > 1 ? "Ce n’est pas ce code. Encore \(reste) essais." : "Ce n’est pas ce code. Encore un essai."), .desole)
     }
+    public static let sansCode = Parole(t("Mettez d’abord un code à votre iPhone, dans Réglages."), .desole)
     public static let codePerime = Parole(t("Ce code est trop vieux. J’en envoie un autre ?"), .desole)
     public static let essaisFinis = Parole(t("Trop d’essais. Attendez dix minutes, puis redemandez un code."), .desole)
     public static let cEstVous = Parole(t("C’est bien vous ?"), .yeux(.papier))
@@ -268,6 +269,8 @@ public enum Paroles {
         }
     }
     public static func repondra(_ collaborateur: String) -> Parole { Parole(t("\(collaborateur) vous répondra ici."), .mail) }
+    /// Le cabinet n'a pas voulu d'une réponse : elle revient dans la liste.
+    public static func pasPris(_ collaborateur: String) -> Parole { Parole(t("Je n’ai pas pu le noter. Dites-le à \(collaborateur)."), .desole) }
 
     // MARK: Votre espace
 

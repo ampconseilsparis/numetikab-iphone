@@ -150,23 +150,41 @@ extension Espace {
         taches[.suivi(id)]?.cancel()
         taches[.suivi(id)] = Task {
             for await p in await source.suivre(id) {
-                guard !Task.isCancelled, let i = papiers.firstIndex(where: { $0.id == id }) else { return }
-                let trie = papiers[i].nature == .document && papiers[i].etat == nil
-                withAnimation(mouvement(.route)) { papiers[i] = p }
-                if trie, lampe == nil { dire(Paroles.trie(p, collaborateur), pendant: 4.2) }
+                guard !Task.isCancelled, papiers.contains(where: { $0.id == id }) else { return }
+                changer(p)
             }
             if !Task.isCancelled { taches[.suivi(id)] = nil }
         }
     }
 
+    /// Il avance chez le cabinet. Celui que personne n'avait encore reconnu : le robot dit ce que c'était.
+    private func changer(_ p: Papier) {
+        guard let i = papiers.firstIndex(where: { $0.id == p.id }), papiers[i] != p else { return }
+        let trie = papiers[i].nature == .document && papiers[i].etat == nil
+        withAnimation(mouvement(.route)) { papiers[i] = p }
+        if trie, lampe == nil { dire(Paroles.trie(p, collaborateur), pendant: 4.2) }
+    }
+
+    /// Tous ses papiers, tels que le cabinet les voit maintenant. Celui qui vient de partir n'y est pas encore : il garde sa place.
+    func recevoir(_ liste: [Papier]) {
+        liste.forEach(changer)
+        let connus = Set(liste.map(\.id)), partent = papiers.filter { !connus.contains($0.id) }
+        withAnimation(mouvement(.route)) { papiers = partent + liste }
+    }
+
     // MARK: Ce qui attend
 
-    /// Tout ce qui attendait part, dans l'ordre.
+    /// Tout ce qui attendait part, dans l'ordre : les papiers, puis ses réponses, que le cabinet ne prend qu'une fois son visage reconnu.
     func rattraper() async {
+        await expedier()
+        await repondreEnAttente()
+        programmer()
+    }
+
+    private func expedier() async {
         guard !rattrape, !fige, connu else { return }
         rattrape = true
         defer { rattrape = false }
-        await repondreEnAttente()
         var refus: Envoi.Refus?
         while let envoi = file.prochain(a: .now, reseau: reseau) {
             do throws(Envoi.Refus) {
@@ -177,7 +195,12 @@ extension Espace {
         }
         // Sa ligne est revenue dans la liste : on dit pourquoi.
         if let refus { dire(Paroles.refuse(refus), pendant: 4.2) }
-        programmer()
+    }
+
+    /// Il quitte l'application pendant qu'un papier part : l'iPhone lui laisse le temps d'arriver.
+    func finirDePartir() async {
+        await expedier()
+        while file.part, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(300)) }
     }
 
     /// Le cabinet n'a pas répondu : on y revient, de plus en plus rarement.
@@ -219,16 +242,21 @@ extension Espace {
         repond = true
         defer { repond = false }
         while let r = carnet.first {
+            var pris = true
             do {
                 try await source.repondre(r)
             } catch {
-                return programmer()
+                guard error is PasPris else { return programmer() }
+                pris = false
             }
             // Son accès a pu se fermer pendant ce temps.
             guard carnet.first == r else { return }
             carnet.removeFirst()
             try? reserve?.garder(carnet)
-            if ici(r.societe) {
+            if !pris {
+                withAnimation(mouvement(.glisse)) { recalculer() }
+                dire(Paroles.pasPris(collaborateur), pendant: 4.2)
+            } else if ici(r.societe) {
                 base.appliquer(r)
                 baseGestion?.appliquer(r)
             }

@@ -433,10 +433,13 @@ public struct Conversation: Codable, Hashable, Sendable {
     public var messages: [Message]
     /// Des questions toutes prêtes, à toucher.
     public var idees: [String]
+    /// Les réponses qu'il n'a pas encore vues.
+    public var nonLus: Int?
 
-    public init(messages: [Message] = [], idees: [String] = []) {
+    public init(messages: [Message] = [], idees: [String] = [], nonLus: Int? = nil) {
         self.messages = messages
         self.idees = idees
+        self.nonLus = nonLus
     }
 }
 

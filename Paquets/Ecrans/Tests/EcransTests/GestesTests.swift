@@ -235,6 +235,47 @@ struct GestesTests {
         #expect(e.question == question && !restee && !e.attendReponse)
     }
 
+    /// Le robot prépare la réponse, le cabinet la relit : elle arrive plus tard, à la place de la bulle qui attendait.
+    @Test func laReponseArriveQuandLeCabinetLaRelue() async throws {
+        let e = await ouvrir(), question = try #require(e.idees.first)
+        await e.demander(question)
+        #expect(e.messages.last?.auteur == .robot && e.messages.last?.texte == "" && e.nonLus == 0)
+
+        let suite = try await source.conversation()
+        e.recevoir(suite)
+        #expect(e.messages.last?.auteur == .cabinet && e.messages.last?.source != nil)
+        #expect(e.nonLus == 1 && !e.decouvre && e.parole == Paroles.arrive(.reponse))
+
+        // Il va la lire : le cabinet le sait.
+        e.onglet = .questions
+        #expect(e.decouvre)
+        e.voirReponses()
+        #expect(e.nonLus == 0)
+        let lue = try #require(e.messages.last?.id)
+        while await source.vues.isEmpty, !Task.isCancelled { await Task.yield() }
+        let vues = await source.vues
+        #expect(vues == [lue])
+    }
+
+    /// Une réponse que le cabinet ne prend pas ne disparaît pas en silence : la ligne revient, et le robot le dit.
+    @Test func uneReponseRefuseeSeDit() async {
+        let e = await ouvrir()
+        await source.nePrendRien()
+        await e.expliquer("froid-1", .inconnue)
+        await attendre { e.carnet.isEmpty }
+        #expect(e.mois?.reste == 7 && e.parole == Paroles.pasPris(e.collaborateur))
+    }
+
+    /// Le cabinet ferme son accès : l'application s'efface et le dit, même s'il restait des papiers à envoyer.
+    @Test func leCabinetFermeLAcces() async {
+        let e = await ouvrir()
+        e.changerReseau(false)
+        await e.expliquer("froid-1", .inconnue)
+        await source.fermer()
+        await e.charger()
+        #expect(e.porte == .fermee && e.papiers.isEmpty && e.messages.isEmpty && e.carnet.isEmpty && e.societe == nil)
+    }
+
     @Test func leStockEcritALaMainReste() async throws {
         let e = await ouvrir(), geste = try #require(e.geste("stock")), stock = Montant(euros: 2_340)
         e.stock = stock

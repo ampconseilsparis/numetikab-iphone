@@ -12,6 +12,8 @@ actor SourceDEssai: Source {
     private var coupee = false
     private var refus: Envoi.Refus?
     private var ailleurs = false
+    private var ferme = false
+    private var difficile = false
     private(set) var deposes: [Depot] = []
     private(set) var reponses: [Reponse.Quoi] = []
     private(set) var iphones: [AdresseIphone] = []
@@ -23,7 +25,13 @@ actor SourceDEssai: Source {
 
     func couper(_ oui: Bool) { coupee = oui }
     func refuser(_ r: Envoi.Refus?) { refus = r }
-    private func joindre() throws { if coupee { throw Coupee() } }
+    func fermer() { ferme = true }
+    /// Le cabinet ne prend plus aucune réponse.
+    func nePrendRien() { difficile = true }
+    private func joindre() throws {
+        if ferme { throw AccesFerme() }
+        if coupee { throw Coupee() }
+    }
 
     func accueil() async throws -> Accueil {
         try joindre()
@@ -93,7 +101,7 @@ actor SourceDEssai: Source {
     }
 
     func suivre(_ papier: Papier.ID) async -> AsyncStream<Papier> { await cabinet.suivre(papier) }
-    func nouvelles() async -> AsyncStream<Manque> { await cabinet.nouvelles() }
+    func nouvelles() async -> AsyncStream<Nouvelle> { await cabinet.nouvelles() }
 
     func chercher(_ paiement: Paiement.ID) async throws -> Recherche {
         try joindre()
@@ -102,13 +110,21 @@ actor SourceDEssai: Source {
 
     func repondre(_ reponse: Reponse) async throws {
         try joindre()
+        if difficile { throw PasPris() }
         reponses.append(reponse.quoi)
         await cabinet.repondre(reponse)
     }
 
-    func demander(_ question: String) async throws -> Message {
+    func demander(_ question: String, id: Message.ID) async throws -> Message {
         try joindre()
-        return await cabinet.demander(question)
+        return await cabinet.demander(question, id: id)
+    }
+
+    private(set) var vues: [Message.ID] = []
+    func lue(_ message: Message.ID) async throws {
+        try joindre()
+        vues.append(message)
+        await cabinet.lue(message)
     }
 
     func joindre(_ iphone: AdresseIphone) async throws {

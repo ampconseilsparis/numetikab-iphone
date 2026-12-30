@@ -26,12 +26,16 @@ public protocol Source: Sendable {
     /// La suite de son trajet, jusqu'au paiement retrouvé.
     func suivre(_ papier: Papier.ID) async -> AsyncStream<Papier>
     /// Ce qui change chez le cabinet pendant que l'application est ouverte : une réponse arrivée, une liste refaite.
-    func nouvelles() async -> AsyncStream<Manque>
+    func nouvelles() async -> AsyncStream<Nouvelle>
     /// « Je l'ai déjà envoyée » : le cabinet cherche dans tout ce qu'il a reçu.
     func chercher(_ paiement: Paiement.ID) async throws -> Recherche
+    /// Lève `PasPris` quand il est inutile de la redire.
     func repondre(_ reponse: Reponse) async throws
-    /// Un message sans texte : le robot ne sait pas, la question est chez la personne qui suit le dossier.
-    func demander(_ question: String) async throws -> Message
+    /// Rend ce que dit le robot en attendant : un message sans texte. La réponse arrive plus tard, par `nouvelles` : le robot la prépare, et
+    /// la personne qui suit le dossier la relit avant qu'elle parte. `id` : envoyée deux fois, la même question ne compte qu'une fois.
+    func demander(_ question: String, id: Message.ID) async throws -> Message
+    /// Il a vu ce message du cabinet, et tous ceux d'avant.
+    func lue(_ message: Message.ID) async throws
 
     /// Où écrire à cet iPhone. L'application le redonne à chaque ouverture ; le cabinet l'oublie quand l'accès se ferme.
     func joindre(_ iphone: AdresseIphone) async throws
@@ -41,10 +45,31 @@ public protocol Source: Sendable {
     func fermerAcces(partout: Bool) async throws
 }
 
+/// Ce qui vient de changer chez le cabinet, et pour quelle société.
+public enum Nouvelle: Hashable, Sendable {
+    case manque(Manque)
+    case papiers([Papier], societe: Societe.ID?)
+    case conversation(Conversation, societe: Societe.ID?)
+    /// Le cabinet vient de fermer l'accès de cet iPhone.
+    case fermee
+}
+
+/// Le cabinet a fermé l'accès de cet iPhone : rien de ce qu'il gardait ne doit y rester.
+public struct AccesFerme: Error, Hashable, Sendable {
+    public init() {}
+}
+
+/// Le cabinet ne prend pas cette réponse, et ne la prendra pas davantage plus tard.
+public struct PasPris: Error, Hashable, Sendable {
+    public init() {}
+}
+
 public enum Refus: Error, Hashable, Sendable {
     case mauvaisCode(reste: Int)
     case codePerime
     case tropDEssais
+    /// Cet iPhone n'a pas de code : n'importe qui pourrait ouvrir l'application.
+    case sansCode
     case horsLigne
 }
 

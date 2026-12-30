@@ -101,6 +101,15 @@ extension Espace {
         }
     }
 
+    /// Le cabinet a fermé cet accès : l'application s'efface, et le dit.
+    func refermer() {
+        withAnimation(mouvement(.glisse)) {
+            oublier()
+            porte = .fermee
+        }
+        dire(Paroles.ferme())
+    }
+
     /// Plus rien des comptes ne reste dans l'application.
     private func oublier() {
         fermePar = cabinet

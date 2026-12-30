@@ -24,6 +24,7 @@ extension Espace {
             case .mauvaisCode(let reste): Paroles.codeFaux(reste: reste)
             case .codePerime: Paroles.codePerime
             case .tropDEssais: Paroles.essaisFinis
+            case .sansCode: Paroles.sansCode
             case .horsLigne: Paroles.pasParti
             case nil: Paroles.codeParti
             }

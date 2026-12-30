@@ -100,11 +100,14 @@ public struct Services {
     public var copier: @MainActor (String) -> Void
     /// Ouvre une page dans l'application, et attend qu'il la ferme.
     public var ouvrir: @MainActor (URL) async -> Void
+    /// Laisse finir ce travail, même quand l'application n'est plus à l'écran.
+    public var finir: @MainActor (@escaping @MainActor () async -> Void) -> Void
 
     public init(
         moyen: Textes.Acces.Moyen = .visage, reconnaitre: @escaping @MainActor () async -> Bool, ecrire: @escaping @MainActor (Courriel) async -> Bool,
         rappeler: @escaping @MainActor (Programme, Bool) async -> Void, permis: @escaping @MainActor () async -> Bool? = { true },
-        copier: @escaping @MainActor (String) -> Void, ouvrir: @escaping @MainActor (URL) async -> Void = { _ in }
+        copier: @escaping @MainActor (String) -> Void, ouvrir: @escaping @MainActor (URL) async -> Void = { _ in },
+        finir: @escaping @MainActor (@escaping @MainActor () async -> Void) -> Void = { _ in }
     ) {
         self.moyen = moyen
         self.reconnaitre = reconnaitre
@@ -113,6 +116,7 @@ public struct Services {
         self.permis = permis
         self.copier = copier
         self.ouvrir = ouvrir
+        self.finir = finir
     }
 
     /// Tout va toujours bien : pour la démonstration.

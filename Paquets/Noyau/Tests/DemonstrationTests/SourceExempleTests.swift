@@ -60,7 +60,7 @@ struct SourceExempleTests {
         let accueil = try await source.accueil(), avant = try await source.conversation()
         #expect(accueil.rappel == .dimanche)
         let question = try #require(avant.idees.first)
-        _ = await source.demander(question)
+        _ = await source.demander(question, id: "q")
         _ = try await source.deposer("c", Depot(genre: .courrier, lecture: Lecture(nature: .courrier)))
         let apres = try await source.conversation()
         #expect(apres.messages.count == avant.messages.count + 3 && !apres.idees.contains(question))
@@ -109,14 +109,29 @@ struct SourceExempleTests {
     @Test func lesQuestionsProposeesOntLeurReponse() async throws {
         let source = try SourceExemple(dossier: Self.dossier, lenteur: 0)
         for q in try await source.conversation().idees {
-            let r = await source.demander(q)
-            #expect(r.source != nil, "\(q)")
+            let r = try await reponse(a: q, source)
+            #expect(r?.auteur == .cabinet && r?.source != nil, "\(q)")
         }
-        #expect(await source.demander("Quel temps fait-il ?").source == nil)
         for f in await source.manque().mois?.duMois ?? [] {
-            let r = await source.demander(Textes.Questions.ouTrouver(f.nature, 12, chez: f.nature == .releve ? f.nom : nil))
-            #expect(r.source != nil, "\(f.nom)")
+            let r = try await reponse(a: Textes.Questions.ouTrouver(f.nature, 12, chez: f.nature == .releve ? f.nom : nil), source)
+            #expect(r?.source != nil, "\(f.nom)")
         }
+        // Celle-là, il ne sait pas : la bulle attend la personne qui suit le dossier.
+        let attend = try await reponse(a: "Quel temps fait-il ?", source)
+        #expect(attend?.auteur == .robot && attend?.texte == "")
+        // Il les a toutes vues.
+        await source.lue("tout")
+        let vues = try await source.conversation()
+        #expect(vues.nonLus == nil)
+    }
+
+    /// Ce que le cabinet répond, une fois la réponse relue. La même question envoyée deux fois ne compte qu'une fois.
+    private func reponse(a question: String, _ source: SourceExemple) async throws -> Message? {
+        let avant = try await source.conversation().messages.count
+        for _ in 0..<2 { _ = await source.demander(question, id: question) }
+        let apres = try await source.conversation().messages
+        #expect(apres.count == avant + 2)
+        return apres.last
     }
 
     @Test func leCodeSeTrompeCinqFois() async throws {

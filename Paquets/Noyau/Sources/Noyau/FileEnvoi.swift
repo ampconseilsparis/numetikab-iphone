@@ -47,7 +47,7 @@ public struct Envoi: Codable, Hashable, Sendable, Identifiable {
 
 /// La file des envois. `Reserve` garde ce qui attend quand l'application se ferme.
 public struct FileEnvoi: Hashable, Sendable {
-    public static let octetsMax = 50_000_000
+    public static let octetsMax = 25_000_000
     public static let pagesMax = 40
     /// Cinq secondes, puis de plus en plus rarement, jusqu'à un essai par quart d'heure.
     static let attentes: [TimeInterval] = [5, 15, 60, 300, 900]
@@ -76,7 +76,7 @@ public struct FileEnvoi: Hashable, Sendable {
 
     /// Le prochain à partir : un seul à la fois, dans l'ordre où ils ont été pris.
     public func prochain(a maintenant: Date, reseau: Bool) -> Envoi? {
-        guard reseau, !envois.contains(where: { if case .part = $0.etat { true } else { false } }) else { return nil }
+        guard reseau, !part else { return nil }
         return envois.first { $0.etat == .attend && ($0.reprise ?? .distantPast) <= maintenant }
     }
 
@@ -99,13 +99,15 @@ public struct FileEnvoi: Hashable, Sendable {
 
     /// Quand réessayer. Vide si rien n'attend, ou si un papier est déjà en route.
     public var prochaineReprise: Date? {
-        guard !envois.contains(where: { if case .part = $0.etat { true } else { false } }) else { return nil }
+        guard !part else { return nil }
         return envois.filter { $0.etat == .attend }.map { $0.reprise ?? .distantPast }.min()
     }
 
     public mutating func oublier(_ id: Envoi.ID) { envois.removeAll { $0.id == id } }
 
     public var enAttente: Int { envois.count(where: \.enCours) }
+    /// Un papier est en route, là, maintenant.
+    public var part: Bool { envois.contains { if case .part = $0.etat { true } else { false } } }
 
     public subscript(_ id: Envoi.ID) -> Envoi? { envois.first { $0.id == id } }
 

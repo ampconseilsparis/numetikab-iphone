@@ -163,6 +163,7 @@ public enum Vitrine: String, CaseIterable, Sendable {
         case .reponse:
             e.onglet = .questions
             if let idee = e.idees.first { await e.demander(idee) }
+            if let c = try? await e.source.conversation() { e.recevoir(c) }
 
         case .argent: e.onglet = .argent
         case .etSi, .etSiManque:

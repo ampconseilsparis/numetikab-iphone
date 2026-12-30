@@ -42,7 +42,7 @@ enum Depart {
     /// Ce que fait un vrai iPhone : le visage, le mail, le rappel.
     static let iphone = Services(
         moyen: Iphone.moyen, reconnaitre: Iphone.reconnaitre, ecrire: Mail.ecrire,
-        rappeler: Rappels.poser, permis: Rappels.permis, copier: Iphone.copier, ouvrir: PageWeb.ouvrir
+        rappeler: Rappels.poser, permis: Rappels.permis, copier: Iphone.copier, ouvrir: PageWeb.ouvrir, finir: Iphone.finir
     )
 
     /// Le vrai cabinet. Vide tant qu'il n'ouvre pas l'application à ses clients : la société d'exemple prend sa place.

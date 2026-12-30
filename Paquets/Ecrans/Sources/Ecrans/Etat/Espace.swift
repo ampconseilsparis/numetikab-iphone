@@ -27,6 +27,8 @@ public final class Espace {
     var gestion: Gestion?
     var messages: [Message] = []
     var idees: [String] = []
+    /// Les réponses du cabinet qu'il n'a pas encore vues.
+    var nonLus = 0
     var rappel = Rappel.lundi
 
     var idee = Idee(.verser)
@@ -156,8 +158,8 @@ public final class Espace {
         guard !fige else { return }
         relireReserve()
         if connu {
-            if etat != .pret { await charger() }
             Task { await rattraper() }
+            if etat != .pret { await charger() }
         }
         await ecouter()
     }
@@ -210,16 +212,15 @@ public final class Espace {
             self.papiers = papiers
             self.documents = documents
             baseGestion = gestion
-            if !attendReponse {
-                messages = conversation.messages
-                idees = conversation.idees
-            }
+            poser(conversation)
             etat = .pret
             // « Partager » saura chez qui va un papier.
             if let societe { reserve?.retenir(Reserve.Ici(societe: societe.id, nom: societe.nom)) }
             recalculer()
             donnerAdresse()
             suivreAvis()
+        } catch is AccesFerme {
+            refermer()
         } catch {
             if societe?.id == demandee, etat != .pret { etat = .panne }
         }
@@ -227,11 +228,19 @@ public final class Espace {
 
     /// Écoute le cabinet tant que l'application est ouverte.
     public func ecouter() async {
-        for await manque in await source.nouvelles() where ici(manque.societe) {
-            let avant = bilan
-            base = manque
-            withAnimation(mouvement(.route)) { recalculer() }
-            annoncer(depuis: avant)
+        for await n in await source.nouvelles() {
+            switch n {
+            case .manque(let manque) where ici(manque.societe):
+                let avant = bilan
+                base = manque
+                withAnimation(mouvement(.route)) { recalculer() }
+                annoncer(depuis: avant)
+            case .papiers(let liste, let s) where ici(s): recevoir(liste)
+            case .conversation(let c, let s) where ici(s): recevoir(c)
+            case .fermee: refermer()
+            // Il regarde une autre société.
+            default: break
+            }
         }
     }
 
@@ -345,6 +354,7 @@ public final class Espace {
         lettres = [:]
         messages = []
         idees = []
+        nonLus = 0
         chemins = [:]
         panneau = nil
         lampe = nil

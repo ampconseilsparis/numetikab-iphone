@@ -58,7 +58,8 @@ nonisolated final class Parcours: Essai {
         application.tabBars.buttons["Claire"].tap()
         attendre(1.8)
         toucher("gaz")
-        attendre(4)
+        // Le robot prépare la réponse, le cabinet la relit.
+        attendre(9)
     }
 
     @MainActor private func photographier() {
