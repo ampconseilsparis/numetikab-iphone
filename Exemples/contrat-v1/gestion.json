@@ -469,30 +469,7 @@
     {
       "id": "lettre-2027",
       "nom": "Lettre de mission 2027",
-      "de": "AMP CONSEILS PARIS",
-      "texte": "Cette lettre dit ce que le cabinet fait pour Pizza Soleil en 2027, et à quel prix.",
-      "points": [
-        {
-          "nom": "Comptabilité et TVA",
-          "valeur": "Chaque mois"
-        },
-        {
-          "nom": "Bilan et impôts",
-          "valeur": "Chaque année"
-        },
-        {
-          "nom": "Bulletins de paie",
-          "valeur": "4 salariés"
-        },
-        {
-          "nom": "Prix, hors taxe",
-          "valeur": "245 € par mois"
-        },
-        {
-          "nom": "Durée",
-          "valeur": "Un an"
-        }
-      ]
+      "de": "AMP CONSEILS PARIS"
     }
   ]
 }

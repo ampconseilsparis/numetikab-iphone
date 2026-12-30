@@ -18,7 +18,7 @@ public enum Vitrine: String, CaseIterable, Sendable {
     case documents, rayon, courrier, claire, reponse
     case argent, etSi, etSiManque, votreMois, facture, factureLue, avances
     case equipe, salarie, bulletins, embauche
-    case lot, signature, signer, signee
+    case lot, signature, signatureLue, signer, signee
     case espace, fermer, fermee
     case vide, enAttente, horsLigne, panne, miseAJour
 
@@ -185,11 +185,14 @@ public enum Vitrine: String, CaseIterable, Sendable {
         case .lot:
             e.onglet = .documents
             if let l = e.gestion?.lots.first { e.ouvrir(.lot(l.id)) }
-        case .signature, .signer, .signee:
+        case .signature, .signatureLue, .signer, .signee:
             e.onglet = .documents
             guard let s = e.aSigner.first else { return }
             e.eclairer(.signature(s.id))
             guard self != .signature else { break }
+            // Il a déjà tout lu : la lettre se rouvre à la dernière page.
+            e.lettres[s.id] = Lettre(pages: 4, vues: [0, 1, 2, 3])
+            guard self != .signatureLue else { break }
             e.signe = true
             e.trace = [(0...70).map { i in
                 let x = Double(i)

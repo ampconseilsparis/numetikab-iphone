@@ -90,14 +90,14 @@ struct GestionTests {
     }
 
     @Test func signerUneSeuleFois() throws {
-        let s = try #require(apres(.signe(document: "lettre-2027", trace: Data([1]))).signatures.first)
+        let s = try #require(apres(.signe(document: "lettre-2027", trace: Data([1]), pages: 4)).signatures.first)
         #expect(s.signeLe?.heure == 14)
     }
 
     @Test func toutesLesReponsesVoyagent() throws {
         let f = FactureFaite(id: "f", client: Client(nom: "Studio", mail: "bonjour@exemple.fr"), objet: "Buffet", montant: Montant(euros: 330), taux: 55, avant: le)
         let e = Embauche(id: "e", nom: "Sam", poste: "Cuisine", contrat: .cdd, debut: Moment(jour: le, heure: 10, minute: 0), net: Montant(euros: 1600))
-        for q in [Reponse.Quoi.facture(f), .embauche(e), .doublon(id: "telecom", suite: .reclame), .absence(salarie: "lina", Absence(genre: .arret, du: le, au: le)), .signe(document: "l", trace: Data([1, 2]))] {
+        for q in [Reponse.Quoi.facture(f), .embauche(e), .doublon(id: "telecom", suite: .reclame), .absence(salarie: "lina", Absence(genre: .arret, du: le, au: le)), .signe(document: "l", trace: Data([1, 2]), pages: 4)] {
             let r = Reponse(societe: g.societe, quoi: q, le: Moment(jour: le, heure: 9, minute: 0))
             #expect(try Contrat.lire(Reponse.self, Contrat.ecrire(r)) == r)
         }

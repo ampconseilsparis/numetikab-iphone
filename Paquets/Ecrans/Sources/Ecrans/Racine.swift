@@ -59,6 +59,7 @@ public struct Racine: View {
     private var faisceau: Bool {
         if espace.porte == .confirmer { return true }
         guard espace.porte == .ouverte, let lampe = espace.lampe else { return false }
+        if case .signature = lampe { return false }
         return lampe == .prise ? espace.prise.etape != .coupe : true
     }
 
@@ -186,7 +187,7 @@ private struct FeuilleBlanche: View {
 }
 
 /// Les deux coins du haut, arrondis. Le bas déborde : la feuille touche toujours le bord de l'écran.
-private nonisolated struct FormeFeuille: Shape {
+nonisolated struct FormeFeuille: Shape {
     func path(in r: CGRect) -> Path {
         UnevenRoundedRectangle(topLeadingRadius: 28, topTrailingRadius: 28)
             .path(in: CGRect(x: r.minX, y: r.minY, width: r.width, height: r.height + 140))

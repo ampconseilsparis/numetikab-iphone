@@ -105,7 +105,10 @@ extension Espace {
         case .facture: return facturePrete.map { Paroles.facturePrete($0.montant) } ?? Paroles.nouvelleFacture
         case .signature(let id):
             if signature(id)?.signeLe != nil { return Paroles.signe }
-            return signe ? Paroles.signez : Paroles.relisez
+            guard let l = lettres[id], l.fichier != nil || l.ratee else { return Paroles.ouvreLettre }
+            if l.ratee { return Paroles.lettreFermee }
+            if signe { return Paroles.signez }
+            return l.lue ? Paroles.toutVu : Paroles.lisez
         case .fichier(let id):
             guard let lecture else { return Paroles.jeLis }
             guard lecture.finie else { return Paroles.litTout }
@@ -202,6 +205,8 @@ extension Espace {
     /// La rampe du mois. Elle s'efface quand on parle de l'année ou des documents.
     var rampe: Rampe? {
         guard porte == .ouverte, etat == .pret else { return nil }
+        // Ce qu'il a déjà lu de la lettre.
+        if case .signature(let id) = lampe { return lettres[id].flatMap { $0.pages > 0 ? Rampe(lues: $0.vues.count, sur: $0.pages) : nil } }
         // Ce qui est promis et ce qui est à vous. Une photo prise d'ici ne parle plus du compte.
         if onglet == .argent, lampe != .prise { return argent.map { Rampe($0, aujourdhui: aujourdhui) } }
         guard onglet == .factures, let mois else { return nil }

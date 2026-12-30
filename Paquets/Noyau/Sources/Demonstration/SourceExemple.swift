@@ -98,6 +98,8 @@ public actor SourceExemple: Source {
         return c
     }
 
+    public func contenu(_ document: ASigner.ID) throws -> Data { try Data(contentsOf: dossier.appending(path: "scenario/\(document).pdf")) }
+
     public func gestion() throws -> Gestion { try m.gestion ?? Self.lire("gestion", dossier) }
 
     public func nouvelles() -> AsyncStream<Manque> {

@@ -156,10 +156,28 @@ extension Espace {
     /// Assez de traits pour être une signature, pas un doigt posé par erreur.
     var signatureTracee: Bool { trace.reduce(0) { $0 + $1.count } > 12 }
 
+    /// Le document entier, demandé au cabinet la première fois qu'il l'ouvre.
+    func ouvrir(lettre id: ASigner.ID) async {
+        guard lettres[id]?.fichier == nil else { return }
+        lettres[id, default: Lettre()].ratee = false
+        let de = societe?.id, fichier = try? await source.contenu(id)
+        guard societe?.id == de, !Task.isCancelled else { return }
+        lettres[id, default: Lettre()].fichier = fichier
+        lettres[id, default: Lettre()].ratee = fichier == nil
+    }
+
+    func vues(_ pages: Set<Int>, de total: Int, lettre id: ASigner.ID) {
+        guard var l = lettres[id] else { return }
+        l.pages = total
+        l.vues.formUnion(pages)
+        if l != lettres[id] { withAnimation(mouvement(.bref)) { lettres[id] = l } }
+    }
+
+    /// Jamais sans avoir vu toutes les pages.
     func signer(_ s: ASigner) {
-        guard signatureTracee, let dessin = try? JSONEncoder().encode(trace) else { return }
+        guard let lettre = lettres[s.id], lettre.lue, signatureTracee, let dessin = try? JSONEncoder().encode(trace) else { return }
         withAnimation(mouvement(.glisse)) {
-            repondre(.signe(document: s.id, trace: dessin))
+            repondre(.signe(document: s.id, trace: dessin, pages: lettre.pages))
             signe = false
             trace = []
         }

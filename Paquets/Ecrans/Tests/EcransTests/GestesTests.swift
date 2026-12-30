@@ -77,6 +77,18 @@ struct GestesTests {
         e.signer(s)
         #expect(e.signature(s.id)?.signeLe == nil)
         e.trace = [(0...30).map { CGPoint(x: Double($0) * 4, y: 40) }]
+        // Pas encore ouverte, puis une seule page vue sur quatre : elle ne se signe pas.
+        e.signer(s)
+        #expect(e.signature(s.id)?.signeLe == nil)
+        await e.ouvrir(lettre: s.id)
+        let fichier = try #require(e.lettres[s.id]?.fichier)
+        let pages = try #require(PDFDocument(data: fichier)).pageCount
+        #expect(pages == 4)
+        e.vues([0], de: pages, lettre: s.id)
+        e.signer(s)
+        #expect(e.signature(s.id)?.signeLe == nil && e.lettres[s.id]?.lue == false)
+        e.vues([1, 2, 3], de: pages, lettre: s.id)
+        #expect(e.lettres[s.id]?.lue == true)
         e.signer(s)
         #expect(e.signature(s.id)?.signeLe != nil && e.aSigner.isEmpty && !e.signe && e.trace.isEmpty)
     }

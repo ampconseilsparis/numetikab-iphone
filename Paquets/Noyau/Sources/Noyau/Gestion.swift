@@ -267,8 +267,6 @@ public struct ASigner: Codable, Hashable, Sendable, Identifiable {
     public var id: String
     public var nom: String
     public var de: String
-    public var texte: String
-    public var points: [LigneDocument]
     public var signeLe: Moment?
 }
 
@@ -302,7 +300,7 @@ extension Gestion {
             equipe?.envoyees = r.le
         case .embauche(let e):
             if equipe?.embauches.contains(where: { $0.id == e.id }) == false { equipe?.embauches.append(e) }
-        case .signe(let id, _):
+        case .signe(let id, _, _):
             if let i = signatures.firstIndex(where: { $0.id == id }), signatures[i].signeLe == nil { signatures[i].signeLe = r.le }
         case .explique, .reprend, .question, .confie, .geste, .chiffres, .sansPetits, .rappel:
             break

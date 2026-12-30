@@ -102,7 +102,7 @@ extension MoisEnCours {
 public struct Rampe: Hashable, Sendable {
     public enum Diode: Hashable, Sendable { case pleine, neuve, expliquee, promise, vide }
     /// De quoi elle parle : quand le sujet change, l'une s'efface et l'autre arrive.
-    public enum Sujet: Hashable, Sendable { case papiers, argent }
+    public enum Sujet: Hashable, Sendable { case papiers, argent, lecture }
     public let sujet: Sujet
     public let diodes: [Diode]
     public let legende: String

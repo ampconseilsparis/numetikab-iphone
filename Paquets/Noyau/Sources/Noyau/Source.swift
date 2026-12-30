@@ -12,6 +12,9 @@ public protocol Source: Sendable {
     /// Son argent, son équipe, ce qu'elle doit signer. Vide pour qui ne fait qu'envoyer des factures.
     func gestion() async throws -> Gestion
 
+    /// Le document à signer, en entier : un PDF. Une fois signé, l'original avec sa preuve.
+    func contenu(_ document: ASigner.ID) async throws -> Data
+
     /// Envoie un papier, un courrier, ou le fichier de toute une année. `envoi` est l'empreinte de l'original : s'il arrive deux fois,
     /// parce que la réponse s'est perdue, il ne compte qu'une fois. Lève `Envoi.Refus` quand il est inutile de réessayer.
     func deposer(_ envoi: Envoi.ID, _ depot: Depot) async throws -> Recu

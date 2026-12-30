@@ -117,3 +117,11 @@ extension Rampe {
         self.init(diodes: Array(repeating: .promise, count: jaunes) + Array(repeating: .pleine, count: n - jaunes), sujet: .argent, legende: Textes.Argent.promis(a.promis(aujourdhui)))
     }
 }
+
+extension Rampe {
+    /// Ce qui est lu d'un document à signer.
+    public init(lues: Int, sur pages: Int) {
+        let n = 36, faites = pages > 0 ? min(n, lues * n / pages) : 0
+        self.init(diodes: Array(repeating: .pleine, count: faites) + Array(repeating: .vide, count: n - faites), sujet: .lecture, legende: Textes.Signature.vues(lues, sur: pages))
+    }
+}

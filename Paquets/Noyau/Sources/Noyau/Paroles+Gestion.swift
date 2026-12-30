@@ -54,7 +54,10 @@ extension Paroles {
         l.pretes == l.pieces.count ? Parole(t("Tout est prêt, à envoyer d’un coup."), .content)
             : Parole(t("\(l.pretes) papiers sur \(l.pieces.count) sont déjà prêts."), .calcul("\(l.pretes)/\(l.pieces.count)"))
     }
-    public static let relisez = Parole(t("Relisez, puis signez avec le doigt."), .lire)
+    public static let ouvreLettre = Parole(t("Je l’ouvre…"), .lire)
+    public static let lisez = Parole(t("Lisez-la en entier. Vous signerez à la fin."), .lire)
+    public static let toutVu = Parole(t("Vous avez tout lu. Vous pouvez signer."), .content)
+    public static let lettreFermee = Parole(t("Elle ne s’ouvre pas. On réessaie ?"), .desole)
     public static let signez = Parole(t("Signez avec le doigt, dans le cadre."), .yeux(.bas))
     public static let signe = Parole(t("C’est signé, merci."), .content)
 }

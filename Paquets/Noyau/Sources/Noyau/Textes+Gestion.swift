@@ -204,6 +204,9 @@ extension Textes {
         public static func signee(_ quand: String) -> String { t("Signée \(quand)") }
         public static func de(_ cabinet: String) -> String { t("Envoyée par \(Textes.entier(cabinet))") }
         public static let signer = "Signer"
+        public static let suite = "Lire la suite"
+        public static func vues(_ n: Int, sur total: Int) -> String { t("\(n) page\(n > 1 ? "s" : "") lue\(n > 1 ? "s" : "") sur \(total)") }
+        public static let fermee = t("Votre connexion a peut-être coupé. Rien n’est perdu.")
         public static let titre = "Signez dans le cadre"
         public static let recommencer = "Recommencer"
         public static let accord = t("En signant, vous acceptez ce document. Vous le retrouvez ensuite dans Documents.")

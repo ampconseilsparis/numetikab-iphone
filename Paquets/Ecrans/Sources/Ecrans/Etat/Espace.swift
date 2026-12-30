@@ -36,6 +36,8 @@ public final class Espace {
     /// Le cadre où signer est ouvert, et ce qui y est dessiné.
     var signe = false
     var trace: [[CGPoint]] = []
+    /// Les documents à signer déjà ouverts, et ce qu'il en a vu.
+    var lettres: [ASigner.ID: Lettre] = [:]
 
     // MARK: Où on est
 
@@ -337,6 +339,7 @@ public final class Espace {
         embauche = BrouillonEmbauche()
         signe = false
         trace = []
+        lettres = [:]
         messages = []
         idees = []
         chemins = [:]

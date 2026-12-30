@@ -65,6 +65,11 @@ actor SourceDEssai: Source {
         return try await cabinet.gestion()
     }
 
+    func contenu(_ document: ASigner.ID) async throws -> Data {
+        try joindre()
+        return try await cabinet.contenu(document)
+    }
+
     func deposer(_ envoi: Envoi.ID, _ depot: Depot) async throws -> Recu {
         try joindre()
         if let refus { throw refus }

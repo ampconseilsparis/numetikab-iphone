@@ -29,7 +29,8 @@ public struct Reponse: Codable, Hashable, Sendable {
         case envoieHeures
         case embauche(Embauche)
         /// Le dessin de sa signature. Le service de signature du cabinet l'appose, et garde la preuve.
-        case signe(document: ASigner.ID, trace: Data)
+        /// `pages` : toutes celles du document, vues avant de signer. Le cabinet refuse une signature qui n'en a pas lu assez.
+        case signe(document: ASigner.ID, trace: Data, pages: Int)
     }
 
     public var societe: Societe.ID?

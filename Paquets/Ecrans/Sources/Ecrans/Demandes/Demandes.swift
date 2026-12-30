@@ -96,55 +96,8 @@ private struct LignePiece: View {
     }
 }
 
-/// Un document à lire, puis à signer avec le doigt.
-struct SceneSignature: View {
-    @Bindable var espace: Espace
-    let document: ASigner
-
-    var body: some View {
-        Scene {
-            PapierEclaire(feuillet: feuillet, lumiere: .lu)
-        } panneau: {
-            if espace.signe, document.signeLe == nil { signer } else { lire }
-        }
-    }
-
-    private var lire: some View {
-        PanneauBas {
-            TitreLu(nom: document.nom, sous: document.signeLe.map { Textes.Signature.signee(Textes.quand($0, aujourdhui: espace.aujourdhui)) } ?? document.texte).padding(.bottom, 12)
-            ForEach(document.points, id: \.self) { LigneDetail(nom: $0.nom, valeur: $0.valeur) }
-            if document.signeLe != nil { Text(Textes.Signature.gardee).texte(14, .regular, .encreDouce).padding(.top, 10) }
-        } boutons: {
-            if document.signeLe == nil {
-                CoteACote {
-                    Button(Textes.Envoi.uneQuestion) { espace.demander(sur: document.nom) }.buttonStyle(BoutonSecond())
-                    Button(Textes.Signature.signer) { withAnimation(espace.mouvement(.glisse)) { espace.signe = true } }.buttonStyle(BoutonPrincipal())
-                }
-            } else {
-                Button(Textes.Papiers.clair) { espace.eteindre() }.buttonStyle(BoutonPrincipal())
-            }
-        }
-    }
-
-    private var signer: some View {
-        PanneauBas {
-            TitrePanneau(Textes.Signature.titre).padding(.bottom, 12)
-            CadreSignature(trace: $espace.trace)
-            Text(Textes.Signature.accord).texte(14, .regular, .encreDouce).padding(.top, 10)
-        } boutons: {
-            CoteACote {
-                Button(Textes.Signature.recommencer) { espace.trace = [] }.buttonStyle(BoutonSecond()).disabled(espace.trace.isEmpty)
-                Button(Textes.Signature.signer) { espace.signer(document) }.buttonStyle(BoutonPrincipal()).disabled(!espace.signatureTracee)
-            }
-        }
-    }
-
-    private var feuillet: Feuillet {
-        Feuillet(titre: document.nom, sous: document.de, pied: document.points.suffix(2).map { .init(nom: $0.nom, valeur: $0.valeur) })
-    }
-}
-
-private struct CadreSignature: View {
+/// Le cadre où signer avec le doigt.
+struct CadreSignature: View {
     @Binding var trace: [[CGPoint]]
     @State private var pose = false
 
