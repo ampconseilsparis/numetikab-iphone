@@ -24,7 +24,7 @@ struct Faisceau: View {
     var body: some View {
         FormeFaisceau()
             .fill(LinearGradient(stops: [
-                .init(color: Color.menthe.opacity(0.44), location: 0),
+                .init(color: Color.menthe.opacity(0.34), location: 0),
                 .init(color: Color.menthe.opacity(0.2), location: 0.45),
                 .init(color: Color.menthe.opacity(0.02), location: 1),
             ], startPoint: .top, endPoint: .bottom))

@@ -19,7 +19,7 @@ struct Bande: View {
             .padding(.leading, 16)
             .padding(.trailing, 14)
             if let rampe {
-                RampeDiodes(rampe: rampe).padding(.horizontal, 22).padding(.top, 13).padding(.bottom, 12)
+                RampeDiodes(rampe: rampe, eclairee: espace.lampe != nil).padding(.horizontal, 22).padding(.top, 13).padding(.bottom, 12)
                     .transition(.opacity)
             } else {
                 Color.clear.frame(height: 18)
@@ -110,6 +110,8 @@ struct Dit: View {
 /// Une diode par papier attendu.
 struct RampeDiodes: View {
     let rampe: Rampe
+    /// La lumière du robot passe derrière : le texte s'éclaircit pour rester lisible.
+    var eclairee = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
@@ -121,7 +123,7 @@ struct RampeDiodes: View {
                 if rampe.diodes.count < 24 { Spacer(minLength: 0) }
             }
             .frame(height: 14)
-            Text(rampe.legende).texte(13, .regular, .brume).monospacedDigit().contentTransition(.numericText())
+            Text(rampe.legende).texte(13, .regular, eclairee ? .ciel : .brume).monospacedDigit().contentTransition(.numericText())
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(rampe.legende)
