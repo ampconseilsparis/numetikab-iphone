@@ -2,10 +2,10 @@ import Noyau
 import XCTest
 
 /// Un client entre, envoie une facture, en retrouve une autre et demande ses quittances. GitHub le filme à chaque envoi.
-final class Parcours: XCTestCase {
-    private let application = XCUIApplication()
+nonisolated final class Parcours: XCTestCase {
+    @MainActor private lazy var application = XCUIApplication()
 
-    func testDuPremierEcranAuxQuittances() {
+    @MainActor func testDuPremierEcranAuxQuittances() {
         continueAfterFailure = false
         application.launchArguments = ["-entree"]
         application.launch()
@@ -43,7 +43,7 @@ final class Parcours: XCTestCase {
         attendre(4)
     }
 
-    private func photographier() {
+    @MainActor private func photographier() {
         attendre(2)
         toucher(Textes.Envoi.prendreLong)
         attendre(4.4)
@@ -55,7 +55,7 @@ final class Parcours: XCTestCase {
     private func attendre(_ secondes: TimeInterval) { Thread.sleep(forTimeInterval: secondes) }
 
     /// Touche le premier bouton dont le nom contient ces mots.
-    private func toucher(_ mots: String, file: StaticString = #filePath, line: UInt = #line) {
+    @MainActor private func toucher(_ mots: String, file: StaticString = #filePath, line: UInt = #line) {
         let bouton = application.buttons.matching(NSPredicate(format: "label CONTAINS %@", mots)).firstMatch
         XCTAssert(bouton.waitForExistence(timeout: 8), mots + "\n" + application.debugDescription, file: file, line: line)
         bouton.tap()
