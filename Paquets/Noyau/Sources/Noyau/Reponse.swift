@@ -84,7 +84,8 @@ extension Manque {
             let ticket = depot.lecture.nature == .ticketCarte
             if let p = depot.paiement, !ticket || !aRecu(p) { mois?.noter(ticket ? .explique(.sansFacture) : .recu(papier: papier.id), pour: p) }
             if let g = depot.geste {
-                bilan?.ajouter(pour: g, rang: bilan?.rang(papier.jour), ticket ? .force : .recu)
+                let rang = bilan?.rang(papier.jour)
+                bilan?.ajouter(pour: g, rang: rang, ticket ? .force : .recu)
             }
         }
     }
