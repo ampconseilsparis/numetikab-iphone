@@ -4,6 +4,8 @@ S'il est déjà allumé, il est repris. IOS=ancien prend le plus vieil iOS que l
 """
 import json
 import os
+import pathlib
+import plistlib
 import subprocess
 import sys
 
@@ -18,6 +20,15 @@ def liste(*mots):
 
 def version(systeme):
     return [int(n) for n in systeme["version"].split(".")]
+
+
+def en_francais(iphone):
+    """Se règle avant de l'allumer : le français, et l'heure sur vingt-quatre heures."""
+    fichier = pathlib.Path.home() / "Library/Developer/CoreSimulator/Devices" / iphone / "data/Library/Preferences/.GlobalPreferences.plist"
+    fichier.parent.mkdir(parents=True, exist_ok=True)
+    reglages = plistlib.loads(fichier.read_bytes()) if fichier.exists() else {}
+    reglages.update({"AppleLocale": "fr_FR", "AppleLanguages": ["fr-FR"], "AppleICUForce24HourTime": True})
+    fichier.write_bytes(plistlib.dumps(reglages, fmt=plistlib.FMT_BINARY))
 
 
 def allumer(nom):
@@ -36,6 +47,7 @@ def allumer(nom):
     systeme = (min if os.environ.get("IOS") == "ancien" else max)(systemes, key=version)
     prets = [a["udid"] for a in liste("devices", "available")["devices"].get(systeme["identifier"], []) if a["deviceTypeIdentifier"] == genre]
     iphone = prets[0] if prets else simctl("create", nom, genre, systeme["identifier"])
+    en_francais(iphone)
     simctl("bootstatus", iphone, "-b")
     print(f"{nom}, iOS {systeme['version']}", file=sys.stderr)
     return iphone

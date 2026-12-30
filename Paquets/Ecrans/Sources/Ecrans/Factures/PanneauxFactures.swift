@@ -9,14 +9,14 @@ struct PanneauSansPapier: View {
     var body: some View {
         if let (f, p) = espace.fournisseur(de: paiement), let mois = espace.mois {
             let motifs = Motif.proposes(pour: f.nature), motif = espace.motif ?? motifs[0]
-            PanneauBas(fermer: { espace.montrer(nil) }) {
+            PanneauBas(fermer: { espace.montrer(nil) }, choix: AnyHashable(motif)) {
                 TitrePanneau(Textes.SansPapier.titre(f, p, mois: mois.mois)).padding(.bottom, 6)
                 ForEach(motifs, id: \.self) { m in
                     Rond(texte: Textes.SansPapier.nom(m, f.nature), coche: m == motif) {
                         withAnimation(espace.mouvement(.bref)) { espace.motif = m }
                     }
                 }
-                suite(motif, f, p).padding(.top, 8)
+                suite(motif, p).padding(.top, 8)
             } boutons: {
                 Button(Textes.SansPapier.bouton(motif, collaborateur: espace.collaborateur)) {
                     Task { await espace.expliquer(paiement, motif) }
@@ -28,11 +28,11 @@ struct PanneauSansPapier: View {
         }
     }
 
-    @ViewBuilder private func suite(_ m: Motif, _ f: Fournisseur, _ p: Paiement) -> some View {
+    @ViewBuilder private func suite(_ m: Motif, _ p: Paiement) -> some View {
         if m == .sansFacture {
             Avertissement(alertes: PasserOutre.sansFacture(p.montant, collaborateur: espace.collaborateur))
         } else {
-            let texte = Textes.SansPapier.suite(m, fournisseur: f.nom, collaborateur: espace.collaborateur)
+            let texte = Textes.SansPapier.suite(m, collaborateur: espace.collaborateur)
             if m.passeOutre {
                 Avertissement(alertes: [PasserOutre.sansReleve(texte)])
             } else {
@@ -85,7 +85,7 @@ struct PanneauRappel: View {
 
     var body: some View {
         let rappel = choisi ?? espace.rappel
-        PanneauBas(fermer: { espace.montrer(nil) }) {
+        PanneauBas(fermer: { espace.montrer(nil) }, choix: AnyHashable(rappel)) {
             TitrePanneau(Textes.Rappels.titre).padding(.bottom, 6)
             ForEach(Rappel.allCases, id: \.self) { r in
                 Rond(texte: Textes.Rappels.nom(r), coche: r == rappel) { withAnimation(espace.mouvement(.bref)) { choisi = r } }

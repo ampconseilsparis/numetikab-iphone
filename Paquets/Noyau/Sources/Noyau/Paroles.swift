@@ -52,7 +52,7 @@ public enum Paroles {
     public static func vide(_ prenom: String) -> Parole { Parole(t("Bonjour \(prenom) ! Rien ne presse."), .content) }
     public static let ouvre = Parole(t("J’ouvre vos comptes…"), .page)
     public static func sansReseau(_ enAttente: Int) -> Parole {
-        Parole(t(enAttente > 0 ? "Pas de réseau. Je garde tout, et j’envoie dès qu’il revient." : "Pas de réseau. Vous pouvez quand même prendre vos photos."), .desole)
+        Parole(t(enAttente > 0 ? "Pas de réseau. Je garde tout, et j’envoie dès qu’il revient." : "Pas de réseau. Vos photos partiront plus tard."), .desole)
     }
     public static let panne = Parole(t("Le cabinet ne répond pas. Je réessaie toutes les minutes."), .desole)
     /// Une question, une recherche : elle ne se garde pas, le client la refait.
@@ -160,7 +160,7 @@ public enum Paroles {
         case (.chiffres, _): Parole(t("Combien valait votre stock le 31 au soir ?"), .yeux(.bas))
         case (.mail, .echeancier): Parole(t("L’échéancier du contrat suffit pour l’année."), .mail)
         case (.mail, .facture): Parole(t("Je lui demande un double. Relisez, envoyez."), .mail)
-        default: Parole(t("J’ai écrit à \(g.destinataire ?? g.nom). Relisez, envoyez."), .mail)
+        default: Parole(t("Le mail est prêt. Relisez, envoyez."), .mail)
         }
     }
 
@@ -169,7 +169,7 @@ public enum Paroles {
     public static func stock(_ m: Montant?) -> Parole { Parole(t("Combien valait votre stock le 31 au soir ?"), m.map(Visage.somme) ?? .yeux(.bas)) }
     public static func caisse(_ m: Montant?) -> Parole { Parole(t("Et dans la caisse, combien d’espèces ?"), m.map(Visage.somme) ?? .yeux(.bas)) }
     public static func stockLu(_ m: Montant) -> Parole { Parole(t("J’ai lu \(m.rond) sur votre liste."), Visage.somme(m)) }
-    public static func demande(_ destinataire: String) -> Parole { Parole(t("C’est parti. \(destinataire) me répond directement."), .mail) }
+    public static let demande = Parole(t("C’est parti. La réponse arrivera chez moi."), .mail)
     public static func aRepondu(_ destinataire: String) -> Parole { Parole(t("\(destinataire) a répondu."), .content) }
     public static func continueSans(_ collaborateur: String) -> Parole { Parole(t("D’accord, on continue sans. \(collaborateur) le voit aussi."), .content) }
 
@@ -217,8 +217,9 @@ public enum Paroles {
 }
 
 extension Visage {
-    /// Une somme sur l'écran du robot : au centime si elle tient, sinon arrondie à l'euro.
+    /// Une somme sur l'écran du robot : sans centimes quand elle tombe juste, arrondie à l'euro quand elle ne tient pas.
     public static func somme(_ m: Montant) -> Visage {
-        .calcul([m.complet, m.rond].first { Pinceau.largeur($0) <= colonnes } ?? String(m.rond.prefix(8)))
+        let choix = m.centimes.isMultiple(of: 100) ? [m.rond] : [m.complet, m.rond]
+        return .calcul(choix.first { Pinceau.largeur($0) <= colonnes } ?? String(m.rond.prefix(8)))
     }
 }

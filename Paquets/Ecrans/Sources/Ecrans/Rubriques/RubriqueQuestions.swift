@@ -20,7 +20,7 @@ struct RubriqueQuestions: View {
                     }
                     if espace.attendReponse { BulleAttente(calme: espace.fige) }
                     ForEach(espace.idees, id: \.self) { idee in
-                        Button(idee) { Task { await espace.demander(idee) } }
+                        Button(Typo.afficher(idee)) { Task { await espace.demander(idee) } }
                             .buttonStyle(BoutonIdee())
                             .frame(maxWidth: .infinity, alignment: .trailing)
                     }
@@ -83,7 +83,7 @@ private struct BulleMessage: View {
                     Button(action: ouvrir) { PetitCourrier(courrier: c) }.buttonStyle(BoutonDoux()).accessibilityLabel(Textes.Questions.photo(c))
                 }
                 if !message.texte.isEmpty {
-                    Text(message.texte).texte(16, .medium, .white).lineSpacing(2)
+                    Text(Typo.afficher(message.texte)).texte(16, .medium, .white).lineSpacing(2)
                         .padding(.horizontal, 16)
                         .padding(.vertical, 12)
                         .background(Color.marine, in: Self.bulle(client: true, sousImage: message.courrier != nil))
@@ -97,8 +97,8 @@ private struct BulleMessage: View {
                 // Sans texte : le robot ne sait pas, la question est chez la personne qui suit le dossier.
                 let sait = !message.texte.isEmpty
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(sait ? message.texte : Textes.Questions.parti(collaborateur)).texte(16, .semibold, .encre)
-                    if let d = message.detail { Text(d).texte(16, .regular, .encreDouce).lineSpacing(3) }
+                    Text(sait ? Typo.afficher(message.texte) : Textes.Questions.parti(collaborateur)).texte(16, .semibold, .encre)
+                    if let d = message.detail { Text(Typo.afficher(d)).texte(16, .regular, .encreDouce).lineSpacing(3) }
                     if let s = sait ? message.source : Textes.Questions.ici { Text(s).texte(13.5, .regular, .gris) }
                 }
                 .padding(.horizontal, 16)

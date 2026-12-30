@@ -76,7 +76,8 @@ private struct Texte: ViewModifier {
     }
 
     func body(content: Content) -> some View {
-        content.font(.system(size: taille, weight: graisse)).foregroundStyle(couleur.map(AnyShapeStyle.init) ?? AnyShapeStyle(.foreground))
+        let ecrit = content.font(.system(size: taille, weight: graisse))
+        if let couleur { ecrit.foregroundStyle(couleur) } else { ecrit }
     }
 }
 
@@ -106,16 +107,20 @@ struct BoutonPrincipal: ButtonStyle {
     @Environment(\.isEnabled) private var actif
 
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .texte(17, .semibold)
-            .multilineTextAlignment(.center)
-            .foregroundStyle(clair ? Color.encre : .white)
-            .padding(.horizontal, 14)
-            .padding(.vertical, 8)
-            .frame(maxWidth: .infinity, minHeight: hauteur)
-            .background((clair ? Color.white : .marine).opacity(actif ? 1 : 0.35), in: .rect(cornerRadius: 19))
-            .contentShape(.rect(cornerRadius: 19))
-            .enfonce(configuration.isPressed)
+        // Son nom tient sur une ligne, un peu plus petit s'il le faut.
+        ViewThatFits(in: .horizontal) {
+            configuration.label.texte(17, .semibold).lineLimit(1)
+            configuration.label.texte(15.5, .semibold).lineLimit(1)
+            configuration.label.texte(15.5, .semibold)
+        }
+        .multilineTextAlignment(.center)
+        .foregroundStyle(clair ? Color.encre : .white)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 8)
+        .frame(maxWidth: .infinity, minHeight: hauteur)
+        .background((clair ? Color.white : .marine).opacity(actif ? 1 : 0.35), in: .rect(cornerRadius: 19))
+        .contentShape(.rect(cornerRadius: 19))
+        .enfonce(configuration.isPressed)
     }
 }
 
@@ -123,11 +128,14 @@ struct BoutonPrincipal: ButtonStyle {
 struct BoutonSecond: ButtonStyle {
     var hauteur: CGFloat = 58
     var large = false
+    @Environment(\.dynamicTypeSize) private var taille
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .texte(15.5, .semibold)
             .multilineTextAlignment(.center)
+            // Il garde son nom sur une ligne : c'est le bouton principal qui prend la place qui reste.
+            .fixedSize(horizontal: !large && taille < .xxLarge, vertical: false)
             .foregroundStyle(Color.marine)
             .padding(.horizontal, 14)
             .padding(.vertical, 8)

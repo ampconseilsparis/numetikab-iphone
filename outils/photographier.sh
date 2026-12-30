@@ -7,30 +7,52 @@ application=$1 dossier=$2
 ouvrir_iphone "$3" "$4"
 shift 4
 mkdir -p "$dossier"
+xcrun simctl terminate "$iphone" fr.numetikab.client 2> /dev/null || true
 xcrun simctl install "$iphone" "$application"
+boite=$(xcrun simctl get_app_container "$iphone" fr.numetikab.client data)/tmp
+mkdir -p "$boite"
 
 [ $# -gt 0 ] || set -- $(sed -n '/^public enum Vitrine/,/^ *\/\/\/ La porte/ s/^ *case //p' Paquets/Ecrans/Sources/Ecrans/Vitrine.swift | tr -d ,)
-# La toute première ouverture est lente : elle ne compte pas.
-xcrun simctl launch "$iphone" fr.numetikab.client -ecran "$1" > /dev/null
-sleep 8
-xcrun simctl terminate "$iphone" fr.numetikab.client 2> /dev/null || true
 
+# L'application reste ouverte. On lui écrit le nom d'un écran, elle répond quand il est posé (App/SeancePhoto.swift).
+ouvrir() {
+  rm -f "$boite/voulu" "$boite/montre"
+  xcrun simctl launch "$iphone" fr.numetikab.client -seance > /dev/null
+}
+demander() {
+  printf %s "$1" > "$boite/suivant"
+  mv "$boite/suivant" "$boite/voulu"
+  for _ in $(seq 1 300); do
+    [ "$(cat "$boite/montre" 2> /dev/null)" = "$1" ] && return 0
+    sleep 0.2
+  done
+  return 1
+}
+
+ouvrir
+manques=0
 for ecran in "$@"; do
-  xcrun simctl launch "$iphone" fr.numetikab.client -ecran "$ecran" > /dev/null
-  sleep 1.6
+  if ! demander "$ecran"; then
+    echo "pas montré : $ecran"
+    manques=$((manques + 1))
+    xcrun simctl terminate "$iphone" fr.numetikab.client 2> /dev/null || true
+    ouvrir
+    continue
+  fi
   xcrun simctl io "$iphone" screenshot "$dossier/avant.png" 2> /dev/null
-  # Deux photos de suite identiques : l'écran est posé.
+  # Deux photos de suite identiques : plus rien ne bouge.
   for _ in 1 2 3 4 5 6 7 8; do
-    sleep 0.35
+    sleep 0.3
     xcrun simctl io "$iphone" screenshot "$dossier/$ecran.png" 2> /dev/null
     if cmp -s "$dossier/avant.png" "$dossier/$ecran.png"; then break; fi
     cp "$dossier/$ecran.png" "$dossier/avant.png"
   done
-  xcrun simctl terminate "$iphone" fr.numetikab.client 2> /dev/null || echo "arrêté tout seul : $ecran"
 done
+xcrun simctl terminate "$iphone" fr.numetikab.client 2> /dev/null || true
 rm -f "$dossier/avant.png"
 for f in "$dossier"/*.png; do
   sips -s format jpeg -s formatOptions 88 "$f" --out "${f%.png}.jpg" > /dev/null
   rm "$f"
 done
 ls "$dossier" | wc -l
+[ "$manques" -eq 0 ]

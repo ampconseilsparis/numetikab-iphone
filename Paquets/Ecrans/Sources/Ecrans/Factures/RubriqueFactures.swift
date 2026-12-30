@@ -187,10 +187,10 @@ private struct CarteQuestion: View {
                 .padding(.vertical, 8)
             } else {
                 VStack(alignment: .leading, spacing: 13) {
-                    Text(question.texte).texte(16.5, .semibold, .encre).lineSpacing(2)
+                    Text(Typo.afficher(question.texte)).texte(16.5, .semibold, .encre).lineSpacing(2)
                     LazyVGrid(columns: [GridItem(.flexible(), spacing: 9), GridItem(.flexible())], spacing: 9) {
                         ForEach(question.choix, id: \.self) { c in
-                            Button(c) { repondre(c) }.buttonStyle(BoutonCarte(plein: true))
+                            Button(Typo.afficher(c)) { repondre(c) }.buttonStyle(BoutonCarte(plein: true))
                         }
                     }
                 }

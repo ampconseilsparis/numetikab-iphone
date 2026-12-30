@@ -9,9 +9,10 @@ struct PageGeste: View {
     var body: some View {
         if let g = espace.geste(id) {
             let force = espace.force == id
-            Feuille {
+            Feuille(remonte: force) {
                 EnTetePage(titre: g.genre == .chiffres ? Textes.Bilan.auTrenteEtUn : g.nom) { espace.revenir() }
                 if g.genre != .chiffres { CarteMois(geste: g) }
+                if force { Avertissement(alertes: alertes(g)).transition(.offset(y: 12).combined(with: .opacity)) }
                 switch g.etat {
                 case nil:
                     switch g.genre {
@@ -20,7 +21,7 @@ struct PageGeste: View {
                     case .chiffres: DeuxChiffres(espace: espace)
                     }
                 case .demande:
-                    CarteMot(titre: Textes.Bilan.parti(g.destinataire ?? g.nom), texte: g.demandeLe.map { Textes.Bilan.attente($0, aujourdhui: espace.aujourdhui) } ?? Textes.Bilan.toutSeul)
+                    CarteMot(titre: Textes.Bilan.parti, texte: g.demandeLe.map { Textes.Bilan.attente($0, aujourdhui: espace.aujourdhui) } ?? Textes.Bilan.toutSeul)
                 case .attend:
                     let n = max(1, g.enRoute ?? 1)
                     CarteMot(titre: Textes.Factures.attendReseau(n), texte: n > 1 ? Textes.Factures.partiraSeul : Textes.Factures.partiraSeulUn)
@@ -31,7 +32,6 @@ struct PageGeste: View {
                 case .recu:
                     CarteMot(titre: Textes.Bilan.etat(g, aujourdhui: espace.aujourdhui), texte: g.ensuite ?? Textes.Bilan.pretBientot)
                 }
-                if force { Avertissement(alertes: alertes(g)).transition(.offset(y: 12).combined(with: .opacity)) }
             }
             .bas { Boutons(espace: espace, geste: g, force: force) }
         }
@@ -167,7 +167,7 @@ struct CarteMot: View {
         Carte {
             VStack(alignment: .leading, spacing: 4) {
                 Text(titre).texte(16.5, .semibold, .encre)
-                Text(texte).texte(15, .regular, .encreDouce).lineSpacing(3)
+                Text(Typo.afficher(texte)).texte(15, .regular, .encreDouce).lineSpacing(3)
             }
             .padding(16)
         }
@@ -202,7 +202,7 @@ private struct MailPret: View {
     private func entete(_ nom: String, _ valeur: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             Text(nom).texte(15, .regular, .gris).frame(minWidth: 46, alignment: .leading)
-            Text(valeur).texte(15, .semibold, .encre)
+            Text(Typo.afficher(valeur)).texte(15, .semibold, .encre)
             Spacer(minLength: 0)
         }
         .padding(.vertical, 8)
@@ -212,8 +212,8 @@ private struct MailPret: View {
 
     /// L'adresse de réponse est surlignée : c'est elle qui fait tout arriver tout seul.
     private var corps: AttributedString {
-        var t = AttributedString(courriel.corps)
-        if let ou = t.range(of: adresse), !adresse.isEmpty {
+        var t = AttributedString(Typo.afficher(courriel.corps))
+        if !adresse.isEmpty, let ou = t.range(of: Typo.afficher(adresse)) {
             t[ou].backgroundColor = .surligne
             t[ou].foregroundColor = .encre
             t[ou].inlinePresentationIntent = .stronglyEmphasized
@@ -235,7 +235,7 @@ private struct Etapes: View {
                         Text(String(i + 1)).texte(14, .semibold, .lien)
                             .frame(minWidth: 28, minHeight: 28)
                             .background(Color.bleuPale, in: .circle)
-                        Text(e).texte(15.5, .regular, .encre).lineSpacing(2)
+                        Text(Typo.afficher(e)).texte(15.5, .regular, .encre).lineSpacing(2)
                         Spacer(minLength: 0)
                     }
                     .accessibilityElement(children: .combine)
@@ -254,15 +254,12 @@ private struct DeuxChiffres: View {
 
     var body: some View {
         Group {
-            CarteChiffre(qui: .stock, nom: Textes.Bilan.stock, sous: Textes.Bilan.stockSous, avant: espace.bilan?.stockPrecedent, repris: espace.repris.contains(.stock), valeur: $espace.stock, champ: $champ) {
+            CarteChiffre(qui: .stock, nom: Textes.Bilan.stock, sous: Textes.Bilan.stockSous, avant: espace.bilan?.stockPrecedent, repris: espace.repris.contains(.stock), valeur: $espace.stock, champ: $champ, photo: { espace.photographier(.stock) }) {
                 espace.ecrit(.stock)
             }
             CarteChiffre(qui: .caisse, nom: Textes.Bilan.caisse, sous: Textes.Bilan.caisseSous, avant: espace.bilan?.caissePrecedente, repris: espace.repris.contains(.caisse), valeur: $espace.caisse, champ: $champ) {
                 espace.ecrit(.caisse)
             }
-            Button { espace.photographier(.stock) } label: { Label(Textes.Bilan.photoStock, systemImage: Icone.photo.rawValue) }
-                .buttonStyle(BoutonLien())
-                .frame(maxWidth: .infinity)
         }
         .onChange(of: champ) { if let champ { espace.champ = champ } }
         .onChange(of: espace.champ) { champ = espace.champ }
@@ -278,6 +275,8 @@ private struct CarteChiffre: View {
     let repris: Bool
     @Binding var valeur: Montant?
     let champ: FocusState<ChampChiffre?>.Binding
+    /// Ce chiffre se lit aussi sur une photo.
+    var photo: (() -> Void)?
     /// Il écrit lui-même ce chiffre.
     let ecrit: () -> Void
     @State private var texte = ""
@@ -302,8 +301,15 @@ private struct CarteChiffre: View {
                 .contentShape(.rect)
                 .onTapGesture { champ.wrappedValue = qui }
                 .padding(.top, 11)
-                if let avant {
-                    Text(repris ? Textes.Bilan.repris : Textes.Bilan.anDernier(avant)).texte(14, .regular, .gris).padding(.top, 8)
+                if avant != nil || photo != nil {
+                    DeuxBouts {
+                        if let avant { Text(repris ? Textes.Bilan.repris : Textes.Bilan.anDernier(avant)).texte(14, .regular, .gris) }
+                    } droite: {
+                        if let photo {
+                            Button(action: photo) { Label(Textes.Bilan.photoStock, systemImage: Icone.photo.rawValue) }.buttonStyle(BoutonLien())
+                        }
+                    }
+                    .padding(.top, photo == nil ? 8 : 0)
                 }
             }
             .padding(16)

@@ -55,7 +55,7 @@ struct PanneauFermer: View {
     @State private var partout = false
 
     var body: some View {
-        PanneauBas(fermer: { espace.montrer(nil) }) {
+        PanneauBas(fermer: { espace.montrer(nil) }, choix: AnyHashable(partout)) {
             TitrePanneau(Textes.Compte.fermerTitre).padding(.bottom, 6)
             Rond(texte: Textes.Compte.fermerIci, coche: !partout) { withAnimation(espace.mouvement(.bref)) { partout = false } }
             Rond(texte: Textes.Compte.fermerPartout, coche: partout) { withAnimation(espace.mouvement(.bref)) { partout = true } }

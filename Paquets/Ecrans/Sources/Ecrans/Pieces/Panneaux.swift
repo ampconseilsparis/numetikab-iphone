@@ -5,17 +5,26 @@ import SwiftUI
 struct PanneauBas<Contenu: View, Boutons: View>: View {
     /// Vide quand le panneau fait partie de l'écran : il ne se ferme pas.
     var fermer: (() -> Void)?
+    /// Ce que le client vient de choisir : si le panneau défile, il descend jusqu'à l'explication.
+    var choix: AnyHashable?
     @ViewBuilder let contenu: Contenu
     /// Toujours sous le pouce, même quand le reste défile.
     @ViewBuilder let boutons: Boutons
     @State private var tire: CGFloat = 0
+    @State private var ou = ScrollPosition(edge: .top)
 
     var body: some View {
         VStack(spacing: 0) {
-            // Le contenu défile seulement s'il ne tient pas : grand texte, ou petit iPhone.
+            // Petit iPhone, ou grand texte : les lignes se serrent d'abord, et ne défilent que si ça ne suffit pas.
             ViewThatFits(in: .vertical) {
-                interieur
-                ScrollView { interieur }.scrollBounceBehavior(.basedOnSize)
+                interieur(serre: false)
+                interieur(serre: true)
+                ScrollView { interieur(serre: true).padding(.bottom, 12) }
+                    .scrollPosition($ou)
+                    .scrollBounceBehavior(.basedOnSize)
+                    .overlay(alignment: .bottom) {
+                        LinearGradient(colors: [.white.opacity(0), .white], startPoint: .top, endPoint: .bottom).frame(height: 14).allowsHitTesting(false)
+                    }
             }
             VStack(spacing: 2) { boutons }.padding(.horizontal, 16).padding(.top, 6).padding(.bottom, 10)
         }
@@ -31,14 +40,18 @@ struct PanneauBas<Contenu: View, Boutons: View>: View {
         .gesture(glisser, isEnabled: fermer != nil)
         .accessibilityAddTraits(fermer == nil ? [] : .isModal)
         .accessibilityAction(.escape) { fermer?() }
+        .onChange(of: choix) { withAnimation(.glisse) { ou.scrollTo(edge: .bottom) } }
+        // Il monte d'un seul bloc, son texte avec lui.
+        .geometryGroup()
     }
 
-    private var interieur: some View {
+    private func interieur(serre: Bool) -> some View {
         VStack(alignment: .leading, spacing: 0) { contenu }
             .padding(.horizontal, 20)
-            .padding(.top, 22)
-            .padding(.bottom, 8)
+            .padding(.top, serre ? 16 : 22)
+            .padding(.bottom, serre ? 4 : 8)
             .frame(maxWidth: .infinity, alignment: .leading)
+            .environment(\.serre, serre)
     }
 
     private var glisser: some Gesture {
@@ -49,6 +62,11 @@ struct PanneauBas<Contenu: View, Boutons: View>: View {
                 withAnimation(.bref) { tire = 0 }
             }
     }
+}
+
+nonisolated extension EnvironmentValues {
+    /// Le panneau manque de place : ses lignes se serrent un peu.
+    @Entry var serre = false
 }
 
 /// Le titre d'un panneau.
@@ -80,5 +98,7 @@ extension View {
         safeAreaBar(edge: .bottom, spacing: 0) {
             boutons().padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 10)
         }
+        // La liste s'estompe sous les boutons, sans trait, sur tous les iOS.
+        .scrollEdgeEffectStyle(.soft, for: .bottom)
     }
 }

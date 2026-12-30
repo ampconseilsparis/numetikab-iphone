@@ -3,17 +3,25 @@
 // Pour écrire : des phrases courtes, comme on parle. Un bouton dit ce qu'il fait. Pas de majuscules pour une étiquette,
 // pas de point médian, pas de flèche, pas de tiret long. Les espaces insécables se posent tout seuls.
 
-/// Pose les espaces qui ne se coupent pas : devant « ? ! : ; € % », et entre un nombre et ce qu'il compte.
+/// Pose les espaces qui ne se coupent pas : devant « ? ! : ; € % », entre un nombre et ce qu'il compte, et devant celui qui finit une phrase.
 func t(_ texte: String) -> String {
     var sortie = ""
     let c = Array(texte)
     for (i, x) in c.enumerated() {
         guard x == " " else { sortie.append(x); continue }
         let apres = i + 1 < c.count ? c[i + 1] : " ", avant = i > 0 ? c[i - 1] : " "
-        let heure = avant.isNumber && apres == "h" && (i + 2 == c.count || !c[i + 2].isLetter)
-        sortie += "?!:;€%»".contains(apres) || avant == "«" || heure || (avant == "h" && apres.isNumber) ? Typo.fixe : " "
+        let compte = avant.isNumber && (apres.isLetter || apres.isNumber), minutes = avant == "h" && apres.isNumber
+        sortie += "?!:;€%»".contains(apres) || avant == "«" || compte || minutes || finit(c, i + 1) ? Typo.fixe : " "
     }
     return sortie
+}
+
+/// Vrai si un nombre commence ici et finit la phrase : « J'en vois 4, ».
+private func finit(_ c: [Character], _ debut: Int) -> Bool {
+    let apres = c[debut...].drop { $0.isNumber }
+    guard apres.startIndex > debut else { return false }
+    guard let signe = apres.first else { return true }
+    return ",.;:!?".contains(signe) && apres.dropFirst().first?.isNumber != true
 }
 
 public enum Textes {
@@ -34,6 +42,8 @@ public enum Textes {
 
     static func nombre(_ n: Int, _ un: String, _ plusieurs: String) -> String { t("\(Montant.milliers(n))\(Typo.fixe)\(n > 1 ? plusieurs : un)") }
     static func papiers(_ n: Int) -> String { nombre(n, "papier", "papiers") }
+    /// Un nom propre reste sur une seule ligne.
+    static func entier(_ nom: String) -> String { nom.replacing(" ", with: Typo.fixe) }
 
     /// « le 4 décembre », « à 14 h 02 » si c'est aujourd'hui.
     static func quand(_ m: Moment, aujourdhui: Jour, court: Bool = false) -> String {
@@ -52,7 +62,7 @@ public enum Textes {
         public static let autreAdresse = "Changer d’adresse"
         public static func depuis(_ annee: Int) -> String { t("Avec le cabinet depuis \(annee)") }
         public static func suivie(par prenom: String) -> String { t("\(prenom) suit vos comptes") }
-        public static func ouvert(par cabinet: String) -> String { t("Accès ouvert par \(cabinet)") }
+        public static func ouvert(par cabinet: String) -> String { t("Accès ouvert par \(Textes.entier(cabinet))") }
         /// Comment cet iPhone reconnaît la personne : tous n'ont pas Face ID.
         public enum Moyen: Hashable, Sendable { case visage, doigt, code }
         public static func entrer(_ m: Moyen) -> String {
@@ -64,7 +74,7 @@ public enum Textes {
         }
         public static let raison = t("Pour ouvrir vos comptes.")
         public static let ferme = "Accès fermé"
-        public static func rouvrir(_ cabinet: String) -> String { t("Pour le rouvrir, écrivez à \(cabinet).") }
+        public static func rouvrir(_ cabinet: String) -> String { t("Pour le rouvrir, écrivez à \(Textes.entier(cabinet)).") }
         public static let miseAJour = "Mettre à jour"
         public static let miseAJourPourquoi = t("Celle-ci ne sait plus parler avec le cabinet. La nouvelle est prête.")
     }
@@ -218,10 +228,10 @@ public enum Textes {
             }
         }
 
-        public static func suite(_ m: Motif, fournisseur: String, collaborateur c: String) -> String {
+        public static func suite(_ m: Motif, collaborateur c: String) -> String {
             switch m {
             case .dejaEnvoyee: t("Je cherche dans tout ce que vous m’avez envoyé : photos, mails et fichiers.")
-            case .perdue: t("Je prépare un mail pour demander un double à \(fournisseur). Vous n’aurez qu’à l’envoyer.")
+            case .perdue: t("Je prépare un mail pour demander un double. Vous n’aurez qu’à l’envoyer.")
             case .personnelle: t("\(c) la note en dépense personnelle. Rien d’autre à envoyer.")
             case .remboursement: t("\(c) le classe comme remboursement. Rien d’autre à envoyer.")
             case .inconnue: t("\(c) est au courant. Si c’est une fraude, prévenez aussi votre banque.")
@@ -541,7 +551,7 @@ public enum Textes {
             }
         }
         public static func jaDeja(_ p: Geste.Piece) -> String { p == .factures ? "Je les ai déjà" : "Je l’ai déjà" }
-        public static func parti(_ a: String) -> String { t("Mail envoyé à \(a)") }
+        public static let parti = "Le mail est parti"
         public static func attente(_ depuis: Moment, aujourdhui: Jour) -> String {
             let n = aujourdhui.depuis(depuis.jour)
             return n < 1 ? t("Aujourd’hui à \(depuis.horloge). La réponse arrive ici toute seule.") : t(n == 1 ? "Hier, sans réponse." : "Il y a \(n) jours, sans réponse.")
@@ -582,7 +592,7 @@ public enum Textes {
         public static let caisseSous = t("Les espèces comptées ce soir-là.")
         public static func anDernier(_ m: Montant) -> String { t("L’an dernier : \(m.rond)") }
         public static let repris = "Repris de l’an dernier"
-        public static let photoStock = "Photographier ma liste de stock"
+        public static let photoStock = "Ma liste en photo"
         public static let valider = "C’est bon"
         public static let donner = "Donner mes chiffres"
         public static let jeNeSaisPas = "Je ne sais pas"
@@ -609,6 +619,7 @@ public enum Textes {
     // MARK: Questions
 
     public enum Questions {
+        public static let rubrique = "Questions"
         public static let champ = t("Une question ?")
         public static let maintenant = "Demander"
         public static func parti(_ c: String) -> String { t("\(c) a votre question.") }
@@ -637,7 +648,7 @@ public enum Textes {
         public static let fermerIciSous = t("Vous pourrez le rouvrir avec votre adresse mail.")
         public static let fermerPartout = "Partout, et effacer mes données"
         public static func fermerPartoutSous(_ cabinet: String) -> String {
-            t("Votre adresse, vos téléphones et vos questions s’effacent. Vos factures restent dans votre comptabilité, chez \(cabinet).")
+            t("Votre adresse, vos téléphones et vos questions s’effacent. Vos factures restent dans votre comptabilité, chez \(Textes.entier(cabinet)).")
         }
         public static func fermerAttente(_ n: Int) -> String {
             t(n > 1 ? "\(n) papiers attendent encore le réseau. Si vous fermez, ils ne partiront pas."

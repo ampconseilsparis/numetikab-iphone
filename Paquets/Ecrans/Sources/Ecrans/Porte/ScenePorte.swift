@@ -192,7 +192,7 @@ private struct CartePersonne: View {
         .padding(24)
         .frame(width: 247, height: 190, alignment: .leading)
         .background {
-            RoundedRectangle(cornerRadius: 6)
+            RoundedRectangle(cornerRadius: 14)
                 .fill(LinearGradient(colors: [.white, Color(0xF4F7FD)], startPoint: .top, endPoint: .bottom))
                 .shadow(color: .black.opacity(0.42), radius: 16, y: 12)
         }

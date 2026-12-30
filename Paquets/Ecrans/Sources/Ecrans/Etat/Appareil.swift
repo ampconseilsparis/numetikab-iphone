@@ -14,7 +14,7 @@ public protocol Appareil: AnyObject {
     /// Dans la démonstration, le fichier est déjà choisi. Vide avec le vrai appareil : l'iPhone ouvre sa liste.
     func echantillon(_ sujet: Sujet, origine: Papier.Origine) -> [Cliche]?
     /// Ce qui se voit sous la lampe, sur toute la place offerte. `bas` : la hauteur que cachent les boutons.
-    func image(_ sujet: Sujet, vus: Int, lu: Bool, bas: CGFloat) -> AnyView
+    func image(_ sujet: Sujet, _ lumiere: Lumiere, bas: CGFloat) -> AnyView
 }
 
 /// Ce que le client photographie.

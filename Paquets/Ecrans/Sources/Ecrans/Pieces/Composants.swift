@@ -82,8 +82,8 @@ struct NomEtSous: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 1) {
-            Text(nom).texte(16.5, .semibold, .encre)
-            if !sous.isEmpty { Text(sous).texte(14, .regular, couleur) }
+            Text(Typo.afficher(nom)).texte(16.5, .semibold, .encre)
+            if !sous.isEmpty { Text(Typo.afficher(sous)).texte(14, .regular, couleur) }
         }
         .multilineTextAlignment(.leading)
     }
@@ -248,6 +248,7 @@ struct Rond: View {
     let texte: String
     let coche: Bool
     let toucher: () -> Void
+    @Environment(\.serre) private var serre
 
     var body: some View {
         Button(action: toucher) {
@@ -256,7 +257,7 @@ struct Rond: View {
                 Text(texte).texte(16, .medium, .encre).multilineTextAlignment(.leading)
                 Spacer(minLength: 0)
             }
-            .frame(minHeight: 50)
+            .frame(minHeight: serre ? 42 : 50)
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
@@ -279,7 +280,7 @@ struct Avertissement: View {
                         .foregroundStyle(a.genre == .perte ? Color.ambre : .vertFonce)
                         .frame(width: 20)
                         .accessibilityHidden(true)
-                    Text(a.texte).texte(15, a.id == alertes.first?.id ? .semibold : .medium, .encre)
+                    Text(Typo.afficher(a.texte)).texte(15, a.id == alertes.first?.id ? .semibold : .medium, .encre)
                 }
             }
         }

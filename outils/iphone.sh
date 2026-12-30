@@ -3,5 +3,5 @@
 ouvrir_iphone() {
   iphone=$(python3 outils/iphone.py "$1")
   xcrun simctl ui "$iphone" content_size "$2"
-  xcrun simctl status_bar "$iphone" override --time 14:02 --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3
+  xcrun simctl status_bar "$iphone" override --time 14:02 --operatorName "" --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3
 }

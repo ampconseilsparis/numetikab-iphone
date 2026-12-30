@@ -71,9 +71,9 @@ public final class AppareilPhoto: Appareil {
         return tires.map { Cliche(fichier: $0.fichier, lecture: $0.lecture, origine: origine, pages: $0.pages, refus: $0.refus) }
     }
 
-    public func image(_ sujet: Sujet, vus: Int, lu: Bool, bas: CGFloat) -> AnyView {
-        if !pris.isEmpty { return AnyView(TiragesVue(pris)) }
-        return vise ? AnyView(Viseur(appareil: self, net: vus > 0, bas: bas)) : AnyView(Color.clear)
+    public func image(_ sujet: Sujet, _ lumiere: Lumiere, bas: CGFloat) -> AnyView {
+        if !pris.isEmpty { return AnyView(TiragesVue(pris, nets: lumiere != .refus)) }
+        return vise ? AnyView(Viseur(appareil: self, net: lumiere == .net, bas: bas)) : AnyView(Color.clear)
     }
 }
 

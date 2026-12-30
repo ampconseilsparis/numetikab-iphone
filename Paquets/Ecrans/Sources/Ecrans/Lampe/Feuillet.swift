@@ -211,12 +211,17 @@ nonisolated struct Coins: Shape {
 }
 
 /// Ce que devient un papier sous la lampe.
-enum Lumiere: Hashable {
+public enum Lumiere: Hashable, Sendable {
     /// Il cherche : les coins sont jaunes.
     case vise
     /// C'est net : ils passent au vert.
     case net
     case lu
+    /// Pris, mais illisible : il est à reprendre.
+    case refus
+
+    /// La photo est prise : le papier recule, et laisse la place au panneau.
+    var prise: Bool { self == .lu || self == .refus }
 }
 
 /// Un papier, ou quatre côte à côte, chacun entre ses coins.
@@ -243,7 +248,7 @@ struct PapiersEclaires: View {
                 un(f, petit: false).rotationEffect(.degrees(f.carte == nil ? 0 : -2.6))
             }
         }
-        .scaleEffect(lumiere == .lu ? (petit ? 0.8 : 0.85) : 1, anchor: .top)
+        .scaleEffect(lumiere.prise ? (petit ? 0.8 : 0.85) : 1, anchor: .top)
         .frame(height: Self.hauteur(feuillets.count, lumiere), alignment: .top)
     }
 
@@ -251,18 +256,19 @@ struct PapiersEclaires: View {
     static func hauteur(_ n: Int, _ l: Lumiere) -> CGFloat {
         let rangs = CGFloat((n + 1) / 2)
         let pleine = n > 1 ? rangs * 173 + (rangs - 1) * 9 : 320
-        return l == .lu ? pleine * (n > 1 ? 0.8 : 0.85) : pleine
+        return l.prise ? pleine * (n > 1 ? 0.8 : 0.85) : pleine
     }
 
     private func un(_ f: Feuillet, petit: Bool) -> some View {
         FeuilletVue(feuillet: f, petit: petit, lu: lumiere == .lu)
+            .blur(radius: lumiere == .refus ? 2.2 : 0)
             .padding(.horizontal, petit ? 8 : 26)
             .padding(.vertical, petit ? 8 : 22)
             .overlay {
                 // Le ticket de carte n'est pas le bon papier : il n'a pas ses coins une fois lu.
-                if f.carte == nil || lumiere != .lu {
+                if f.carte == nil || !lumiere.prise {
                     Coins(long: petit ? 24 : 38, rayon: petit ? 11 : 17)
-                        .stroke(lumiere == .vise ? Color.jaune : .menthe, style: StrokeStyle(lineWidth: petit ? 4 : 5, lineCap: .round))
+                        .stroke(lumiere == .vise || lumiere == .refus ? Color.jaune : .menthe, style: StrokeStyle(lineWidth: petit ? 4 : 5, lineCap: .round))
                 }
             }
     }
@@ -284,7 +290,13 @@ public struct Tirage {
 /// Les vrais papiers sous la lampe : les mêmes coins et le même surligneur que dans la démonstration.
 public struct TiragesVue: View {
     private let tirages: [Tirage]
-    public init(_ tirages: [Tirage]) { self.tirages = tirages }
+    /// Lus, ou à reprendre.
+    private let nets: Bool
+
+    public init(_ tirages: [Tirage], nets: Bool = true) {
+        self.tirages = tirages
+        self.nets = nets
+    }
 
     public var body: some View {
         let petit = tirages.count > 1
@@ -293,7 +305,7 @@ public struct TiragesVue: View {
                 Image(uiImage: t.image).resizable().scaledToFit()
                     .overlay {
                         GeometryReader { g in
-                            ForEach(Array(t.mots.enumerated()), id: \.offset) { _, m in
+                            ForEach(Array((nets ? t.mots : []).enumerated()), id: \.offset) { _, m in
                                 RoundedRectangle(cornerRadius: 3).fill(Color.surligne)
                                     .frame(width: m.width * g.size.width + 6, height: m.height * g.size.height + 3)
                                     .offset(x: m.minX * g.size.width - 3, y: m.minY * g.size.height - 1.5)
@@ -306,7 +318,7 @@ public struct TiragesVue: View {
                     .shadow(color: .black.opacity(0.42), radius: 16, y: 12)
                     .frame(maxWidth: petit ? 120 : 220, maxHeight: petit ? 124 : 250)
                     .padding(petit ? 8 : 18)
-                    .overlay { Coins(long: petit ? 24 : 38, rayon: petit ? 11 : 17).stroke(Color.menthe, style: StrokeStyle(lineWidth: petit ? 4 : 5, lineCap: .round)) }
+                    .overlay { Coins(long: petit ? 24 : 38, rayon: petit ? 11 : 17).stroke(nets ? Color.menthe : .jaune, style: StrokeStyle(lineWidth: petit ? 4 : 5, lineCap: .round)) }
             }
         }
         .fixedSize(horizontal: true, vertical: false)

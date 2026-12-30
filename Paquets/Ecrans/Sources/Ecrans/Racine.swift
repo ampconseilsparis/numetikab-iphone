@@ -29,7 +29,7 @@ public struct Racine: View {
                 Bande(espace: espace, tassee: clavier).zIndex(1)
                 ZStack(alignment: .bottom) {
                     if ouverte, let lampe = espace.lampe {
-                        SousLaLampe(espace: espace, lampe: lampe).transition(.offset(y: 40).combined(with: .opacity))
+                        SousLaLampe(espace: espace, lampe: lampe).geometryGroup().transition(.offset(y: 40).combined(with: .opacity))
                     }
                     if ouverte {
                         FeuilleBlanche(espace: espace)
@@ -37,7 +37,7 @@ public struct Racine: View {
                         ScenePorte(espace: espace)
                     }
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
             }
             if phase == .background, ouverte, !espace.fige { Rideau() }
         }
@@ -140,7 +140,7 @@ private struct FeuilleBlanche: View {
             Tab(Textes.Papiers.rubrique, systemImage: Icone.documents.rawValue, value: Onglet.documents) {
                 Pile(espace: espace, onglet: .documents) { RubriqueDocuments(espace: espace) } dessus: { page($0) }
             }
-            Tab(espace.collaborateur, systemImage: Icone.questions.rawValue, value: Onglet.questions) {
+            Tab(espace.collaborateur.isEmpty ? Textes.Questions.rubrique : espace.collaborateur, systemImage: Icone.questions.rawValue, value: Onglet.questions) {
                 Pile(espace: espace, onglet: .questions) { RubriqueQuestions(espace: espace) } dessus: { page($0) }
             }
         }
@@ -190,7 +190,14 @@ private struct Rideau: View {
 /// Le nombre de papiers qui manquent, sur la rubrique.
 private enum Badge {
     static func peindre() {
-        UITabBarItem.appearance().badgeColor = UIColor(Color.jaune)
-        UITabBarItem.appearance().setBadgeTextAttributes([.foregroundColor: UIColor(Color.encre)], for: .normal)
+        let barre = UITabBarAppearance()
+        for genre in [barre.stackedLayoutAppearance, barre.inlineLayoutAppearance, barre.compactInlineLayoutAppearance] {
+            for etat in [genre.normal, genre.selected] {
+                etat.badgeBackgroundColor = UIColor(Color.jaune)
+                etat.badgeTextAttributes = [.foregroundColor: UIColor(Color.encre)]
+            }
+        }
+        UITabBar.appearance().standardAppearance = barre
+        UITabBar.appearance().scrollEdgeAppearance = barre
     }
 }

@@ -42,11 +42,11 @@ struct TitreLu: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             DeuxBouts {
-                Text(nom).font(.titre(20.5)).foregroundStyle(Color.encre)
+                Text(Typo.afficher(nom)).font(.titre(20.5)).foregroundStyle(Color.encre)
             } droite: {
                 if let montant { Text(montant).font(.titre(20.5)).foregroundStyle(Color.encre).monospacedDigit() }
             }
-            Text(sous).texte(15, .regular, .encreDouce).contentTransition(.opacity)
+            Text(Typo.afficher(sous)).texte(15, .regular, .encreDouce).contentTransition(.opacity)
         }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
@@ -64,7 +64,7 @@ struct LigneDetail: View {
             DeuxBouts {
                 Text(nom).texte(15, .regular, .encreDouce)
             } droite: {
-                Text(valeur).texte(15, .semibold, .encre).multilineTextAlignment(.trailing)
+                Text(Typo.afficher(valeur)).texte(15, .semibold, .encre).multilineTextAlignment(.trailing)
             }
             .padding(.vertical, 9)
             .frame(minHeight: 42)

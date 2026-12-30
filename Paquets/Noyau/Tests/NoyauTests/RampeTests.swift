@@ -22,7 +22,7 @@ struct RampeTests {
         #expect(m.encoreAPrendre == 7)
         let r = Rampe(promesse: m, mois: 2)
         #expect(compter(r.diodes) == [22, 7, 0, 7])
-        #expect(r.legende.simplifie == "en fevrier, 29 papiers sur 36 viendront sans vous")
+        #expect(r.legende.replacing("\u{a0}", with: " ").simplifie == "en fevrier, 29 papiers sur 36 viendront sans vous")
     }
 
     @Test func unGrosMoisTientSurLaRampe() {

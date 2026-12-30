@@ -72,7 +72,10 @@ struct EnTetePage: View {
 
 /// Le contenu d'une page, qui défile dans la feuille.
 struct Feuille<Contenu: View>: View {
+    /// Quelque chose vient d'apparaître en haut : la page y remonte.
+    var remonte = false
     @ViewBuilder let contenu: Contenu
+    @State private var ou = ScrollPosition(edge: .top)
 
     var body: some View {
         ScrollView {
@@ -82,7 +85,9 @@ struct Feuille<Contenu: View>: View {
                 .padding(.bottom, 18)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .scrollPosition($ou)
         .scrollIndicators(.hidden)
         .scrollDismissesKeyboard(.interactively)
+        .onChange(of: remonte) { if remonte { withAnimation(.glisse) { ou.scrollTo(edge: .top) } } }
     }
 }

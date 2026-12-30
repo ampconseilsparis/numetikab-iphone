@@ -7,11 +7,10 @@ struct ScenePhoto: View {
     private static let bas: CGFloat = 126
 
     var body: some View {
-        let lu = !vise
         ZStack(alignment: .bottom) {
             if espace.prise.etape != .coupe {
-                espace.appareil.image(espace.sujet, vus: espace.prise.vus, lu: lu, bas: lu || espace.quitter != nil ? 0 : Self.bas)
-                    .accessibilityLabel(lu ? "" : Textes.Voix.viseur)
+                espace.appareil.image(espace.sujet, lumiere, bas: lumiere.prise || espace.quitter != nil ? 0 : Self.bas)
+                    .accessibilityLabel(lumiere.prise ? "" : Textes.Voix.viseur)
             }
             Group {
                 switch espace.prise.etape {
@@ -31,10 +30,11 @@ struct ScenePhoto: View {
         }
     }
 
-    private var vise: Bool {
+    private var lumiere: Lumiere {
         switch espace.prise.etape {
-        case .vise, .net, .lit: true
-        default: false
+        case .vise, .net, .lit: espace.prise.vus > 0 ? .net : .vise
+        case .refus: .refus
+        default: .lu
         }
     }
 
@@ -223,7 +223,7 @@ private struct PanneauTicketCarte: View {
     let force: Bool
 
     var body: some View {
-        PanneauBas {
+        PanneauBas(choix: AnyHashable(force)) {
             VStack(alignment: .leading, spacing: 4) {
                 TitrePanneau(force ? Textes.TicketCarte.queCa : Textes.TicketCarte.manque(lecture.absentes.count))
                 Text(Textes.TicketCarte.pourquoi).texte(15, .regular, .encreDouce)

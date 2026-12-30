@@ -64,8 +64,8 @@ public final class AppareilExemple: Appareil {
         return devant(sujet).map { Cliche(lecture: $0, origine: origine) }
     }
 
-    public func image(_ sujet: Sujet, vus: Int, lu: Bool, bas: CGFloat) -> AnyView {
-        AnyView(PapiersEnPlace(feuillets: lu ? pris : feuillets(sujet), lumiere: lu ? .lu : vus > 0 ? .net : .vise, bas: bas))
+    public func image(_ sujet: Sujet, _ lumiere: Lumiere, bas: CGFloat) -> AnyView {
+        AnyView(PapiersEnPlace(feuillets: lumiere.prise ? pris : feuillets(sujet), lumiere: lumiere, bas: bas))
     }
 
     /// Les papiers posés devant l'appareil.
@@ -109,7 +109,8 @@ struct PapiersEnPlace: View {
 
     var body: some View {
         GeometryReader { g in
-            let place = g.size.height - 27 - bas, haut = PapiersEclaires.hauteur(feuillets.count, lumiere)
+            // Quatre papiers se voient en entier au-dessus de leur panneau, même sur un petit iPhone.
+            let place = g.size.height - 27 - (lumiere.prise && feuillets.count > 1 ? 288 : bas), haut = PapiersEclaires.hauteur(feuillets.count, lumiere)
             PapiersEclaires(feuillets: feuillets, lumiere: lumiere)
                 .scaleEffect(min(1, max(0.5, place / haut)), anchor: .top)
                 .padding(.top, 27)

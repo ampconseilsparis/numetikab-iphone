@@ -15,9 +15,17 @@ struct NumetiKabApp: App {
 
     var body: some Scene {
         WindowGroup {
-            Racine(espace)
-                .task { await reseau.guetter() }
-                .onChange(of: reseau.present) { espace.changerReseau(reseau.present) }
+            #if DEBUG
+            if CommandLine.arguments.contains("-seance") { SeancePhoto() } else { application }
+            #else
+            application
+            #endif
         }
+    }
+
+    private var application: some View {
+        Racine(espace)
+            .task { await reseau.guetter() }
+            .onChange(of: reseau.present) { espace.changerReseau(reseau.present) }
     }
 }

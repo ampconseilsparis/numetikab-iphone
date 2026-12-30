@@ -16,7 +16,7 @@ struct PageFournisseur: View {
                 }
                 VStack(alignment: .leading, spacing: 4) {
                     Text(f.nature.estFeminin ? Textes.Factures.ouTrouver : Textes.Factures.ouTrouverLe).texte(15.5, .semibold, .encre)
-                    Text(f.ou).texte(15, .regular, .encreDouce).lineSpacing(3)
+                    Text(Typo.afficher(f.ou)).texte(15, .regular, .encreDouce).lineSpacing(3)
                 }
                 .padding(.horizontal, 4)
                 .accessibilityElement(children: .combine)

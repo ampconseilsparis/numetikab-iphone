@@ -80,7 +80,8 @@ private struct Dit: View {
 
     var body: some View {
         Equilibre {
-            Text(parole.texte)
+            Text(Typo.afficher(parole.texte))
+                .accessibilityLabel(parole.texte)
                 .font(.titre(19.5))
                 .tracking(-0.23)
                 .lineSpacing(1)

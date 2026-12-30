@@ -51,7 +51,10 @@ public enum Vitrine: String, CaseIterable, Sendable {
             e.ouvrir(.fournisseur(f.id))
             if self == .retrouvee { return await e.expliquer(p.id, .dejaEnvoyee) }
             e.montrer(.sansPapier(p.id))
-            if self == .sansForce { e.motif = .sansFacture }
+            guard self == .sansForce else { break }
+            // Le client voit d'abord les réponses, puis il en touche une.
+            try? await Task.sleep(for: .milliseconds(80))
+            e.motif = .sansFacture
 
         case .photo: await viser(e, .papier(nil))
         case .lue: await prendre(e, .papier(nil))
@@ -121,7 +124,9 @@ public enum Vitrine: String, CaseIterable, Sendable {
         case .rayon:
             e.onglet = .documents
             if let r = e.documents.rayons.first { e.ouvrir(.rayon(r.id)) }
-        case .courrier: await prendre(e, .courrier)
+        case .courrier:
+            e.onglet = .documents
+            await prendre(e, .courrier)
         case .claire: e.onglet = .questions
         case .reponse:
             e.onglet = .questions

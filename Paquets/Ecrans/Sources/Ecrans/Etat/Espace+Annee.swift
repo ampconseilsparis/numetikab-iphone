@@ -15,7 +15,7 @@ extension Espace {
     func ecrire(_ g: Geste) async {
         guard await services.ecrire(courriel(g)) else { return }
         noter(g, .demande)
-        dire(Paroles.demande(g.destinataire ?? g.nom))
+        dire(Paroles.demande)
         await refermerGeste(g)
     }
 

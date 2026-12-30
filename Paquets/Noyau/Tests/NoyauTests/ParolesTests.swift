@@ -75,7 +75,10 @@ struct ParolesTests {
     @Test func lesEspacesNeSeCoupentPas() {
         #expect(t("Bonjour ! 45 € à 6 h 05, 12 %.") == "Bonjour\u{a0}! 45\u{a0}€ à 6\u{a0}h\u{a0}05, 12\u{a0}%.")
         #expect(t("« Oui » ; non : si") == "«\u{a0}Oui\u{a0}»\u{a0}; non\u{a0}: si")
-        #expect(t("28 heures et 6 hommes") == "28 heures et 6 hommes")
+        #expect(t("28 heures et 6 hommes") == "28\u{a0}heures et 6\u{a0}hommes")
+        #expect(t("J’en vois 4, allez-y !") == "J’en vois\u{a0}4, allez-y\u{a0}!")
+        #expect(t("Il y en a 3 ou 12,5.") == "Il y en a 3\u{a0}ou\u{a0}12,5.")
+        #expect(Typo.afficher("Allez-y, 1 312 € ?") == "Allez-\u{2060}y, 1\u{a0}312\u{a0}€\u{a0}?")
     }
 
     @Test func leMoisSeDitAvecSonArticle() {

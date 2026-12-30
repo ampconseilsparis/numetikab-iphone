@@ -77,4 +77,8 @@ extension Montant: Codable {
 /// Les espaces qui ne se coupent pas en fin de ligne.
 public enum Typo {
     public static let fixe = "\u{a0}"
+
+    /// Un texte venu du cabinet, tel qu'il se montre : « 1 312 € ? » reste entier, et une adresse ne se coupe pas à son tiret.
+    /// Pour l'écran seulement : ce qui se copie ou s'envoie garde ses vrais signes.
+    public static func afficher(_ texte: String) -> String { t(texte).replacing("-", with: "-\u{2060}") }
 }

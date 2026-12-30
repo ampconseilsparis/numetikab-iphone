@@ -131,5 +131,5 @@ actor SourceDEssai: Source {
 
     func lire(_ fichiers: [Data], _ sujet: Sujet, origine: Papier.Origine) async -> [Cliche] { devant }
     func echantillon(_ sujet: Sujet, origine: Papier.Origine) -> [Cliche]? { nil }
-    func image(_ sujet: Sujet, vus: Int, lu: Bool, bas: CGFloat) -> AnyView { AnyView(EmptyView()) }
+    func image(_ sujet: Sujet, _ lumiere: Lumiere, bas: CGFloat) -> AnyView { AnyView(EmptyView()) }
 }

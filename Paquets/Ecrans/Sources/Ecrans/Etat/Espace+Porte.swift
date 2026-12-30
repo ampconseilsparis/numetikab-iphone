@@ -21,7 +21,7 @@ extension Espace {
             withAnimation(mouvement(.glisse)) { porte = .code(adresse) }
         } catch {
             refus = .horsLigne
-            dire(Paroles.sansReseau(0))
+            dire(Paroles.pasParti)
         }
     }
 
@@ -50,7 +50,7 @@ extension Espace {
             try await source.envoyerCode(adresse)
             withAnimation(mouvement(.glisse)) { refus = nil }
         } catch {
-            dire(Paroles.sansReseau(0))
+            dire(Paroles.pasParti)
         }
     }
 
@@ -96,7 +96,7 @@ extension Espace {
             }
             dire(Paroles.ferme())
         } catch {
-            dire(Paroles.sansReseau(0))
+            dire(Paroles.pasParti)
         }
     }
 
