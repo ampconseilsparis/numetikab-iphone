@@ -3,7 +3,7 @@ import Synchronization
 import Vision
 
 /// Les quatre coins d'un papier, entre 0 et 1, depuis le haut à gauche de l'image.
-nonisolated struct Quadrilatere: Hashable, Sendable {
+nonisolated struct Quadrilatere: Equatable, Sendable {
     var hautGauche: CGPoint
     var hautDroite: CGPoint
     var basDroite: CGPoint
@@ -23,7 +23,12 @@ nonisolated struct Quadrilatere: Hashable, Sendable {
     /// La part de l'image qu'il occupe.
     var aire: CGFloat {
         let c = coins
-        return abs(c.indices.reduce(0) { s, i in s + c[i].x * c[(i + 1) % 4].y - c[(i + 1) % 4].x * c[i].y }) / 2
+        var double: CGFloat = 0
+        for i in 0..<4 {
+            let a = c[i], b = c[(i + 1) % 4]
+            double += a.x * b.y - b.x * a.y
+        }
+        return abs(double) / 2
     }
 
     /// Presque au même endroit : la main ne bouge plus.
@@ -62,7 +67,7 @@ actor Chambre {
     private var prete = false
     private var declic: Declic?
 
-    enum Panne: Error { case pasDePhoto }
+    nonisolated enum Panne: Error { case pasDePhoto }
 
     func ouvrir() -> Bool {
         if !prete { prete = preparer() }
@@ -121,7 +126,7 @@ private nonisolated final class Declic: NSObject, AVCapturePhotoCaptureDelegate 
     init(_ suite: CheckedContinuation<Data, any Error>) { self.suite = Mutex(suite) }
 
     func photoOutput(_ output: AVCapturePhotoOutput, didFinishProcessingPhoto photo: AVCapturePhoto, error: (any Error)?) {
-        rendre(photo.fileDataRepresentation().map(Result.success) ?? .failure(error ?? Chambre.Panne.pasDePhoto))
+        if let donnees = photo.fileDataRepresentation() { rendre(.success(donnees)) } else { rendre(.failure(error ?? Chambre.Panne.pasDePhoto)) }
     }
 
     /// La prise a pu s'arrêter avant qu'une photo n'existe.
@@ -141,7 +146,7 @@ private nonisolated final class Declic: NSObject, AVCapturePhotoCaptureDelegate 
 private nonisolated final class Guetteur: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, Sendable {
     let file = DispatchQueue(label: "fr.numetikab.regard", qos: .userInitiated)
 
-    private struct Etat {
+    private nonisolated struct Etat {
         var plusieurs = false
         var dernier = 0.0
         var sortie: AsyncStream<[Quadrilatere]>.Continuation?

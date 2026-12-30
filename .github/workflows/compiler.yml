@@ -25,4 +25,4 @@ jobs:
       - name: Compiler sans signer
         run: |
           xcodebuild build -quiet -project NumetiKab.xcodeproj -scheme NumetiKab -configuration Release \
-            -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO
+            -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO SWIFT_SUPPRESS_WARNINGS=NO

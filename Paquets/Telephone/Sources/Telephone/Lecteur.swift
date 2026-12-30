@@ -21,7 +21,7 @@ nonisolated struct Tire: Sendable {
 /// Redresse les papiers et lit ce qui est écrit dessus. Tout se passe sur l'iPhone.
 nonisolated enum Lecteur {
     /// Un mot, ou un bout de ligne, et sa place : entre 0 et 1, depuis le haut à gauche.
-    struct Mot: Hashable, Sendable {
+    nonisolated struct Mot: Equatable, Sendable {
         var texte: String
         var cadre: CGRect
     }

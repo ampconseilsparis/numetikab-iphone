@@ -12,7 +12,19 @@ struct LectureTests {
         #expect(l.jour == Jour(annee: 2026, mois: 12, jour: 4))
         #expect(l.montant == Montant(centimes: 21_460))
         #expect(l.numero == "1204")
-        #expect(l.absentes.isEmpty || l.absentes == [.tva])
+        #expect(l.tva == Montant(centimes: 1_119))
+        #expect(l.absentes.isEmpty)
+    }
+
+    /// La taxe se cache à toutes les places : à côté, dessous, entre le hors taxe et le total.
+    @Test(arguments: [
+        (["TVA 20 %", "35,77 €"], 3_577), (["Base HT  TVA  TTC", "178,83 35,77 214,60"], 3_577), (["Total HT 178,83 TVA 35,77 TTC 214,60"], 3_577),
+        (["TVA 20 % 178,83 35,77"], 3_577), (["T.V.A. 20 % 35,77"], 3_577), (["TVA 5,5 % 11,19", "TVA 20 % 4,00"], 1_519),
+        (["TVA 5,5 % 11,19", "TVA 20 % 4,00", "Total TVA 15,19"], 1_519), (["TVA non applicable, article 293 B du CGI", "180,00"], nil),
+        (["Net à payer TVA comprise 64,80 €"], nil), (["TVA 20 %", "Total TTC 214,60"], nil), (["N° TVA FR12 123456789", "214,60"], nil),
+    ] as [([String], Int?)])
+    func laTaxe(_ lignes: [String], _ centimes: Int?) {
+        #expect(Lecture(lignes: lignes).tva?.centimes == centimes)
     }
 
     /// Le ticket du terminal de carte prouve le paiement, pas l'achat.

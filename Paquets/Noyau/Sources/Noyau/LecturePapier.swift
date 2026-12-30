@@ -37,7 +37,9 @@ public struct Lecture: Codable, Hashable, Sendable {
 extension Lecture {
     /// Comprend un papier à partir de ses lignes, de haut en bas. `connus` : les fournisseurs attendus.
     public init(lignes: [String], connus: [String] = []) {
-        let plates = lignes.map(\.simplifie), tout = plates.joined(separator: "\n")
+        // Les vieilles caisses écrivent encore T.V.A. et T.T.C.
+        let plates = lignes.map { $0.simplifie.replacing("t.v.a", with: "tva").replacing("t.t.c", with: "ttc") }
+        let tout = plates.joined(separator: "\n")
         let dit = { (mots: [String]) in mots.contains { tout.contains($0) } }
 
         tva = Self.tva(plates)
@@ -76,15 +78,30 @@ extension Lecture {
     }
 
     private static func tva(_ lignes: [String]) -> Montant? {
-        // « N° TVA FR12… » est un numéro, pas une taxe.
-        let lignes = lignes.filter { ligne in
-            let mots = ligne.mots
-            return mots.contains("tva") && !ligne.contains("intracom")
-                && !mots.contains { $0 == "fr" || ($0.hasPrefix("fr") && $0.contains(where: \.isNumber)) }
+        var taxes: [Montant] = []
+        for (i, ligne) in lignes.enumerated() where parleDeTaxe(ligne) {
+            // La somme est sur la ligne, ou juste dessous, sans un mot à côté.
+            var lue = taxe(sommes(ligne))
+            if lue == nil, i + 1 < lignes.count, lignes[i + 1].mots.allSatisfy({ !$0.contains(where: \.isLetter) || $0.hasPrefix("eur") }) {
+                lue = taxe(sommes(lignes[i + 1]))
+            }
+            guard let lue else { continue }
+            if ligne.contains("total tva") { return lue }
+            taxes.append(lue)
         }
-        if let total = lignes.last(where: { $0.contains("total tva") }).flatMap({ sommes($0).last }) { return total }
-        let taxes = lignes.compactMap { sommes($0).last }
         return taxes.isEmpty ? nil : taxes.reduce(.zero, +)
+    }
+
+    /// « N° TVA FR12… » est un numéro, « TVA comprise » parle du total, « TVA non applicable » dit qu'il n'y en a pas.
+    private static func parleDeTaxe(_ ligne: String) -> Bool {
+        let mots = ligne.mots
+        return mots.contains("tva") && !["intracom", "compris", "inclus", "non applicable", "exoner", "liquidation"].contains(where: { ligne.contains($0) })
+            && !mots.contains { $0 == "fr" || ($0.hasPrefix("fr") && $0.contains(where: \.isNumber)) }
+    }
+
+    /// La taxe parmi les sommes d'une ligne : celle qui, ajoutée au hors taxe, fait le total. Sinon la plus petite.
+    private static func taxe(_ sommes: [Montant]) -> Montant? {
+        sommes.first { t in sommes.contains { base in base > t && sommes.contains(base + t) } } ?? sommes.min()
     }
 
     /// Toutes les sommes d'une ligne : « 1 240,00 € », « 12.50 », « 45 € ». Un pourcentage ou une date n'en est pas une.

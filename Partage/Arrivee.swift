@@ -15,8 +15,9 @@ final class Arrivee: UIViewController {
         vue.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         view.addSubview(vue.view)
         vue.didMove(toParent: self)
-        Task {
-            await espace.partager(documents()) { [weak self] in self?.extensionContext?.completeRequest(returningItems: nil) }
+        Task { [weak self] in
+            guard let arrives = await self?.documents() else { return }
+            await espace.partager(arrives) { self?.extensionContext?.completeRequest(returningItems: nil) }
         }
     }
 
