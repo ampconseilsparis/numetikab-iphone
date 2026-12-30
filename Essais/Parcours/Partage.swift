@@ -17,7 +17,8 @@ nonisolated final class Partage: Essai {
         XCTAssert(images.firstMatch.waitForExistence(timeout: 15), photos.debugDescription)
         // La dernière prise est la dernière de la liste.
         // Selon l'iOS, Photos ne la dit pas touchable : on touche l'endroit où elle est.
-        images.element(boundBy: images.count - 1).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        // Son mot d'accueil arrive parfois en retard, par-dessus : on le passe, et on touche à nouveau.
+        repeat { images.element(boundBy: images.count - 1).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() } while passerLAccueil(photos)
         attendre(1.5)
         photo("photo-dans-photos")
         partager(photos, "photo")
@@ -52,16 +53,21 @@ nonisolated final class Partage: Essai {
     @MainActor private func ouvrir(_ nom: String) -> XCUIApplication {
         let a = XCUIApplication(bundleIdentifier: nom)
         a.launch()
-        for _ in 0..<3 {
-            let suite = a.buttons.matching(NSPredicate(format: "label IN {'Continuer', 'Continue'}")).firstMatch
-            guard suite.waitForExistence(timeout: 5) else { break }
-            // Il peut s'effacer tout seul pendant qu'on le regarde.
-            attendre(1)
-            if suite.exists, suite.isHittable { suite.tap() }
-        }
+        for _ in 0..<3 where !passerLAccueil(a) { break }
         let question = ecran.alerts.buttons.firstMatch
         if question.waitForExistence(timeout: 2) { question.tap() }
         return a
+    }
+
+    /// Vrai s'il y en avait un.
+    @MainActor private func passerLAccueil(_ a: XCUIApplication) -> Bool {
+        let suite = a.buttons.matching(NSPredicate(format: "label IN {'Continuer', 'Continue'}")).firstMatch
+        guard suite.waitForExistence(timeout: 5) else { return false }
+        // Il peut s'effacer tout seul pendant qu'on le regarde.
+        attendre(1)
+        if suite.exists, suite.isHittable { suite.tap() }
+        attendre(1)
+        return true
     }
 
     /// « Partager », puis NumetiKab. La petite fenêtre prend, envoie et se referme toute seule.
