@@ -250,8 +250,8 @@ public enum Paroles {
 
     // MARK: Questions
 
-    public static func questions(_ collaborateur: String) -> Parole { Parole(t("Demandez-moi. Si je ne sais pas, je vois avec \(collaborateur)."), .content) }
-    public static let regarde = Parole(t("Je regarde…"), .lire)
+    public static func questions(_ collaborateur: String) -> Parole { Parole(t("Demandez-moi. \(collaborateur) relit chaque réponse."), .content) }
+    public static func regarde(_ collaborateur: String) -> Parole { Parole(t("Je prépare la réponse. \(collaborateur) la relit."), .lire) }
     public static let trouveReponse = Parole(t("J’ai trouvé."), .content)
 
     /// Un message du cabinet, l'application ouverte. Pour ce qui manque, la liste le dit déjà.

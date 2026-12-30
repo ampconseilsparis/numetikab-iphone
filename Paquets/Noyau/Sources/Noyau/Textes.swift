@@ -712,6 +712,7 @@ public enum Textes {
         public static let rubrique = "Questions"
         public static let champ = t("Une question ?")
         public static let maintenant = "Demander"
+        public static let prepare = t("Votre réponse se prépare")
         public static func parti(_ c: String) -> String { t("\(c) a votre question.") }
         public static let ici = t("La réponse arrivera ici.")
         /// « Où trouver mon relevé de décembre ? »

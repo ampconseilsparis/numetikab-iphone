@@ -181,7 +181,7 @@ private struct BulleAttente: View {
             Spacer(minLength: 0)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Paroles.regarde.texte)
+        .accessibilityLabel(Textes.Questions.prepare)
     }
 }
 

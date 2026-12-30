@@ -48,7 +48,7 @@ extension Espace {
             if !voitTout { return Paroles.reserve }
             return documents.documents.isEmpty ? Paroles.documentsVides(collaborateur) : Paroles.prets
         case .questions:
-            return attendReponse ? Paroles.regarde : Paroles.questions(collaborateur)
+            return attendReponse ? Paroles.regarde(collaborateur) : Paroles.questions(collaborateur)
         }
     }
 
