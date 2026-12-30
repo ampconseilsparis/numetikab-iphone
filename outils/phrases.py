@@ -7,7 +7,7 @@ import re
 import sys
 
 RACINE = pathlib.Path(__file__).resolve().parent.parent
-PHRASES = {'Textes.swift', 'Paroles.swift'}
+PHRASES = {'Textes.swift', 'Textes+Gestion.swift', 'Paroles.swift', 'Paroles+Gestion.swift'}
 INTERDITS = {'→': 'une flèche', '·': 'un point médian', '—': 'un tiret long', '…,': 'des points de suspension suivis d’une virgule'}
 EMOJI = re.compile('[\U0001F000-\U0001FAFF\u2600-\u27BF]')
 CHAINE = re.compile(r'"((?:[^"\\]|\\.)*)"')

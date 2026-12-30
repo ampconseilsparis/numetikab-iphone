@@ -12,6 +12,8 @@ public actor SourceExemple: Source {
         /// Venus d'une autre application, pas encore triés.
         var aTrier: [Papier.ID: Depot] = [:]
         var echanges: [Message] = []
+        /// Vide tant que rien n'a changé, ou dans un souvenir écrit avant que cette partie existe.
+        var gestion: Gestion?
     }
 
     private let dossier: URL
@@ -95,6 +97,8 @@ public actor SourceExemple: Source {
         c.idees.removeAll { idee in m.echanges.contains { $0.texte == idee } }
         return c
     }
+
+    public func gestion() throws -> Gestion { try m.gestion ?? Self.lire("gestion", dossier) }
 
     public func nouvelles() -> AsyncStream<Manque> {
         let (flux, sortie) = AsyncStream.makeStream(of: Manque.self)
@@ -204,6 +208,10 @@ public actor SourceExemple: Source {
     public func repondre(_ reponse: Reponse) {
         if case .rappel(let quand) = reponse.quoi { m.rappel = quand }
         m.etat.appliquer(reponse)
+        if var g = try? gestion() {
+            g.appliquer(reponse)
+            m.gestion = g
+        }
         repondreUnParUn()
     }
 

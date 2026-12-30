@@ -15,6 +15,9 @@ public enum Vitrine: String, CaseIterable, Sendable {
     case annee, anneeMail, anneeSans, anneeEnvoye, anneeFichier, fichier, anneeChiffres, anneeDemandee
     case ticketCarte, ticketForce, bonne, commence
     case documents, rayon, courrier, claire, reponse
+    case argent, etSi, etSiManque, votreMois, facture, factureLue, avances
+    case equipe, salarie, bulletins, embauche
+    case lot, signature, signer, signee
     case espace, fermer, fermee
     case vide, enAttente, horsLigne, panne, miseAJour
 
@@ -156,6 +159,42 @@ public enum Vitrine: String, CaseIterable, Sendable {
         case .reponse:
             e.onglet = .questions
             if let idee = e.idees.first { await e.demander(idee) }
+
+        case .argent: e.onglet = .argent
+        case .etSi, .etSiManque:
+            e.onglet = .argent
+            e.envisager(self == .etSi ? .verser : .acheter)
+        case .votreMois, .avances:
+            e.onglet = .argent
+            e.ouvrir(self == .avances ? .avances : .votreMois)
+        case .facture, .factureLue:
+            e.onglet = .argent
+            e.ouvrir(.facture)
+            e.facture.client = e.argent?.clients.last?.id
+            e.facture.objet = e.argent?.aEncaisser.first?.objet ?? ""
+            e.facture.montant = Montant(euros: 330)
+            if self == .factureLue { e.eclairer(.facture) }
+        case .equipe: e.onglet = .equipe
+        case .salarie:
+            e.onglet = .equipe
+            if let s = e.equipe?.salaries.first(where: { !$0.absences.isEmpty }) { e.ouvrir(.salarie(s.id)) }
+        case .bulletins, .embauche:
+            e.onglet = .equipe
+            e.ouvrir(self == .bulletins ? .bulletins : .embauche)
+        case .lot:
+            e.onglet = .documents
+            if let l = e.gestion?.lots.first { e.ouvrir(.lot(l.id)) }
+        case .signature, .signer, .signee:
+            e.onglet = .documents
+            guard let s = e.aSigner.first else { return }
+            e.eclairer(.signature(s.id))
+            guard self != .signature else { break }
+            e.signe = true
+            e.trace = [(0...70).map { i in
+                let x = Double(i)
+                return CGPoint(x: 60 + x * 3, y: 92 - sin(x / 4.2) * (44 - x * 0.5))
+            }]
+            if self == .signee { e.signer(s) }
 
         case .espace: e.montrer(.espace)
         case .fermer: e.montrer(.fermerAcces)

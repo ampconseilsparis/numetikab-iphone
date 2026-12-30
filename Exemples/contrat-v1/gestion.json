@@ -1,0 +1,498 @@
+{
+  "societe": "pizza-soleil",
+  "argent": {
+    "banque": "Banque des Lilas",
+    "solde": 1846000,
+    "a_payer": [
+      {
+        "id": "urssaf-01",
+        "jour": "2027-01-15",
+        "nom": "Cotisations Urssaf",
+        "sous": "Pour vos 4 salariés",
+        "montant": 131200
+      },
+      {
+        "id": "pret-01",
+        "jour": "2027-01-20",
+        "nom": "Prêt",
+        "sous": "Banque des Lilas, jusqu’en mars 2028",
+        "montant": 48600
+      },
+      {
+        "id": "tva-12",
+        "jour": "2027-01-25",
+        "nom": "TVA de décembre",
+        "sous": "Les papiers qui manquent peuvent la faire baisser",
+        "montant": 184200,
+        "calcul": [
+          {
+            "nom": "Reçue de vos clients",
+            "montant": 310600
+          },
+          {
+            "nom": "Déjà payée sur vos achats",
+            "montant": -126400
+          }
+        ]
+      },
+      {
+        "id": "salaires-01",
+        "jour": "2027-01-29",
+        "nom": "Salaires de janvier",
+        "sous": "4 salariés",
+        "montant": 553000
+      },
+      {
+        "id": "loyer-02",
+        "jour": "2027-02-01",
+        "nom": "Loyer de février",
+        "sous": "Le restaurant",
+        "montant": 185000
+      },
+      {
+        "id": "is-03",
+        "jour": "2027-03-15",
+        "nom": "Impôt sur les bénéfices",
+        "sous": "Premier acompte de 2027",
+        "montant": 64000
+      }
+    ],
+    "ensuite": [
+      {
+        "id": "plus-tard-1",
+        "jour": "2027-02-15",
+        "nom": "Cotisations Urssaf",
+        "sous": "",
+        "montant": 131200
+      },
+      {
+        "id": "plus-tard-2",
+        "jour": "2027-02-22",
+        "nom": "Prêt",
+        "sous": "",
+        "montant": 48600
+      },
+      {
+        "id": "plus-tard-3",
+        "jour": "2027-02-25",
+        "nom": "TVA",
+        "sous": "",
+        "montant": 161000
+      },
+      {
+        "id": "plus-tard-4",
+        "jour": "2027-02-26",
+        "nom": "Salaires",
+        "sous": "",
+        "montant": 553000
+      },
+      {
+        "id": "plus-tard-5",
+        "jour": "2027-03-01",
+        "nom": "Loyer",
+        "sous": "",
+        "montant": 185000
+      },
+      {
+        "id": "plus-tard-6",
+        "jour": "2027-03-01",
+        "nom": "Assurance",
+        "sous": "",
+        "montant": 84000
+      },
+      {
+        "id": "plus-tard-7",
+        "jour": "2027-03-15",
+        "nom": "Cotisations Urssaf",
+        "sous": "",
+        "montant": 131200
+      },
+      {
+        "id": "plus-tard-8",
+        "jour": "2027-03-22",
+        "nom": "Prêt",
+        "sous": "",
+        "montant": 48600
+      },
+      {
+        "id": "plus-tard-9",
+        "jour": "2027-03-25",
+        "nom": "TVA",
+        "sous": "",
+        "montant": 158000
+      },
+      {
+        "id": "plus-tard-10",
+        "jour": "2027-03-31",
+        "nom": "Salaires",
+        "sous": "",
+        "montant": 553000
+      },
+      {
+        "id": "plus-tard-11",
+        "jour": "2027-04-01",
+        "nom": "Loyer",
+        "sous": "",
+        "montant": 185000
+      },
+      {
+        "id": "plus-tard-12",
+        "jour": "2027-04-15",
+        "nom": "Cotisations Urssaf",
+        "sous": "",
+        "montant": 131200
+      }
+    ],
+    "a_encaisser": [
+      {
+        "id": "mairie",
+        "client": "Mairie de Valbourg",
+        "objet": "Buffet des vœux",
+        "montant": 64000,
+        "avant": "2027-02-08"
+      }
+    ],
+    "rythme": [
+      {
+        "jours": 19,
+        "euros": 265
+      },
+      {
+        "jours": 47,
+        "euros": 235
+      },
+      {
+        "jours": 78,
+        "euros": 395
+      },
+      {
+        "jours": 1000,
+        "euros": 420
+      }
+    ],
+    "semaine": [
+      1.33,
+      0,
+      0.62,
+      0.8,
+      0.9,
+      1.5,
+      1.85
+    ],
+    "doublon": {
+      "id": "telecom",
+      "nom": "Télécom Belleville",
+      "montant": 4200,
+      "jour": "2027-01-04"
+    },
+    "bilan_du_mois": {
+      "annee": 2026,
+      "mois": 11,
+      "autres": "les autres pizzerias du cabinet",
+      "parts": [
+        {
+          "nom": "Achats",
+          "vous": 31,
+          "autres": 27
+        },
+        {
+          "nom": "Équipe",
+          "vous": 30,
+          "autres": 32
+        },
+        {
+          "nom": "Loyer et énergie",
+          "vous": 8,
+          "autres": 9
+        },
+        {
+          "nom": "Livraisons",
+          "vous": 6,
+          "autres": 5
+        },
+        {
+          "nom": "Le reste",
+          "vous": 12,
+          "autres": 13
+        },
+        {
+          "nom": "Pour vous",
+          "vous": 13,
+          "autres": 14,
+          "reste": true
+        }
+      ],
+      "hausses": [
+        {
+          "nom": "Mozzarella",
+          "detail": "8,90 € le kilo au lieu de 7,60 €",
+          "pourcent": 17
+        },
+        {
+          "nom": "Cartons à pizza",
+          "detail": "0,31 € pièce au lieu de 0,28 €",
+          "pourcent": 11
+        },
+        {
+          "nom": "Farine",
+          "detail": "1,06 € le kilo au lieu de 1 €",
+          "pourcent": 6
+        }
+      ]
+    },
+    "clients": [
+      {
+        "nom": "Mairie de Valbourg",
+        "mail": "comptabilite@exemple.fr"
+      },
+      {
+        "nom": "Studio Mirabelle",
+        "mail": "mirabelle@exemple.fr"
+      }
+    ],
+    "avances": [
+      {
+        "id": "marche",
+        "nom": "Marché de Valbourg",
+        "sous": "En espèces, le 6 janvier",
+        "montant": 2260
+      },
+      {
+        "id": "quincaillerie",
+        "nom": "Quincaillerie Lebon",
+        "sous": "Par carte, le 11 janvier",
+        "montant": 2340
+      }
+    ],
+    "bareme": 636,
+    "trajet": 38
+  },
+  "equipe": {
+    "annee": 2027,
+    "mois": 1,
+    "bulletins": 12,
+    "embauches": [],
+    "salaries": [
+      {
+        "id": "karim",
+        "prenom": "Karim",
+        "nom": "Benali",
+        "poste": "Pizzaïolo",
+        "heures": 15167,
+        "conges": 9,
+        "absences": []
+      },
+      {
+        "id": "lina",
+        "prenom": "Lina",
+        "nom": "Marchand",
+        "poste": "Serveuse",
+        "heures": 15167,
+        "conges": 14,
+        "absences": []
+      },
+      {
+        "id": "hugo",
+        "prenom": "Hugo",
+        "nom": "Petit",
+        "poste": "Cuisinier",
+        "heures": 15167,
+        "conges": 11,
+        "absences": [
+          {
+            "genre": "arret",
+            "du": "2027-01-11",
+            "au": "2027-01-17"
+          }
+        ]
+      },
+      {
+        "id": "sofia",
+        "prenom": "Sofia",
+        "nom": "Torres",
+        "poste": "Serveuse, temps partiel",
+        "heures": 10400,
+        "ecart": 10,
+        "conges": 6,
+        "absences": []
+      }
+    ]
+  },
+  "lots": [
+    {
+      "id": "banque",
+      "qui": "banque",
+      "sous": "Pour le prêt du nouveau four",
+      "pieces": [
+        {
+          "id": "b1",
+          "nom": "Bilan 2025",
+          "sous": "Les comptes de l’année",
+          "etat": "prete",
+          "document": "bilan-2025"
+        },
+        {
+          "id": "b2",
+          "nom": "Bilan 2024",
+          "sous": "Les comptes de l’année",
+          "etat": "prete",
+          "document": "bilan-2024"
+        },
+        {
+          "id": "b3",
+          "nom": "Comptes à fin décembre",
+          "sous": "Demandés par la banque",
+          "etat": "cabinet"
+        },
+        {
+          "id": "b4",
+          "nom": "Statuts",
+          "sous": "Signés le 3 mars 2023",
+          "etat": "prete",
+          "document": "statuts"
+        },
+        {
+          "id": "b5",
+          "nom": "Kbis",
+          "sous": "Du 4 novembre",
+          "etat": "prete",
+          "document": "kbis"
+        },
+        {
+          "id": "b6",
+          "nom": "Attestation fiscale",
+          "sous": "Du 4 janvier",
+          "etat": "prete",
+          "document": "fiscale"
+        },
+        {
+          "id": "b7",
+          "nom": "Attestation Urssaf",
+          "sous": "Bonne jusqu’au 2 juin",
+          "etat": "prete",
+          "document": "urssaf"
+        },
+        {
+          "id": "b8",
+          "nom": "Devis du four",
+          "sous": "Celui de Maison Vulcano",
+          "etat": "photo"
+        }
+      ]
+    },
+    {
+      "id": "client",
+      "qui": "client",
+      "sous": "Pour travailler avec vous",
+      "pieces": [
+        {
+          "id": "c1",
+          "nom": "Kbis",
+          "sous": "Du 4 novembre",
+          "etat": "prete",
+          "document": "kbis"
+        },
+        {
+          "id": "c2",
+          "nom": "Attestation Urssaf",
+          "sous": "Bonne jusqu’au 2 juin",
+          "etat": "prete",
+          "document": "urssaf"
+        },
+        {
+          "id": "c3",
+          "nom": "Attestation fiscale",
+          "sous": "Du 4 janvier",
+          "etat": "prete",
+          "document": "fiscale"
+        },
+        {
+          "id": "c4",
+          "nom": "Assurance",
+          "sous": "Bonne jusqu’au 31 mars",
+          "etat": "prete",
+          "document": "assurance"
+        },
+        {
+          "id": "c5",
+          "nom": "RIB",
+          "sous": "Banque des Lilas",
+          "etat": "prete",
+          "document": "rib"
+        }
+      ]
+    },
+    {
+      "id": "proprietaire",
+      "qui": "proprietaire",
+      "sous": "Pour le local",
+      "pieces": [
+        {
+          "id": "p1",
+          "nom": "Assurance du local",
+          "sous": "Bonne jusqu’au 31 mars",
+          "etat": "prete",
+          "document": "assurance"
+        },
+        {
+          "id": "p2",
+          "nom": "Kbis",
+          "sous": "Du 4 novembre",
+          "etat": "prete",
+          "document": "kbis"
+        }
+      ]
+    },
+    {
+      "id": "salarie",
+      "qui": "salarie",
+      "sous": "Pour un logement ou un prêt",
+      "pieces": [
+        {
+          "id": "s1",
+          "nom": "Contrats de travail",
+          "sous": "4 contrats signés",
+          "etat": "prete",
+          "document": "contrats"
+        },
+        {
+          "id": "s2",
+          "nom": "Bulletins de décembre",
+          "sous": "4 salariés",
+          "etat": "prete",
+          "document": "paie-12"
+        }
+      ]
+    }
+  ],
+  "signatures": [
+    {
+      "id": "lettre-2027",
+      "nom": "Lettre de mission 2027",
+      "de": "AMP CONSEILS PARIS",
+      "texte": "Cette lettre dit ce que le cabinet fait pour Pizza Soleil en 2027, et à quel prix.",
+      "points": [
+        {
+          "nom": "Comptabilité et TVA",
+          "valeur": "Chaque mois"
+        },
+        {
+          "nom": "Bilan et impôts",
+          "valeur": "Chaque année"
+        },
+        {
+          "nom": "Bulletins de paie",
+          "valeur": "4 salariés"
+        },
+        {
+          "nom": "Prix, hors taxe",
+          "valeur": "245 € par mois"
+        },
+        {
+          "nom": "Durée",
+          "valeur": "Un an"
+        }
+      ]
+    }
+  ]
+}

@@ -110,6 +110,12 @@ public struct Rampe: Hashable, Sendable {
     /// Au-delà, une diode vaut plusieurs papiers.
     public static let places = 40
 
+    init(diodes: [Diode], sujet: Sujet, legende: String) {
+        self.diodes = diodes
+        self.sujet = sujet
+        self.legende = legende
+    }
+
     /// `neufs` : ceux qui viennent d'arriver, ils brillent.
     public init(_ m: MoisEnCours, neufs: Int = 0) {
         diodes = Self.ranger(pleins: m.recus, neufs: neufs, expliques: m.expliques, sur: m.attendus)

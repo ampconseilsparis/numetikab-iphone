@@ -97,8 +97,10 @@ struct PasserOutreTests {
     }
 
     @Test func toutPeutSeForcer() {
-        for nature in [Nature.facture, .ticket, .releve, .ticketZ] {
+        for nature in [Nature.facture, .ticket, .ticketZ] {
             #expect(Motif.proposes(pour: nature).last?.passeOutre == true)
         }
+        // Sauf le relevé : la banque le donne toujours.
+        #expect(Motif.proposes(pour: .releve).isEmpty)
     }
 }

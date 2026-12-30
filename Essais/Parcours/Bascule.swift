@@ -23,7 +23,7 @@ nonisolated final class Bascule: Essai {
         attendre(1.4)
         toucher(Textes.Factures.nom(.releve))
         attendre(1.4)
-        toucher("déjà là")
+        toucher(String(Textes.Factures.dejaLa.dropFirst()))
         attendre(1.4)
         toucher("Moreau")
         attendre(2.4)

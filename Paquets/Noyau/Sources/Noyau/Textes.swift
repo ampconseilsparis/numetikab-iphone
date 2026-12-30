@@ -45,12 +45,12 @@ public enum Textes {
     public static func initiale(_ nom: String) -> String { String(nom.prefix(1)).uppercased() }
 
     static func nombre(_ n: Int, _ un: String, _ plusieurs: String) -> String { t("\(Montant.milliers(n))\(Typo.fixe)\(n > 1 ? plusieurs : un)") }
-    static func papiers(_ n: Int) -> String { nombre(n, "papier", "papiers") }
+    public static func papiers(_ n: Int) -> String { nombre(n, "papier", "papiers") }
     /// Un nom propre reste sur une seule ligne.
     static func entier(_ nom: String) -> String { nom.replacing(" ", with: Typo.fixe) }
 
     /// « le 4 décembre », « à 14 h 02 » si c'est aujourd'hui.
-    static func quand(_ m: Moment, aujourdhui: Jour, court: Bool = false) -> String {
+    public static func quand(_ m: Moment, aujourdhui: Jour, court: Bool = false) -> String {
         m.jour == aujourdhui ? t("à \(m.horloge)") : t("le \(court ? m.jour.court : m.jour.long)")
     }
 
@@ -169,7 +169,7 @@ public enum Textes {
         }
 
         /// « de décembre », « d'avril »
-        static func de(_ mois: Int) -> String {
+        public static func de(_ mois: Int) -> String {
             let nom = Jour.nom(duMois: mois)
             return (["a", "o"].contains { nom.simplifie.hasPrefix($0) } ? "d’" : "de ") + nom
         }

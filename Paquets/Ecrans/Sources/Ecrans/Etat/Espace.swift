@@ -23,9 +23,19 @@ public final class Espace {
     var bilan: BilanEnCours?
     var papiers: [Papier] = []
     var documents = Documents.aucun
+    /// L'argent, l'équipe, ce qu'on lui demande. Ses réponses y sont déjà, même pas encore parties.
+    var gestion: Gestion?
     var messages: [Message] = []
     var idees: [String] = []
     var rappel = Rappel.lundi
+
+    var idee = Idee(.verser)
+    var facture = BrouillonFacture()
+    var avance = BrouillonAvance()
+    var embauche = BrouillonEmbauche()
+    /// Le cadre où signer est ouvert, et ce qui y est dessiné.
+    var signe = false
+    var trace: [[CGPoint]] = []
 
     // MARK: Où on est
 
@@ -79,6 +89,8 @@ public final class Espace {
     /// La liste de l'iPhone à ouvrir : ses photos, ou ses fichiers.
     var selecteur: Selecteur?
 
+    /// La gestion telle que le cabinet l'a dite.
+    @ObservationIgnored var baseGestion: Gestion?
     @ObservationIgnored let source: any Source
     @ObservationIgnored public let appareil: any Appareil
     @ObservationIgnored let services: Services
@@ -183,8 +195,8 @@ public final class Espace {
     public func charger() async {
         let demandee = societe?.id
         do {
-            async let a = source.accueil(), m = source.manque(), p = source.papiers(), d = source.documents(), c = source.conversation()
-            let (accueil, manque, papiers, documents, conversation) = try await (a, m, p, d, c)
+            async let a = source.accueil(), m = source.manque(), p = source.papiers(), d = source.documents(), c = source.conversation(), g = source.gestion()
+            let (accueil, manque, papiers, documents, conversation, gestion) = try await (a, m, p, d, c, g)
             // Une autre société a été choisie entre-temps : cette réponse ne la regarde pas.
             guard societe?.id == demandee, demandee == nil || ici(manque.societe) else { return }
             self.accueil = accueil
@@ -193,6 +205,7 @@ public final class Espace {
             base = manque
             self.papiers = papiers
             self.documents = documents
+            baseGestion = gestion
             if !attendReponse {
                 messages = conversation.messages
                 idees = conversation.idees
@@ -283,6 +296,8 @@ public final class Espace {
         withAnimation(mouvement(.glisse)) { lampe = nil }
         mot = nil
         lecture = nil
+        signe = false
+        trace = []
         neufs = 0
         enMain = nil
         refermerFicheReglee()
@@ -314,6 +329,14 @@ public final class Espace {
         bilan = nil
         papiers = []
         documents = .aucun
+        baseGestion = nil
+        gestion = nil
+        idee = Idee(.verser)
+        facture = BrouillonFacture()
+        avance = BrouillonAvance()
+        embauche = BrouillonEmbauche()
+        signe = false
+        trace = []
         messages = []
         idees = []
         chemins = [:]

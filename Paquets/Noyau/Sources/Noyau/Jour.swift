@@ -34,8 +34,11 @@ public struct Jour: Hashable, Comparable, Sendable {
         Jour(annee: annee, mois: mois, jour: jour + 1) ?? Jour(annee: annee, mois: mois + 1, jour: 1) ?? Jour(annee: annee + 1, mois: 1, jour: 1) ?? self
     }
 
+    /// Tant de jours plus tard.
+    public func plus(_ jours: Int) -> Jour { (0..<max(0, jours)).reduce(self) { j, _ in j.lendemain } }
+
     /// 1 le lundi, 7 le dimanche.
-    var jourDeSemaine: Int { (rang + 1) % 7 + 1 }
+    public var jourDeSemaine: Int { (rang + 1) % 7 + 1 }
 
     /// Le même mois de la même année.
     public func memeMois(_ autre: Jour) -> Bool { mois == autre.mois && annee == autre.annee }
@@ -58,7 +61,7 @@ public struct Jour: Hashable, Comparable, Sendable {
     // MARK: Écrire
 
     public static let moisEntiers = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"]
-    static let moisCourts = ["janv.", "févr.", "mars", "avril", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."]
+    public static let moisCourts = ["janv.", "févr.", "mars", "avril", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."]
 
     /// « décembre », avec un nombre de 1 à 12.
     public static func nom(duMois mois: Int) -> String { moisEntiers[max(1, min(12, mois)) - 1] }

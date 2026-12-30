@@ -59,6 +59,12 @@ actor SourceDEssai: Source {
         return try await cabinet.conversation()
     }
 
+    func gestion() async throws -> Gestion {
+        try joindre()
+        if ailleurs { return Gestion(societe: "snack-lune") }
+        return try await cabinet.gestion()
+    }
+
     func deposer(_ envoi: Envoi.ID, _ depot: Depot) async throws -> Recu {
         try joindre()
         if let refus { throw refus }

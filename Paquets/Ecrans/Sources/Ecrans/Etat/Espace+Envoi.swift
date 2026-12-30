@@ -17,6 +17,9 @@ extension Espace {
         for g in rouverts { m.bilan?.noter(nil, pour: g) }
         if mois != m.mois { mois = m.mois }
         if bilan != m.bilan { bilan = m.bilan }
+        var g = baseGestion
+        for r in carnet where ici(r.societe) { g?.appliquer(r) }
+        if gestion != g { gestion = g }
         poserRappel()
     }
 
@@ -225,7 +228,10 @@ extension Espace {
             guard carnet.first == r else { return }
             carnet.removeFirst()
             try? reserve?.garder(carnet)
-            if ici(r.societe) { base.appliquer(r) }
+            if ici(r.societe) {
+                base.appliquer(r)
+                baseGestion?.appliquer(r)
+            }
         }
     }
 

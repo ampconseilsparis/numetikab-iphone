@@ -9,6 +9,8 @@ public protocol Source: Sendable {
     func papiers() async throws -> [Papier]
     func documents() async throws -> Documents
     func conversation() async throws -> Conversation
+    /// Son argent, son équipe, ce qu'elle doit signer. Vide pour qui ne fait qu'envoyer des factures.
+    func gestion() async throws -> Gestion
 
     /// Envoie un papier, un courrier, ou le fichier de toute une année. `envoi` est l'empreinte de l'original : s'il arrive deux fois,
     /// parce que la réponse s'est perdue, il ne compte qu'une fois. Lève `Envoi.Refus` quand il est inutile de réessayer.

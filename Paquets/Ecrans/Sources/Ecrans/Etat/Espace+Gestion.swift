@@ -1,0 +1,167 @@
+import Noyau
+import SwiftUI
+
+/// La facture que le client est en train de faire. Elle reste là s'il va voir ailleurs.
+struct BrouillonFacture: Hashable {
+    var id = UUID().uuidString
+    var client: Client.ID?
+    var nouveau = false
+    var nom = ""
+    var mail = ""
+    var objet = ""
+    var montant: Montant?
+    /// Dans un restaurant, 10 % est le plus courant.
+    var taux = 100
+    var avant: Jour?
+}
+
+/// La personne qu'il s'apprête à embaucher.
+struct BrouillonEmbauche: Hashable {
+    var id = UUID().uuidString
+    var nom = ""
+    var poste = ""
+    var contrat = Embauche.Contrat.cdi
+    var debut: Moment?
+    var net = 1600
+}
+
+/// Un ticket payé avec son argent, pas encore ajouté.
+struct BrouillonAvance: Hashable {
+    var nom = ""
+    var montant: Montant?
+    var trajets = 1
+}
+
+// L'argent, l'équipe, ce qu'on lui demande et ce qu'il signe.
+extension Espace {
+    var argent: Argent? { gestion?.argent }
+    var equipe: Equipe? { gestion?.equipe }
+    var aSigner: [ASigner] { gestion?.signatures.filter { $0.signeLe == nil } ?? [] }
+
+    func salarie(_ id: Salarie.ID) -> Salarie? { equipe?.salaries.first { $0.id == id } }
+    func lot(_ id: Lot.ID) -> Lot? { gestion?.lots.first { $0.id == id } }
+    func signature(_ id: ASigner.ID) -> ASigner? { gestion?.signatures.first { $0.id == id } }
+
+    /// Pose une question au cabinet, depuis n'importe quel écran.
+    func poser(_ texte: String) {
+        withAnimation(mouvement(.glisse)) { onglet = .questions }
+        Task { await demander(texte) }
+    }
+
+    // MARK: L'argent
+
+    func envisager(_ g: Idee.Genre) {
+        if idee.genre != g { idee = Idee(g) }
+        if page != .etSi { ouvrir(.etSi) }
+    }
+
+    func relancer(_ c: Creance) {
+        repondre(.relance(creance: c.id))
+        reussites += 1
+        dire(Paroles.relance(c.client))
+    }
+
+    func repondre(doublon d: Doublon, _ suite: Doublon.Suite) async {
+        if suite == .reclame {
+            let mail = Courriel(a: "", objet: Textes.Argent.objetDoublon(d), corps: Textes.Argent.corpsDoublon(d, signature: signature))
+            guard await services.ecrire(mail) else { return }
+            dire(Paroles.demande)
+        }
+        withAnimation(mouvement(.glisse)) { repondre(.doublon(id: d.id, suite: suite)) }
+    }
+
+    /// La facture, dès qu'elle est complète.
+    var facturePrete: FactureFaite? {
+        let b = facture, connu = argent?.clients.first { $0.nom == b.client }
+        let propre = { (s: String) in s.trimmingCharacters(in: .whitespacesAndNewlines) }
+        let qui = b.nouveau ? Client(nom: propre(b.nom), mail: propre(b.mail)) : connu
+        guard let qui, !qui.nom.isEmpty, qui.mail.contains("@"), !propre(b.objet).isEmpty, let m = b.montant, m > .zero else { return nil }
+        return FactureFaite(id: b.id, client: qui, objet: propre(b.objet), montant: m, taux: b.taux, avant: b.avant ?? aujourdhui.plus(30))
+    }
+
+    func envoyerFacture() {
+        guard let f = facturePrete else { return }
+        repondre(.facture(f))
+        facture = BrouillonFacture()
+        reussites += 1
+        eteindre()
+        if page == .facture { revenir() }
+        dire(Paroles.factureEnvoyee(f.client.nom), pendant: 3.4)
+    }
+
+    func ajouterTicket() {
+        let nom = avance.nom.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !nom.isEmpty, let m = avance.montant, m > .zero else { return }
+        withAnimation(mouvement(.glisse)) {
+            repondre(.avance(Avance(id: UUID().uuidString, nom: nom, sous: Textes.Argent.leAujourdhui(aujourdhui), montant: m)))
+            avance = BrouillonAvance(trajets: avance.trajets)
+        }
+        reussites += 1
+    }
+
+    func ajouterTrajets() {
+        guard let a = argent else { return }
+        let n = avance.trajets
+        withAnimation(mouvement(.glisse)) {
+            repondre(.avance(Avance(id: UUID().uuidString, nom: Textes.Argent.trajetNom, sous: Textes.Argent.trajets(n), montant: a.trajets(n), kilometres: a.trajet * n)))
+            avance.trajets = 1
+        }
+        reussites += 1
+    }
+
+    func seRembourser() {
+        guard let a = argent, !a.dues.isEmpty else { return }
+        withAnimation(mouvement(.glisse)) { repondre(.rembourse(avances: a.dues.map(\.id))) }
+        reussites += 1
+        dire(Paroles.rembourse, pendant: 3.4)
+    }
+
+    // MARK: L'équipe
+
+    func envoyerHeures() {
+        withAnimation(mouvement(.glisse)) { repondre(.envoieHeures) }
+        reussites += 1
+        dire(Paroles.heuresParties)
+    }
+
+    /// Une absence qui commence après sa fin n'existe pas : `Absence` remet les deux jours dans l'ordre.
+    func noter(_ a: Absence, pour s: Salarie) {
+        withAnimation(mouvement(.glisse)) { repondre(.absence(salarie: s.id, a)) }
+        reussites += 1
+    }
+
+    var embauchePrete: Embauche? {
+        let nom = embauche.nom.trimmingCharacters(in: .whitespacesAndNewlines), poste = embauche.poste.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !nom.isEmpty, !poste.isEmpty else { return nil }
+        return Embauche(id: embauche.id, nom: nom, poste: poste, contrat: embauche.contrat, debut: debutEmbauche, net: Montant(euros: embauche.net))
+    }
+
+    /// Le lundi qui suit, à 10 h, tant qu'il n'a rien choisi.
+    var debutEmbauche: Moment {
+        embauche.debut ?? Moment(jour: aujourdhui.plus(8 - aujourdhui.jourDeSemaine), heure: 10, minute: 0)
+    }
+
+    func envoyerEmbauche() {
+        guard let e = embauchePrete else { return }
+        repondre(.embauche(e))
+        embauche = BrouillonEmbauche()
+        reussites += 1
+        revenir()
+        dire(Paroles.embaucheEnvoyee(collaborateur), pendant: 3.4)
+    }
+
+    // MARK: Signer
+
+    /// Assez de traits pour être une signature, pas un doigt posé par erreur.
+    var signatureTracee: Bool { trace.reduce(0) { $0 + $1.count } > 12 }
+
+    func signer(_ s: ASigner) {
+        guard signatureTracee, let dessin = try? JSONEncoder().encode(trace) else { return }
+        withAnimation(mouvement(.glisse)) {
+            repondre(.signe(document: s.id, trace: dessin))
+            signe = false
+            trace = []
+        }
+        reussites += 1
+    }
+}

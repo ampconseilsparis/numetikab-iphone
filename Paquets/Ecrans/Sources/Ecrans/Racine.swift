@@ -103,7 +103,7 @@ public struct Racine: View {
 
 // MARK: La feuille
 
-/// Trois rubriques sur une feuille blanche. Quand la lampe s'allume, la feuille glisse et laisse voir le papier.
+/// Cinq rubriques au plus sur une feuille blanche. Quand la lampe s'allume, la feuille glisse et laisse voir le papier.
 private struct FeuilleBlanche: View {
     @Bindable var espace: Espace
 
@@ -133,8 +133,19 @@ private struct FeuilleBlanche: View {
                 Pile(espace: espace, onglet: .factures) { RubriqueFactures(espace: espace) } dessus: { page($0) }
             }
             .badge(espace.pastille)
+            // La gestion se montre à la personne qui dirige, pas à celle qui envoie seulement les factures.
+            if espace.voitTout {
+                Tab(Textes.Argent.rubrique, systemImage: Icone.argent.rawValue, value: Onglet.argent) {
+                    Pile(espace: espace, onglet: .argent) { RubriqueArgent(espace: espace) } dessus: { page($0) }
+                }
+            }
             Tab(Textes.Papiers.rubrique, systemImage: Icone.documents.rawValue, value: Onglet.documents) {
                 Pile(espace: espace, onglet: .documents) { RubriqueDocuments(espace: espace) } dessus: { page($0) }
+            }
+            if espace.voitTout {
+                Tab(Textes.Equipe.rubrique, systemImage: Icone.equipe.rawValue, value: Onglet.equipe) {
+                    Pile(espace: espace, onglet: .equipe) { RubriqueEquipe(espace: espace) } dessus: { page($0) }
+                }
             }
             Tab(espace.collaborateur.isEmpty ? Textes.Questions.rubrique : espace.collaborateur, systemImage: Icone.questions.rawValue, value: Onglet.questions) {
                 Pile(espace: espace, onglet: .questions) { RubriqueQuestions(espace: espace) } dessus: { page($0) }
@@ -152,6 +163,14 @@ private struct FeuilleBlanche: View {
         case .annee: PageAnnee(espace: espace)
         case .geste(let id): PageGeste(espace: espace, id: id)
         case .rayon(let id): PageRayon(espace: espace, id: id)
+        case .etSi: PageEtSi(espace: espace)
+        case .votreMois: PageVotreMois(espace: espace)
+        case .facture: PageFacture(espace: espace)
+        case .avances: PageAvances(espace: espace)
+        case .salarie(let id): PageSalarie(espace: espace, id: id)
+        case .bulletins: PageBulletins(espace: espace)
+        case .embauche: PageEmbauche(espace: espace)
+        case .lot(let id): PageLot(espace: espace, id: id)
         }
     }
 

@@ -34,6 +34,53 @@ struct GestesTests {
         return Cliche(fichier: Data(paiement.utf8), lecture: Lecture(nature: f.nature, fournisseur: f.nom, jour: p.jour, montant: p.montant))
     }
 
+    /// Une facture se fait en quatre réponses. Tant qu'elle n'est pas complète, rien ne part, et rien ne se perd.
+    @Test func faireUneFacture() async throws {
+        let e = await ouvrir()
+        e.onglet = .argent
+        e.ouvrir(.facture)
+        e.facture.objet = "Buffet"
+        e.facture.montant = Montant(euros: 330)
+        #expect(e.facturePrete == nil)
+        e.envoyerFacture()
+        #expect(e.facture.objet == "Buffet" && e.argent?.aEncaisser.count == 1)
+        e.facture.nouveau = true
+        e.facture.nom = "Studio Neuf "
+        e.facture.mail = "bonjour"
+        #expect(e.facturePrete == nil)
+        e.facture.mail = "bonjour@exemple.fr"
+        e.envoyerFacture()
+        #expect(e.argent?.aEncaisser.last?.client == "Studio Neuf" && e.page == nil && e.facture.objet.isEmpty)
+    }
+
+    /// Sans réseau, ce qu'il note dans l'équipe se voit tout de suite, et reste après avoir fermé l'application.
+    @Test func lEquipeSansReseau() async throws {
+        let e = await ouvrir()
+        e.reseau = false
+        await source.couper(true)
+        let s = try #require(e.equipe?.salaries.first)
+        e.noter(Absence(genre: .conge, du: e.aujourdhui, au: e.aujourdhui), pour: s)
+        e.envoyerHeures()
+        #expect(e.equipe?.envoyees != nil && e.salarie(s.id)?.absences.count == 1)
+        await source.couper(false)
+        let apres = await ouvrir()
+        #expect(apres.equipe?.envoyees != nil && apres.salarie(s.id)?.absences.count == 1)
+    }
+
+    /// Un point posé par erreur n'est pas une signature.
+    @Test func signerAvecLeDoigt() async throws {
+        let e = await ouvrir()
+        let s = try #require(e.aSigner.first)
+        e.eclairer(.signature(s.id))
+        e.signe = true
+        e.trace = [[.zero]]
+        e.signer(s)
+        #expect(e.signature(s.id)?.signeLe == nil)
+        e.trace = [(0...30).map { CGPoint(x: Double($0) * 4, y: 40) }]
+        e.signer(s)
+        #expect(e.signature(s.id)?.signeLe != nil && e.aSigner.isEmpty && !e.signe && e.trace.isEmpty)
+    }
+
     private func photo(_ but: Prise.But, _ devant: [Cliche], _ e: Espace) async {
         appareil.devant = devant
         // Plusieurs papiers posés côte à côte : une seule photo.

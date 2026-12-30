@@ -16,6 +16,10 @@ struct SousLaLampe: View {
         case .courrier(let id):
             if let c = espace.messages.first(where: { $0.id == id })?.courrier { SceneCourrier(espace: espace, courrier: c) }
         case .fichier: SceneFichier(espace: espace)
+        case .facture:
+            if let f = espace.facturePrete { SceneFacture(espace: espace, facture: f) }
+        case .signature(let id):
+            if let d = espace.signature(id) { SceneSignature(espace: espace, document: d) }
         }
     }
 }

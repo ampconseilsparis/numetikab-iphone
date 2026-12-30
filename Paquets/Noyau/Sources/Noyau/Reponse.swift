@@ -1,3 +1,5 @@
+import Foundation
+
 /// Ce que le client répond. Gardé sur l'iPhone, puis envoyé au cabinet dans l'ordre où il l'a dit.
 /// Une réponse devenue inutile, parce que le papier est arrivé entre-temps, est acceptée sans effet.
 public struct Reponse: Codable, Hashable, Sendable {
@@ -14,6 +16,20 @@ public struct Reponse: Codable, Hashable, Sendable {
         case chiffres(stock: Montant?, caisse: Montant?)
         case sansPetits
         case rappel(quand: Rappel)
+        // L'argent
+        case doublon(id: Doublon.ID, suite: Doublon.Suite)
+        case relance(creance: Creance.ID)
+        case facture(FactureFaite)
+        case avance(Avance)
+        case rembourse(avances: [Avance.ID])
+        // L'équipe
+        case heures(salarie: Salarie.ID, ecart: Int)
+        case absence(salarie: Salarie.ID, Absence)
+        case sansAbsence(salarie: Salarie.ID, Absence)
+        case envoieHeures
+        case embauche(Embauche)
+        /// Le dessin de sa signature. Le service de signature du cabinet l'appose, et garde la preuve.
+        case signe(document: ASigner.ID, trace: Data)
     }
 
     public var societe: Societe.ID?
@@ -47,7 +63,7 @@ extension Manque {
             bilan?.noter(stock == nil || caisse == nil ? .force : .recu, pour: g.id)
         case .sansPetits:
             bilan?.petits = nil
-        case .rappel:
+        case .rappel, .doublon, .relance, .facture, .avance, .rembourse, .heures, .absence, .sansAbsence, .envoieHeures, .embauche, .signe:
             break
         }
     }

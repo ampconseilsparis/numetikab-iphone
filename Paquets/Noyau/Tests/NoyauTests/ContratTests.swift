@@ -23,6 +23,7 @@ struct ContratTests {
         try allerRetour("contrat-v1/message.json", Message.self)
         try allerRetour("contrat-v1/reponses.json", [Reponse].self)
         try allerRetour("contrat-v1/partage.json", Depot.self)
+        try allerRetour("contrat-v1/gestion.json", Gestion.self)
     }
 
     /// « Partager » ne dit pas ce que c'est : seulement le nom du fichier, et chez qui il va.
@@ -34,8 +35,8 @@ struct ContratTests {
     /// Un fichier ajouté aux exemples sans être relu ici passerait inaperçu.
     @Test func aucunFichierOublie() throws {
         let noms = try FileManager.default.contentsOfDirectory(atPath: Exemples.dossier.appending(path: "contrat-v1").path())
-        // Le treizième, les messages, est relu par AvisTests.
-        #expect(noms.filter { $0.hasSuffix(".json") }.count == 13)
+        // Les messages sont relus par AvisTests, la gestion par GestionTests.
+        #expect(noms.filter { $0.hasSuffix(".json") }.count == 14)
     }
 
     @Test func lesEtatsVoyagent() throws {

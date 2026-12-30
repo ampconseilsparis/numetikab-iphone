@@ -5,7 +5,7 @@ import SwiftUI
 // Où on peut être dans l'application. Un lieu ne porte que des identifiants : les données restent dans `Espace`.
 
 public enum Onglet: Hashable, Sendable, CaseIterable {
-    case factures, documents, questions
+    case factures, argent, documents, equipe, questions
 }
 
 /// Une page ouverte par-dessus une rubrique. Elle glisse depuis la droite, et repart d'un balayage.
@@ -16,6 +16,12 @@ enum Page: Hashable {
     case annee
     case geste(Geste.ID)
     case rayon(Rayon.ID)
+    // Argent
+    case etSi, votreMois, facture, avances
+    // Équipe
+    case salarie(Salarie.ID), bulletins, embauche
+    /// Les papiers qu'on lui demande.
+    case lot(Lot.ID)
 }
 
 /// Un panneau monté du bas. La rubrique reste dessous, assombrie.
@@ -34,6 +40,9 @@ enum Lampe: Hashable {
     case document(DocumentClient.ID)
     case courrier(Message.ID)
     case fichier(Geste.ID)
+    /// La facture qu'il vient de faire.
+    case facture
+    case signature(ASigner.ID)
 }
 
 /// Entrer dans l'application.

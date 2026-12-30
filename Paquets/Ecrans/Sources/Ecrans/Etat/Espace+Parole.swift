@@ -40,6 +40,10 @@ extension Espace {
             if !reseau { return Paroles.sansReseau(attendent) }
             guard let mois else { return bilan.map { Paroles.bilan($0, collaborateur: collaborateur) } ?? Paroles.vide(prenom) }
             return Paroles.mois(mois, prenom: prenom)
+        case .argent:
+            return argent.map { Paroles.aVous($0, aujourdhui) } ?? Paroles.argentVide
+        case .equipe:
+            return equipe.map(Paroles.equipe) ?? Paroles.equipeVide
         case .documents:
             if !voitTout { return Paroles.reserve }
             return documents.documents.isEmpty ? Paroles.documentsVides(collaborateur) : Paroles.prets
@@ -65,6 +69,15 @@ extension Espace {
             return force == id ? Paroles.sansFacture : Paroles.geste(g)
         case .rayon(let id):
             return documents.rayons.first { $0.id == id }.map(Paroles.rayon) ?? Paroles.prets
+        case .etSi:
+            return argent.map { Paroles.idee(Prevision($0, aujourdhui: aujourdhui, avec: idee)) } ?? Paroles.argentVide
+        case .votreMois: return argent?.bilanDuMois.map(Paroles.leMois) ?? Paroles.argentVide
+        case .facture: return Paroles.nouvelleFacture
+        case .avances: return Paroles.avances(argent?.du ?? .zero)
+        case .salarie(let id): return salarie(id).map(Paroles.salarie) ?? Paroles.equipeVide
+        case .bulletins: return Paroles.bulletins
+        case .embauche: return Paroles.embauche(embauche.net)
+        case .lot(let id): return lot(id).map(Paroles.lot) ?? Paroles.prets
         }
     }
 
@@ -89,6 +102,10 @@ extension Espace {
         case .papier(let id): return papier(id).map(Paroles.papier) ?? Paroles.merci
         case .document(let id): return documents.documents.first { $0.id == id }?.dit ?? Paroles.prets
         case .courrier(let id): return messages.first { $0.id == id }?.courrier?.dit ?? Paroles.trouveReponse
+        case .facture: return facturePrete.map { Paroles.facturePrete($0.montant) } ?? Paroles.nouvelleFacture
+        case .signature(let id):
+            if signature(id)?.signeLe != nil { return Paroles.signe }
+            return signe ? Paroles.signez : Paroles.relisez
         case .fichier(let id):
             guard let lecture else { return Paroles.jeLis }
             guard lecture.finie else { return Paroles.litTout }
@@ -170,7 +187,8 @@ extension Espace {
         }
         switch page {
         case .fournisseur(let id): return fournisseur(id)?.manquants.isEmpty == false ? .jaune : .verte
-        case .dejaLa, .sansVous, .rayon: return .verte
+        case .dejaLa, .sansVous, .rayon, .votreMois, .facture, .avances, .salarie, .bulletins, .embauche, .lot: return .verte
+        case .etSi: return argent.map { Prevision($0, aujourdhui: aujourdhui, avec: idee).auPlusBas.solde < .zero } == true ? .jaune : .verte
         case .annee: return bilan?.fini == false ? .jaune : .verte
         case .geste(let id):
             let etat = geste(id)?.etat
@@ -183,7 +201,10 @@ extension Espace {
 
     /// La rampe du mois. Elle s'efface quand on parle de l'année ou des documents.
     var rampe: Rampe? {
-        guard porte == .ouverte, etat == .pret, onglet == .factures, let mois else { return nil }
+        guard porte == .ouverte, etat == .pret else { return nil }
+        // Ce qui est promis et ce qui est à vous. Une photo prise d'ici ne parle plus du compte.
+        if onglet == .argent, lampe != .prise { return argent.map { Rampe($0, aujourdhui: aujourdhui) } }
+        guard onglet == .factures, let mois else { return nil }
         switch page {
         case .annee, .geste: return nil
         case .sansVous where mois.sansVousBientot > mois.sansVous: return Rampe(promesse: mois, mois: moisProchain)

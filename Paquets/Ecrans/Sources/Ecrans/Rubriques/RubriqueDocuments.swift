@@ -13,13 +13,22 @@ struct RubriqueDocuments: View {
             } else if d.documents.isEmpty {
                 CarteVide(titre: Textes.Papiers.videTitre, texte: Textes.Papiers.vide(espace.collaborateur))
             } else {
+                if let g = espace.gestion {
+                    if !g.signatures.isEmpty {
+                        Lignes(g.signatures) { s in
+                            LigneGenre(genre: s.signeLe == nil ? .echeance : .deja, nom: s.nom,
+                                       sous: s.signeLe.map { Textes.Signature.signee(Textes.quand($0, aujourdhui: espace.aujourdhui)) } ?? Textes.Signature.aSigner) { espace.eclairer(.signature(s.id)) }
+                        }
+                    }
+                    if !g.lots.isEmpty { QuiDemande(espace: espace, lots: g.lots) }
+                }
                 if !prets.isEmpty {
                     TitreGroupe(Textes.Papiers.prets).padding(.top, 8).padding(.bottom, -5)
                     Lignes(prets) { LigneDocument(espace: espace, document: $0, pret: true) }
                 }
                 if !d.rayons.isEmpty {
                     TitreGroupe(Textes.Papiers.vos).padding(.top, 2).padding(.bottom, -5)
-                    Lignes(d.rayons) { r in LigneRayon(rayon: r) { espace.ouvrir(.rayon(r.id)) } }
+                    Lignes(d.rayons) { r in LigneGenre(genre: Genre(rayon: r.id), nom: r.nom, sous: r.sous) { espace.ouvrir(.rayon(r.id)) } }
                 }
             }
         }
@@ -29,27 +38,6 @@ struct RubriqueDocuments: View {
             }
             .buttonStyle(BoutonPrincipal())
         }
-    }
-}
-
-private struct LigneRayon: View {
-    let rayon: Rayon
-    let ouvrir: () -> Void
-
-    var body: some View {
-        Button(action: ouvrir) {
-            HStack(spacing: 12) {
-                NomEtSous(nom: rayon.nom, sous: rayon.sous)
-                Spacer(minLength: 8)
-                Chevron()
-            }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 8)
-            .frame(minHeight: 58)
-        }
-        .buttonStyle(BoutonLigne())
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(.isButton)
     }
 }
 
@@ -101,6 +89,18 @@ struct PageRayon: View {
                     Lignes(la) { LigneDocument(espace: espace, document: $0) }
                 }
             }
+        }
+    }
+}
+
+private extension Genre {
+    /// Un rayon ajouté plus tard par le cabinet garde un dessin.
+    init(rayon: Rayon.ID) {
+        self = switch rayon {
+        case "comptes": .echeance
+        case "contrats": .achat
+        case "equipe": .equipe
+        default: .societe
         }
     }
 }
