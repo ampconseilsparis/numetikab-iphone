@@ -191,7 +191,7 @@ public enum Vitrine: String, CaseIterable, Sendable {
             e.eclairer(.signature(s.id))
             guard self != .signature else { break }
             // Il a déjà tout lu : la lettre se rouvre à la dernière page.
-            e.lettres[s.id] = Lettre(pages: 4, vues: [0, 1, 2, 3])
+            e.lettres[s.id] = Lettre(pages: 1, vues: Set(0..<60))
             guard self != .signatureLue else { break }
             e.signe = true
             e.trace = [(0...70).map { i in

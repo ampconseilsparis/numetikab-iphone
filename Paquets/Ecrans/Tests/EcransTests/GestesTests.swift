@@ -94,6 +94,20 @@ struct GestesTests {
         #expect(e.signature(s.id)?.signeLe != nil && e.aSigner.isEmpty && !e.signe && e.trace.isEmpty)
     }
 
+    /// La lettre de chaque client a sa longueur : la règle suit le document, jamais un nombre écrit d'avance.
+    @Test func uneLettreDeToutesLesLongueurs() {
+        for pages in [1, 2, 14, 40] {
+            var l = Lettre(pages: pages, vues: Set(1..<pages))
+            #expect(!l.lue && l.dejaVues == pages - 1)
+            // Une page qui n'existe pas ne remplace pas celle qui manque.
+            l.vues.insert(pages + 3)
+            #expect(!l.lue)
+            l.vues.insert(0)
+            #expect(l.lue && l.dejaVues == pages)
+        }
+        #expect(!Lettre().lue)
+    }
+
     /// Avec le vrai service de signature : sa page ne s'ouvre qu'à qui a tout lu.
     @Test func signerParLeService() async throws {
         let e = await ouvrir()

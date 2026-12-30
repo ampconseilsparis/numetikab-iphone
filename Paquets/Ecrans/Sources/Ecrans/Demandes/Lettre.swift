@@ -11,7 +11,9 @@ struct Lettre: Equatable {
     /// Les pages dont le bas est passé à l'écran.
     var vues: Set<Int> = []
 
-    var lue: Bool { pages > 0 && vues.count >= pages }
+    /// Combien de pages de CE document sont vues, qu'il en ait deux ou quarante.
+    var dejaVues: Int { (0..<pages).count { vues.contains($0) } }
+    var lue: Bool { pages > 0 && dejaVues == pages }
 }
 
 /// Le document entier, page après page. « Signer » n'arrive qu'une fois la dernière page vue.
@@ -48,7 +50,7 @@ struct SceneSignature: View {
             PagesPDF(fichier: fichier, suite: suite, debut: lettre.vues.max() ?? 0) { espace.vues($0, de: $1, lettre: document.id) }
                 .overlay(alignment: .topTrailing) {
                     if !lettre.lue, lettre.pages > 1 {
-                        Text(Textes.Signature.vues(lettre.vues.count, sur: lettre.pages))
+                        Text(Textes.Signature.vues(lettre.dejaVues, sur: lettre.pages))
                             .texte(13.5, .semibold, .white).monospacedDigit()
                             .padding(.horizontal, 12).padding(.vertical, 6)
                             .background(Color.marine.opacity(0.88), in: .capsule)
@@ -165,7 +167,7 @@ private final class LecteurPages: PDFView {
             maxScaleFactor = ajuste * 4
             scaleFactor = ajuste
         }
-        if debut > 0, let p = document?.page(at: debut) { go(to: p) }
+        if debut > 0, let document, let p = document.page(at: min(debut, document.pageCount - 1)) { go(to: p) }
         defile = defileur?.observe(\.contentOffset) { [weak self] _, _ in
             MainActor.assumeIsolated { self?.noter() }
         }
