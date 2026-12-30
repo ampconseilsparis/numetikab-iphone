@@ -22,4 +22,10 @@ wait "$film" || true
 resultat=0
 wait "$essai" || resultat=$?
 grep -E "error:|Test Case|TEST " "$dossier/journal.txt" | cut -c1-6000 || true
+if [ "$resultat" -ne 0 ]; then
+  python3 outils/fermetures.py "$dossier" "$produits/Debug-iphonesimulator/NumetiKab.app"
+  # Ce que l'iPhone a noté de la fin de l'application, même quand le Mac n'en garde pas de rapport.
+  xcrun simctl spawn "$iphone" log show --last 10m --style compact \
+    --predicate 'eventMessage CONTAINS "fr.numetikab.client" AND (eventMessage CONTAINS[c] "exited" OR eventMessage CONTAINS[c] "terminat")' | tail -15 | cut -c1-700
+fi
 exit "$resultat"

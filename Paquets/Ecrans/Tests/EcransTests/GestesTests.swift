@@ -2,6 +2,7 @@ import Demonstration
 @testable import Ecrans
 import Foundation
 import Noyau
+import Observation
 import Testing
 
 /// Les gestes du client, sans écran : ce qu'il donne n'est jamais perdu, et rien ne s'annonce trop tôt.
@@ -38,6 +39,22 @@ struct GestesTests {
 
     private func attendre(_ fini: () -> Bool) async {
         while !fini(), !Task.isCancelled { await Task.yield() }
+    }
+
+    // MARK: L'écran suit
+
+    /// SwiftUI redessine parfois une vue au moment où il la prévient : elle doit déjà lire la nouvelle valeur.
+    @Test func uneVuePrevenueLitLaNouvelleValeur() async {
+        let e = await ouvrir()
+        withObservationTracking { _ = e.lampe } onChange: { [notes] in
+            MainActor.assumeIsolated { notes.lues.append("\(e.lampe == .prise)") }
+        }
+        e.lampe = .prise
+        withObservationTracking { _ = e.prise } onChange: { [notes] in
+            MainActor.assumeIsolated { notes.lues.append("\(e.prise.etape == .lit)") }
+        }
+        e.prise.etape = .lit
+        #expect(notes.lues == ["true", "true"])
     }
 
     // MARK: Rien ne se perd
@@ -224,6 +241,7 @@ private let midi = Moment(jour: Jour(annee: 2027, mois: 1, jour: 13)!, heure: 14
 
 @MainActor private final class Notes {
     var rappels: [String] = []
+    var lues: [String] = []
 }
 
 private struct Inattendu: Error, CustomStringConvertible {

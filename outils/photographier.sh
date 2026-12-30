@@ -29,6 +29,12 @@ demander() {
   return 1
 }
 
+photo() {
+  dit=$(xcrun simctl io "$iphone" screenshot "$dossier/$1.png" 2>&1) && return 0
+  echo "$dit"
+  return 1
+}
+
 ouvrir
 manques=0
 for ecran in "$@"; do
@@ -39,11 +45,11 @@ for ecran in "$@"; do
     ouvrir
     continue
   fi
-  xcrun simctl io "$iphone" screenshot "$dossier/avant.png" 2> /dev/null
+  photo avant
   # Deux photos de suite identiques : plus rien ne bouge.
   for _ in 1 2 3 4 5 6 7 8; do
     sleep 0.3
-    xcrun simctl io "$iphone" screenshot "$dossier/$ecran.png" 2> /dev/null
+    photo "$ecran"
     if cmp -s "$dossier/avant.png" "$dossier/$ecran.png"; then break; fi
     cp "$dossier/$ecran.png" "$dossier/avant.png"
   done
@@ -55,4 +61,5 @@ for f in "$dossier"/*.png; do
   rm "$f"
 done
 ls "$dossier" | wc -l
+[ "$manques" -eq 0 ] || python3 outils/fermetures.py "$dossier" "$application"
 [ "$manques" -eq 0 ]

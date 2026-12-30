@@ -7,6 +7,7 @@ import SwiftUI
 /// Le vrai appareil photo : il voit le papier, le prend, le redresse et le lit.
 @Observable
 public final class AppareilPhoto: Appareil {
+    @ObservationIgnored private let _$observationRegistrar = Annonceur()
     @ObservationIgnored fileprivate let chambre = Chambre()
     /// Les papiers dans le viseur, en ce moment.
     fileprivate var vus: [Quadrilatere] = []

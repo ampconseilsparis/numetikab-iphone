@@ -469,7 +469,7 @@ public enum Textes {
         public static func commencer(_ g: Geste) -> String { t("Commencer par \(g.enPhrase ?? g.nom)") }
         public static func suivant(_ g: Geste) -> String { t("Continuer avec \(g.enPhrase ?? g.nom)") }
         public static let fermerSuite = t("Vous pouvez fermer. Je vous préviens quand tout est là.")
-        public static let pretBientot = t("Je vous préviens dès qu’il est prêt.")
+        public static let pretBientot = t("Je vous préviens dès que votre bilan est prêt.")
 
         /// « 12 mois, un seul relevé », « 28 factures, un seul fichier »
         public static func resume(_ g: Geste) -> String {

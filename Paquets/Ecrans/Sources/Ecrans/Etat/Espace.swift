@@ -6,6 +6,8 @@ import SwiftUI
 /// Tout ce que l'application sait et montre en ce moment. Les écrans le lisent, les gestes le changent ici.
 @Observable
 public final class Espace {
+    @ObservationIgnored private let _$observationRegistrar = Annonceur()
+
     enum Etat: Hashable {
         case ouvre, pret, panne
     }

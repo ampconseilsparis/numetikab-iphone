@@ -11,7 +11,9 @@ struct PanneauBas<Contenu: View, Boutons: View>: View {
     /// Toujours sous le pouce, même quand le reste défile.
     @ViewBuilder let boutons: Boutons
     @State private var tire: CGFloat = 0
-    @State private var ou = ScrollPosition(edge: .top)
+    @State private var ou = ScrollPosition()
+    /// Sa réponse à l'ouverture du panneau.
+    @State private var premier: AnyHashable?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -21,6 +23,8 @@ struct PanneauBas<Contenu: View, Boutons: View>: View {
                 interieur(serre: true)
                 ScrollView { interieur(serre: true).padding(.bottom, 12) }
                     .scrollPosition($ou)
+                    // L'explication n'a plus tenu : la liste se met à défiler, déjà en bas.
+                    .defaultScrollAnchor(premier == nil || choix == premier ? .top : .bottom, for: .initialOffset)
                     .scrollBounceBehavior(.basedOnSize)
                     .overlay(alignment: .bottom) {
                         LinearGradient(colors: [.white.opacity(0), .white], startPoint: .top, endPoint: .bottom).frame(height: 14).allowsHitTesting(false)
@@ -40,6 +44,7 @@ struct PanneauBas<Contenu: View, Boutons: View>: View {
         .gesture(glisser, isEnabled: fermer != nil)
         .accessibilityAddTraits(fermer == nil ? [] : .isModal)
         .accessibilityAction(.escape) { fermer?() }
+        .onAppear { premier = choix }
         .onChange(of: choix) { withAnimation(.glisse) { ou.scrollTo(edge: .bottom) } }
         // Il monte d'un seul bloc, son texte avec lui.
         .geometryGroup()
