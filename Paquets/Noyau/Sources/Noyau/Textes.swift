@@ -3,6 +3,8 @@
 // Pour écrire : des phrases courtes, comme on parle. Un bouton dit ce qu'il fait. Pas de majuscules pour une étiquette,
 // pas de point médian, pas de flèche, pas de tiret long. Les espaces insécables se posent tout seuls.
 
+import Foundation
+
 /// Pose les espaces qui ne se coupent pas : devant « ? ! : ; € % », entre un nombre et ce qu'il compte, devant celui qui finit une phrase,
 /// et après une majuscule seule : « Bonjour ! À / quelle adresse » se lit mal.
 func t(_ texte: String) -> String {
