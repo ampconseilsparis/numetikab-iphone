@@ -2,6 +2,7 @@
 
 Le Mac garde un rapport de chaque fermeture. Ceux de NumetiKab vont dans DOSSIER, et l'essentiel s'écrit ici :
 l'erreur, puis ce que faisait le fil fautif. APPLICATION sert à retrouver les lignes de notre code.
+Si c'est un autre programme du Mac qui est tombé, l'iPhone simulé avec lui, son nom s'écrit aussi.
 """
 import json
 import pathlib
@@ -10,6 +11,7 @@ import subprocess
 import sys
 
 RAPPORTS = pathlib.Path.home() / "Library/Logs/DiagnosticReports"
+DU_MAC = pathlib.Path("/Library/Logs/DiagnosticReports")
 
 
 def lancer(*mots, entree=None):
@@ -51,3 +53,6 @@ if __name__ == "__main__":
         except (KeyError, IndexError, ValueError) as e:
             print(f"{rapport.name} : illisible, {e!r}")
     print(f"{len(rapports)} fermeture(s)")
+    autres = sorted(r.name for ou in (RAPPORTS, DU_MAC) if ou.is_dir() for r in ou.glob("*.ips") if r not in rapports)
+    if autres:
+        print("Et d'autres programmes du Mac : " + ", ".join(autres))

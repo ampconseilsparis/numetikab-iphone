@@ -7,7 +7,7 @@ extension Fournisseur {
     /// Ceux qui attendent le réseau.
     public var enRoute: Int { paiements.count { $0.enRoute } }
 
-    /// Ce que pèsent les papiers qui manquent. Vide pour un relevé, qui n'a pas de montant.
+    /// Ce que pèsent les papiers qui manquent. Vide pour un relevé ou un ticket Z, dont on ne sait pas le montant.
     public var montantManquant: Montant? {
         let sommes = manquants.compactMap(\.montant)
         return sommes.isEmpty ? nil : sommes.reduce(.zero, +)
@@ -17,14 +17,16 @@ extension Fournisseur {
 extension Paiement {
     public var enRoute: Bool { if case .attend = etat { true } else { false } }
     public var estRecu: Bool { if case .recu = etat { true } else { false } }
+    public var estExplique: Bool { if case .explique = etat { true } else { false } }
 }
 
 public enum Regroupement {
-    /// Une ligne par fournisseur, les plus gros montants d'abord. Le relevé passe devant : sans lui, rien ne se vérifie.
+    /// Une ligne par fournisseur, les plus gros montants d'abord. Le relevé puis le ticket Z passent devant : sans eux, rien ne se vérifie.
+    /// Une ligne par banque et par caisse, même si elles portent le même nom.
     public static func ranger(_ liste: [Fournisseur]) -> [Fournisseur] {
         var groupes: [Fournisseur] = [], rang: [String: Int] = [:]
         for f in liste {
-            let cle = f.nature == .releve ? "releve " + f.id : clef(f.nom)
+            let cle = f.nature.duMois ? f.nature.rawValue + " " + f.id : clef(f.nom)
             if let i = rang[cle] {
                 groupes[i].paiements += f.paiements
             } else {
@@ -37,11 +39,13 @@ public enum Regroupement {
         }
         return groupes.enumerated().sorted { a, b in
             let (x, y) = (a.element, b.element)
-            if (x.nature == .releve) != (y.nature == .releve) { return x.nature == .releve }
+            if place(x.nature) != place(y.nature) { return place(x.nature) < place(y.nature) }
             let (m, n) = (x.montantManquant ?? .zero, y.montantManquant ?? .zero)
             return m == n ? a.offset < b.offset : m > n
         }.map { $0.element }
     }
+
+    private static func place(_ n: Nature) -> Int { n == .releve ? 0 : n == .ticketZ ? 1 : 2 }
 
     /// « SARL Halles Moreau » et « HALLES MOREAU » sont le même fournisseur.
     static func clef(_ nom: String) -> String {
@@ -58,11 +62,14 @@ extension String {
 extension MoisEnCours {
     /// Les lignes de « À envoyer ».
     public var aEnvoyer: [Fournisseur] { Regroupement.ranger(fournisseurs).filter { !$0.manquants.isEmpty } }
+    /// Ce que l'application demande chaque mois : les relevés de banque, et le ticket Z de la caisse.
+    public var duMois: [Fournisseur] { aEnvoyer.filter(\.nature.duMois) }
+    public var achats: [Fournisseur] { aEnvoyer.filter { !$0.nature.duMois } }
     /// Combien de papiers manquent encore.
     public var reste: Int { fournisseurs.reduce(0) { $0 + $1.manquants.count } }
     /// Ceux qui ne viendront pas, mais dont le cabinet sait quoi faire.
     public var expliques: Int {
-        fournisseurs.flatMap(\.paiements).count { if case .explique = $0.etat { true } else { false } }
+        fournisseurs.flatMap(\.paiements).count { $0.estExplique }
     }
     /// Ceux que le client a pris, et qui attendent le réseau.
     public var enRoute: Int { fournisseurs.reduce(0) { $0 + $1.enRoute } }

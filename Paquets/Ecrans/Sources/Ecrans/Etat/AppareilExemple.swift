@@ -26,6 +26,9 @@ public final class AppareilExemple: Appareil {
     /// Pour montrer ce que dit l'application quand l'appareil photo est coupé, ou qu'une photo ne se lit pas.
     var coupe = false
     var flou = false
+    /// Et ce qu'elle dit d'un relevé du mois d'avant, ou du ticket Z d'un seul soir.
+    enum Erreur { case autreMois, unSoir }
+    var erreur: Erreur?
     private var pris: [Feuillet] = []
 
     public init(_ pile: Pile, vite: Bool = false) {
@@ -74,11 +77,26 @@ public final class AppareilExemple: Appareil {
         case .papiers(let ids):
             let la = ids.compactMap { pile.papiers[$0] }
             if sujet.plusieurs { return Array(la.filter { $0.montant != nil }.prefix(4)) }
-            return [la.first ?? pile.factureRetrouvee]
+            return [trompe(la.first ?? pile.factureRetrouvee)]
         case .geste: return (0..<(sujet.plusieurs ? 4 : 1)).map { duGeste(sujet, $0) }
         case .courrier: return [Lecture(nature: .courrier, fournisseur: pile.courrier.expediteur, jour: pile.courrier.jour, montant: pile.courrier.montant)]
         case .stock: return [Lecture(nature: .ticket, fournisseur: Textes.Bilan.stock, montant: pile.stock)]
         }
+    }
+
+    private func trompe(_ l: Lecture) -> Lecture {
+        guard let erreur, l.nature.duMois, let fin = l.jour else { return l }
+        var l = l
+        switch erreur {
+        case .autreMois:
+            l.debut = Jour(annee: fin.annee, mois: max(1, fin.mois - 1), jour: 1)
+            l.jour = Jour.fin(duMois: max(1, fin.mois - 1), fin.annee)
+        case .unSoir:
+            l.debut = nil
+            l.jour = Jour(annee: fin.annee, mois: fin.mois, jour: 5)
+            (l.montant, l.tva) = (Montant(centimes: 124_850), Montant(centimes: 11_350))
+        }
+        return l
     }
 
     /// Chez ce fournisseur, le client sort d'abord le ticket de carte. Chez les autres, une facture par mois.

@@ -196,6 +196,58 @@ struct GestesTests {
         #expect(e.geste("primeurs")?.recus == 1 && e.geste("primeurs")?.etat == nil && e.aPrendreEncore == 16)
     }
 
+    // MARK: Le relevé et le ticket Z du mois
+
+    /// Le ticket Z d'un soir de décembre. Il porte le nom du client, jamais celui de la caisse.
+    private func soir(_ jour: Int) -> Cliche {
+        Cliche(fichier: Data("soir \(jour)".utf8), lecture: Lecture(
+            nature: .ticketZ, fournisseur: "Pizza Soleil", jour: Jour(annee: 2026, mois: 12, jour: jour), montant: Montant(centimes: 120_000 + jour)
+        ))
+    }
+
+    @Test func leReleveDUnAutreMoisPeutPartirQuandMeme() async throws {
+        let e = await ouvrir()
+        let novembre = Lecture(nature: .releve, fournisseur: "Banque des Lilas", debut: Jour(annee: 2026, mois: 11, jour: 1), jour: Jour(annee: 2026, mois: 11, jour: 30))
+        await photo(.papier("releve-12"), [Cliche(fichier: Data("novembre".utf8), lecture: novembre)], e)
+        #expect(e.prise.etape == .autreMois(novembre, "releve-12") && e.mois?.reste == 7)
+        await e.trancher("releve-12")
+        let deposes = await source.deposes.map(\.paiement)
+        #expect(deposes == ["releve-12"] && e.mois?.reste == 6)
+    }
+
+    @Test func lesTicketsDeChaqueSoirVontSurLeMemeMois() async throws {
+        let e = await ouvrir()
+        await photo(.papier("caisse-12"), [soir(5)], e)
+        #expect(e.prise.etape == .partiel(soir(5).lecture, "caisse-12"))
+        await e.trancher("caisse-12")
+        #expect(e.mois?.reste == 6 && e.neufs == 1 && e.enMorceaux != nil)
+        // Le suivant ne se discute plus.
+        appareil.devant = [soir(6)]
+        e.suivante()
+        await e.declencher()
+        let deposes = await source.deposes.map(\.paiement)
+        #expect(deposes == ["caisse-12", "caisse-12"] && e.mois?.reste == 6 && e.neufs == 0)
+    }
+
+    @Test func seulementUnTicketParJour() async throws {
+        let e = await ouvrir()
+        await e.expliquer("caisse-12", .tousLesJours)
+        #expect(e.lampe == .prise && e.prise.plusieurs && e.mois?.reste == 7)
+        appareil.devant = [soir(5), soir(6), soir(7)]
+        await e.declencher()
+        guard case .lus(let ids) = e.prise.etape else { throw Inattendu(e) }
+        #expect(ids.count == 3 && e.neufs == 1 && e.mois?.reste == 6)
+    }
+
+    /// Le robot lui montre où, et la ligne attend toujours son papier.
+    @Test func ouLeTrouverNeFermeRien() async throws {
+        let e = await ouvrir(), avant = e.messages.count
+        await e.expliquer("releve-12", .ouTrouver)
+        #expect(e.onglet == .questions && e.messages.count == avant + 2 && e.mois?.reste == 7)
+        let reponses = await source.reponses.count
+        #expect(reponses == 0)
+    }
+
     // MARK: Chacun chez soi
 
     @Test func changerDeSocieteNeMelangeRien() async throws {

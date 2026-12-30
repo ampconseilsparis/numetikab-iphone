@@ -30,6 +30,24 @@ public struct Jour: Hashable, Comparable, Sendable {
     /// Le nombre de jours de `autre` jusqu'à ce jour.
     public func depuis(_ autre: Jour) -> Int { rang - autre.rang }
 
+    /// Le même mois de la même année.
+    public func memeMois(_ autre: Jour) -> Bool { mois == autre.mois && annee == autre.annee }
+
+    /// Le dernier jour d'un mois : c'est la date d'un relevé.
+    public static func fin(duMois mois: Int, _ annee: Int) -> Jour? { (1...12).contains(mois) ? Jour(annee: annee, mois: mois, jour: longueur(mois, annee)) : nil }
+
+    /// Le 31 décembre au soir comme le 4 janvier, le dernier mois fini est décembre.
+    static func dernierMoisFini(le jour: Jour) -> Jour {
+        let ceMois = jour.jour >= longueur(jour.mois, jour.annee) - 2
+        return (ceMois ? fin(duMois: jour.mois, jour.annee) : jour.mois == 1 ? fin(duMois: 12, jour.annee - 1) : fin(duMois: jour.mois - 1, jour.annee)) ?? jour
+    }
+
+    /// Le mois d'une période : celui où tombent le plus de ses jours. « Du 5 novembre au 5 décembre », c'est novembre.
+    static func mois(de debut: Jour?, a fin: Jour) -> Jour {
+        guard let debut, !debut.memeMois(fin), fin.depuis(debut) < 45, longueur(debut.mois, debut.annee) - debut.jour >= fin.jour else { return fin }
+        return Self.fin(duMois: debut.mois, debut.annee) ?? fin
+    }
+
     // MARK: Écrire
 
     public static let moisEntiers = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"]
@@ -38,7 +56,8 @@ public struct Jour: Hashable, Comparable, Sendable {
     /// « décembre », avec un nombre de 1 à 12.
     public static func nom(duMois mois: Int) -> String { moisEntiers[max(1, min(12, mois)) - 1] }
 
-    private var numero: String { jour == 1 ? "1er" : String(jour) }
+    /// « 1er », « 4 »
+    var numero: String { jour == 1 ? "1er" : String(jour) }
     /// « 4 décembre »
     public var long: String { numero + Typo.fixe + Self.nom(duMois: mois) }
     /// « 4 déc. »
@@ -50,24 +69,38 @@ public struct Jour: Hashable, Comparable, Sendable {
 extension Jour {
     /// Lit « 08/07/26 », « 8.7.2026 », « 2026-07-08 », « 8 juillet 2026 », « 08 JUIL 26 », où qu'elle soit dans la ligne.
     public init?(lu ligne: String) {
+        guard let premier = Self.tous(dans: ligne).first else { return nil }
+        self = premier
+    }
+
+    /// Toutes les dates d'une ligne, de gauche à droite : « du 01/12/2026 au 31/12/2026 ».
+    static func tous(dans ligne: String) -> [Jour] {
         // « 14:12:07 » est une heure : on la soude pour ne pas y voir une date.
         let texte = String(ligne.simplifie.map { $0 == ":" ? "h" : $0 })
         let mots = texte.split { !($0.isLetter || $0.isNumber) }.map(String.init)
-        for i in mots.indices where i + 2 < mots.count {
-            let (a, b, c) = (mots[i], mots[i + 1], mots[i + 2])
-            guard let premier = Int(a.hasSuffix("er") ? String(a.dropLast(2)) : a), let dernier = Int(c) else { continue }
-            if let milieu = Int(b) {
-                if a.count == 4, c.count <= 2, let j = Jour(annee: premier, mois: milieu, jour: dernier) { self = j; return }
-                if a.count <= 2, b.count <= 2, c.count == 2 || c.count == 4,
-                   let j = Jour(annee: c.count == 2 ? 2000 + dernier : dernier, mois: milieu, jour: premier) { self = j; return }
-            } else if a.count <= 3, b.count >= 3, c.count == 2 || c.count == 4, let mois = Self.mois(nomme: b),
-                      let j = Jour(annee: c.count == 2 ? 2000 + dernier : dernier, mois: mois, jour: premier) {
-                self = j
-                return
-            }
+        var jours: [Jour] = [], i = 0
+        while i + 2 < mots.count {
+            let trouve = lire(mots[i], mots[i + 1], mots[i + 2])
+            if let trouve { jours.append(trouve) }
+            i += trouve == nil ? 1 : 3
         }
-        return nil
+        return jours
     }
+
+    private static func lire(_ a: String, _ b: String, _ c: String) -> Jour? {
+        guard let premier = lireNumero(a), let dernier = Int(c) else { return nil }
+        let annee = c.count == 2 ? 2000 + dernier : dernier
+        if let milieu = Int(b) {
+            if a.count == 4, c.count <= 2, let j = Jour(annee: premier, mois: milieu, jour: dernier) { return j }
+            guard a.count <= 2, b.count <= 2, c.count == 2 || c.count == 4 else { return nil }
+            return Jour(annee: annee, mois: milieu, jour: premier)
+        }
+        guard a.count <= 3, b.count >= 3, c.count == 2 || c.count == 4, let mois = Self.mois(nomme: b) else { return nil }
+        return Jour(annee: annee, mois: mois, jour: premier)
+    }
+
+    /// « 1er », « 04 »
+    static func lireNumero(_ mot: String) -> Int? { Int(mot.hasSuffix("er") ? String(mot.dropLast(2)) : mot) }
 
     /// « juil », « juillet », « dec » : le mois dont c'est le début, s'il n'y en a qu'un.
     static func mois(nomme mot: String) -> Int? {

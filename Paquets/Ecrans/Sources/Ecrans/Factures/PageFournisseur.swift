@@ -83,7 +83,10 @@ private struct LignePaiement: View {
         .padding(.vertical, 13)
     }
 
-    private var titre: String { paiement.jour?.long ?? Textes.Envoi.releve(mois.mois) }
+    private var titre: String {
+        if fournisseur.nature.duMois { return Textes.Envoi.duMois(fournisseur.nature, paiement.jour?.mois ?? mois.mois) }
+        return paiement.jour?.long ?? Textes.Factures.nom(fournisseur.nature)
+    }
 
     private func fait(_ icone: Icone, _ texte: String, _ couleur: Color) -> some View {
         HStack(spacing: 8) {

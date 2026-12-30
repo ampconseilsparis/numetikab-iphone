@@ -31,7 +31,11 @@ public enum Paroles {
     public static func fournisseur(_ f: Fournisseur) -> Parole {
         let n = f.manquants.count
         if n == 0, f.enRoute > 0 { return toutPris }
-        if f.nature == .releve { return Parole(t(n > 0 ? "Il me manque votre relevé." : "Votre relevé est là."), n > 0 ? .yeux() : .content) }
+        if f.nature.duMois {
+            let z = f.nature == .ticketZ, nom = z ? "ticket Z" : "relevé"
+            if n == 0 { return Parole(t("Votre \(nom) est là."), .content) }
+            return Parole(t(n > 1 ? "Il me manque \(n) \(z ? "tickets Z" : "relevés")." : "Il me manque votre \(nom)."))
+        }
         return switch n {
         case 2...: Parole(t("Il en manque \(n) chez \(f.nom)."))
         case 1: Parole(t(f.nature.estFeminin ? "Il n’en manque qu’une." : "Il n’en manque qu’un."))
@@ -93,7 +97,10 @@ public enum Paroles {
             let rapproches = papiers.allSatisfy { $0.etape == .rapprochee }
             return Parole(t(rapproches ? "\(papiers.count) papiers, \(papiers.count) paiements retrouvés." : "\(papiers.count) papiers lus d’un coup."), .content)
         }
-        if p.nature == .releve { return Parole(t("Votre relevé est complet."), .content) }
+        if p.nature == .releve { return Parole(t("C’est bien celui \(Textes.Factures.de(p.mois.mois))."), .content) }
+        if p.nature == .ticketZ {
+            return Parole(t(p.couvreUnMois ? "Vos ventes \(Textes.Factures.de(p.mois.mois))." : "Vos ventes du \(p.jour.long)."), p.montant.map(Visage.somme) ?? .content)
+        }
         return Parole(t("C’est bien \(p.nature.estFeminin ? "celle" : "celui") du \(p.jour.long)."), p.montant.map(Visage.somme) ?? .content)
     }
 
@@ -103,10 +110,22 @@ public enum Paroles {
         return Parole(t(p.nature.estFeminin ? "Elle est dans vos comptes." : "Il est dans vos comptes."), .content)
     }
 
-    public static func laquelle(_ n: Int) -> Parole {
-        Parole(t(n == 1 ? "Je ne suis pas sûr. C’est bien ça ?" : n == 2 ? "Deux paiements se ressemblent." : "Plusieurs paiements se ressemblent."), .yeux(.bas))
+    public static func laquelle(_ n: Int, _ nature: Nature) -> Parole {
+        Parole(t(n == 1 || nature.duMois ? "Je ne suis pas sûr. C’est \(n == 1 ? "bien ça" : "lequel") ?" : n == 2 ? "Deux paiements se ressemblent." : "Plusieurs paiements se ressemblent."), .yeux(.bas))
     }
     public static let inconnu = Parole(t("Je ne le vois pas dans la liste."), .yeux(.bas))
+    /// « C'est celui de novembre. Il me faut décembre. »
+    public static func autreMois(lu: Jour?, voulu: Jour?) -> Parole {
+        guard let lu, let voulu else { return inconnu }
+        let annee = lu.annee == voulu.annee ? "" : " \(lu.annee)"
+        return Parole(t("C’est celui \(Textes.Factures.de(lu.mois))\(annee). Il me faut \(Jour.nom(duMois: voulu.mois))."), .yeux(.bas))
+    }
+    /// Le ticket Z d'un soir, un relevé de quinzaine.
+    public static func partiel(_ l: Lecture) -> Parole {
+        guard let fin = l.jour else { return inconnu }
+        let debut = l.debut ?? fin, dit = debut == fin ? "C’est celui du \(fin.long)." : debut.jour > 5 ? "Il commence le \(debut.long)." : "Il s’arrête au \(fin.long)."
+        return Parole(t(dit + " Il me faut tout le mois."), .yeux(.bas))
+    }
     public static let dejaRecue = Parole(t("Je l’ai déjà, merci !"), .content)
     public static func refuse(_ r: Envoi.Refus) -> Parole {
         Parole(t(r == .illisible ? "Celle-ci, je n’arrive pas à la lire." : "Ce fichier ne passe pas."), .desole)

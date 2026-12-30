@@ -15,9 +15,9 @@ struct ReponseTests {
 
     @Test func leMoisSuitSesReponses() throws {
         var m = try Exemples.manque()
-        m.appliquer(dire(.explique(paiement: "verger-1", motif: .perdue)))
+        m.appliquer(dire(.explique(paiement: "four-1", motif: .perdue)))
         #expect(m.mois?.reste == 6 && m.mois?.expliques == 1)
-        m.appliquer(dire(.reprend(paiement: "verger-1")))
+        m.appliquer(dire(.reprend(paiement: "four-1")))
         #expect(m.mois?.reste == 7)
         m.appliquer(dire(.question(id: "virement-600", choix: "Un achat")))
         m.appliquer(dire(.question(id: "une-autre", choix: "Un salaire")))
@@ -29,12 +29,12 @@ struct ReponseTests {
     /// Il a dit « je ne l'ai pas », et le papier est arrivé entre-temps.
     @Test func unPapierRecuLEmporte() throws {
         var m = try Exemples.manque()
-        m.mois?.noter(.recu(papier: "p"), pour: "verger-1")
+        m.mois?.noter(.recu(papier: "p"), pour: "four-1")
         m.bilan?.noter(.recu, pour: "loyer")
-        for r in [Reponse.Quoi.explique(paiement: "verger-1", motif: .perdue), .reprend(paiement: "verger-1"), .geste(id: "loyer", etat: .demande)] { m.appliquer(dire(r)) }
-        m.attendre("e", depot(paiement: "verger-1"))
-        m.recevoir(.papier(papier("t")), depot(.ticketCarte, paiement: "verger-1"))
-        #expect(m.mois?.fournisseurs.flatMap(\.paiements).first { $0.id == "verger-1" }?.etat == .recu(papier: "p"))
+        for r in [Reponse.Quoi.explique(paiement: "four-1", motif: .perdue), .reprend(paiement: "four-1"), .geste(id: "loyer", etat: .demande)] { m.appliquer(dire(r)) }
+        m.attendre("e", depot(paiement: "four-1"))
+        m.recevoir(.papier(papier("t")), depot(.ticketCarte, paiement: "four-1"))
+        #expect(m.mois?.fournisseurs.flatMap(\.paiements).first { $0.id == "four-1" }?.etat == .recu(papier: "p"))
         #expect(m.bilan?.gestes.first { $0.id == "loyer" }?.etat == .recu)
     }
 
@@ -100,7 +100,7 @@ struct ReponseTests {
         let avant = m.bilan!.pourcentage
         m.attendre("e1", depot(paiement: "froid-1"))
         #expect(m.mois?.reste == 6 && m.mois?.recus == 29 && m.mois?.enRoute == 1)
-        for id in ["primeurs-1", "primeurs-2", "primeurs-3", "four-1", "verger-1", "releve-12"] { m.attendre("e-" + id, depot(paiement: id)) }
+        for id in ["primeurs-1", "primeurs-2", "primeurs-3", "four-1", "caisse-12", "releve-12"] { m.attendre("e-" + id, depot(paiement: id)) }
         m.mois?.question?.reponse = "Un achat"
         #expect(m.mois?.reste == 0 && m.mois?.fini == false)
 

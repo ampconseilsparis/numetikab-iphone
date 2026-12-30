@@ -70,6 +70,10 @@ struct Prise: Hashable {
         /// Plusieurs paiements possibles.
         case doute(Lecture, [Paiement.ID])
         case inconnu(Lecture)
+        /// Le bon papier, mais celui d'un autre mois.
+        case autreMois(Lecture, Paiement.ID)
+        /// Le bon mois, mais un morceau seulement : le ticket Z d'un soir, un relevé de quinzaine.
+        case partiel(Lecture, Paiement.ID)
         /// La facture d'un geste de l'année.
         case bonne(Lecture)
         /// Gardés sur l'iPhone : ils partiront tout seuls.
@@ -91,4 +95,6 @@ struct Prise: Hashable {
     var sujet: Sujet?
     /// Combien, dans un lot, sont à refaire.
     var refaire = 0
+    /// Photographié, ou choisi dans les fichiers de l'iPhone : le suivant se prend de la même façon.
+    var origine = Papier.Origine.photo
 }

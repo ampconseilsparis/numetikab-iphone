@@ -46,7 +46,7 @@ struct TitreLu: View {
             } droite: {
                 if let montant { Text(montant).font(.titre(20.5)).foregroundStyle(Color.encre).monospacedDigit() }
             }
-            Text(Typo.afficher(sous)).texte(15, .regular, .encreDouce).contentTransition(.opacity)
+            if !sous.isEmpty { Text(Typo.afficher(sous)).texte(15, .regular, .encreDouce).contentTransition(.opacity) }
         }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)

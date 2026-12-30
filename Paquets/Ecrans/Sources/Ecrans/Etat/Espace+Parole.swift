@@ -117,7 +117,9 @@ extension Espace {
             if lus.count == 1, !aSaPlace(lus[0]) { return Paroles.papier(lus[0]) }
             return Paroles.lus(lus)
         case .carte(_, let force): return force ? Paroles.mefiance : Paroles.ticketCarte
-        case .doute(_, let choix): return Paroles.laquelle(choix.count)
+        case .doute(let l, let choix): return Paroles.laquelle(choix.count, l.nature)
+        case .autreMois(let l, let p): return Paroles.autreMois(lu: l.mois, voulu: fournisseur(de: p)?.1.jour)
+        case .partiel(let l, _): return Paroles.partiel(l)
         case .inconnu: return Paroles.inconnu
         case .bonne(let l): return parole(recu: l.nature)
         case .garde(let n): return Paroles.garde(n, reseau: reseau)
@@ -137,7 +139,7 @@ extension Espace {
     }
 
     /// Son paiement est retrouvé. Sinon, le robot dit seulement qu'il s'en occupe.
-    private func aSaPlace(_ p: Papier) -> Bool { p.nature == .releve || p.reglement != nil }
+    private func aSaPlace(_ p: Papier) -> Bool { p.nature.duMois || p.reglement != nil }
 
     /// Ce que le client s'apprête à poser devant l'appareil : « Posez-la », « Posez-le ».
     var natureVisee: Nature {
@@ -157,7 +159,7 @@ extension Espace {
         if let lampe {
             guard lampe == .prise else { return .verte }
             return switch prise.etape {
-            case .vise, .carte, .doute, .inconnu, .refus, .coupe: .jaune
+            case .vise, .carte, .doute, .inconnu, .autreMois, .partiel, .refus, .coupe: .jaune
             case .lus, .bonne: prise.refaire > 0 ? .jaune : .verte
             case .net, .lit, .garde, .deja: .verte
             }

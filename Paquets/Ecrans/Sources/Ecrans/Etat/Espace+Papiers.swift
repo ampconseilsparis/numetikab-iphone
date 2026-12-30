@@ -25,9 +25,15 @@ extension Espace {
 
     /// Combien il reste à prendre ici : dans le mois, ou pour ce geste de l'année.
     var aPrendreEncore: Int {
-        if case .papier = prise.but { return mois?.reste ?? 0 }
+        if case .papier = prise.but { return max(enMorceaux == nil ? 0 : 1, mois?.reste ?? 0) }
         guard let g = gesteVise, !g.suffitDUn, g.etat != .recu else { return 0 }
         return g.aTrouver
+    }
+
+    /// Le papier qui vient de partir n'est qu'un morceau de son mois : la suite se prend dans la foulée.
+    var enMorceaux: Papier? {
+        guard case .lus(let ids) = prise.etape, let p = ids.last.flatMap(papier), p.nature.duMois, !p.couvreUnMois else { return nil }
+        return p
     }
 
     /// Un ou plusieurs papiers sous la lampe.
@@ -97,12 +103,20 @@ extension Espace {
     /// Choisir dans l'iPhone, au lieu de photographier.
     func choisir(_ quoi: Selecteur, pour but: Prise.But) {
         commencer(but)
+        prise.origine = quoi == .photos ? .photo : .fichier
         montrer(nil)
-        guard let deja = appareil.echantillon(sujet, origine: quoi == .photos ? .photo : .fichier) else {
+        guard let deja = appareil.echantillon(sujet, origine: prise.origine) else {
             selecteur = quoi
             return
         }
         Task { await recevoirChoix(deja) }
+    }
+
+    /// Un autre fichier, à la place de celui-ci ou à sa suite. La lampe s'éteint d'abord : l'iPhone montre les siens par-dessus.
+    func autreFichier() {
+        let but = prise.but
+        eteindre()
+        choisir(.fichiers, pour: but)
     }
 
     /// Les fichiers que l'iPhone vient de rendre. Les ouvrir peut prendre un moment : la lampe s'allume d'abord.
@@ -170,13 +184,13 @@ extension Espace {
         var liste = mois?.fournisseurs ?? []
         var pieces = lettres.map { Piece($0, genre: .courrier) }
         for c in papiers {
-            guard case .sur(let p) = Rapprochement.chercher(c.lecture, dans: liste) else {
-                pieces.append(Piece(c))
-                continue
+            switch Rapprochement.chercher(c.lecture, dans: liste) {
+            case .sur(let p), .partiel(let p):
+                pieces.append(Piece(c, paiement: p))
+                // Deux factures ne vont pas sur le même paiement. Les tickets Z de chaque soir, si : ils font le mois ensemble.
+                if !c.lecture.nature.duMois { for i in liste.indices { liste[i].paiements.removeAll { $0.id == p } } }
+            case .aConfirmer, .autreMois, .inconnu: pieces.append(Piece(c))
             }
-            pieces.append(Piece(c, paiement: p))
-            // Deux photos ne vont pas sur le même paiement.
-            for i in liste.indices { liste[i].paiements.removeAll { $0.id == p } }
         }
         await deposer(pieces)
     }
@@ -191,6 +205,14 @@ extension Espace {
             // La ligne qu'il a touchée passe devant.
             let touchee = [ligneTouchee].compactMap { $0 }
             douter(c, Array((touchee + choix.filter { !touchee.contains($0) }).prefix(4)))
+        case .autreMois(let choix):
+            enMain = c
+            passer(.autreMois(c.lecture, choix.first { $0 == ligneTouchee } ?? choix[0]))
+        case .partiel(let p):
+            // « Je n'ai que ceux de chaque jour » : il l'a déjà dit, on ne le lui redemande pas.
+            if prise.plusieurs { return await deposer([Piece(c, paiement: p)]) }
+            enMain = c
+            passer(.partiel(c.lecture, p))
         case .inconnu:
             if let touchee = ligneTouchee { return douter(c, [touchee]) }
             enMain = c
@@ -224,14 +246,15 @@ extension Espace {
     }
 
     private func deposer(_ pieces: [Piece], geste: Geste.ID? = nil) async {
-        let id = prise.id, parti = await envoyer(pieces, geste: geste)
+        let id = prise.id, avant = mois?.reste ?? 0, parti = await envoyer(pieces, geste: geste)
         // Fermée entre-temps : c'est parti quand même, il le verra dans sa liste.
         guard estLa(id) else { return }
         prise.refaire += parti.refus.count
         let recus = parti.recus.compactMap { $0.recu.papier?.id }
         guard !recus.isEmpty else { return conclure(parti) }
         if geste == nil {
-            neufs = recus.count
+            // Ce qui avance sur la rampe : un ticket de plus pour le même mois n'en fait pas un nouveau.
+            neufs = max(0, avant - (mois?.reste ?? 0))
             passer(.lus(recus), reussi: true)
         } else {
             passer(.bonne(pieces[0].cliche.lecture), reussi: true)
@@ -245,10 +268,15 @@ extension Espace {
         passer(.deja)
     }
 
-    /// « Photo suivante » : le papier suivant de la liste, ou la facture suivante du même geste.
+    /// « Photo suivante » : le papier suivant de la liste, la facture suivante du même geste, ou le ticket du soir suivant.
     func suivante() {
-        let geste = gesteVise?.id, essai = essaiPhoto
-        withAnimation(mouvement(.glisse)) { commencer(geste.map { Prise.But.geste($0) } ?? .papier(nil)) }
+        let geste = gesteVise?.id, essai = essaiPhoto, morceau = enMorceaux, plusieurs = prise.plusieurs
+        if morceau != nil, prise.origine == .fichier { return autreFichier() }
+        let ligne = morceau.flatMap { m in mois?.fournisseurs.flatMap(\.paiements).first { $0.etat == .recu(papier: m.id) }?.id }
+        withAnimation(mouvement(.glisse)) {
+            commencer(geste.map { Prise.But.geste($0) } ?? .papier(ligne))
+            if morceau != nil { prise.plusieurs = plusieurs }
+        }
         if geste != nil { essaiPhoto = max(essaiPhoto, essai + 1) }
         viser()
     }
@@ -307,7 +335,14 @@ extension Espace {
 
     func expliquer(_ paiement: Paiement.ID, _ motif: Motif) async {
         guard let (f, p) = fournisseur(de: paiement) else { return }
-        if motif == .dejaEnvoyee { return await retrouver(paiement, f) }
+        switch motif {
+        case .dejaEnvoyee: return await retrouver(paiement, f)
+        case .ouTrouver: return await montrerOu(f, p)
+        case .tousLesJours:
+            photographier(.papier(paiement))
+            return basculerPlusieurs()
+        default: break
+        }
         withAnimation(mouvement(.glisse)) {
             panneau = nil
             repondre(.explique(paiement: paiement, motif: motif))
@@ -319,6 +354,14 @@ extension Espace {
             dire(Paroles.merci)
         }
         refermerFicheReglee()
+    }
+
+    /// « Me montrer » : la question part toute seule chez le robot. La ligne, elle, attend toujours son papier.
+    private func montrerOu(_ f: Fournisseur, _ p: Paiement) async {
+        let quel = p.jour?.mois ?? mois?.mois ?? aujourdhui.mois
+        montrer(nil)
+        withAnimation(mouvement(.glisse)) { onglet = .questions }
+        await demander(Textes.Questions.ouTrouver(f.nature, quel, chez: f.nature == .releve ? f.nom : nil))
     }
 
     private func retrouver(_ paiement: Paiement.ID, _ f: Fournisseur) async {

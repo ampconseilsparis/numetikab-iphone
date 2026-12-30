@@ -19,6 +19,8 @@ struct ScenePhoto: View {
                 case .carte(let l, let force): PanneauTicketCarte(espace: espace, lecture: l, force: force)
                 case .doute(let l, let choix): PanneauDoute(espace: espace, lecture: l, choix: choix)
                 case .inconnu(let l): PanneauInconnu(espace: espace, lecture: l)
+                case .autreMois(let l, let p): PanneauPasLeBon(espace: espace, lecture: l, paiement: p)
+                case .partiel(let l, let p): PanneauPasLeBon(espace: espace, lecture: l, paiement: p, partiel: true)
                 case .bonne(let l): PanneauBonne(espace: espace, lecture: l)
                 case .garde(let n): PanneauGarde(espace: espace, combien: n)
                 case .deja: PanneauDeja(espace: espace)
@@ -70,7 +72,8 @@ struct ScenePhoto: View {
     /// Plusieurs papiers d'un coup, s'il en reste au moins deux.
     private var peutPlusieurs: Bool {
         if case .papier = espace.prise.but, espace.mois == nil { return true }
-        return espace.aPrendreEncore > 1
+        // Un ticket Z par soir : il y en a toujours plusieurs.
+        return espace.natureVisee == .ticketZ || espace.aPrendreEncore > 1
     }
 }
 
@@ -104,7 +107,9 @@ private struct PanneauLus: View {
                 if papiers.count == 1 {
                     TitreLu(nom: p.fournisseur, montant: p.montant?.complet, sous: sous(p))
                 } else {
-                    TitreLu(nom: Textes.Envoi.papiers(papiers.count), montant: total(\.montant).complet, sous: Textes.Envoi.baisse(total(\.tva)))
+                    // Les ventes de la caisse ne s'ajoutent pas aux achats.
+                    let achats = papiers.filter { $0.sens == .achat }, comptes = achats.isEmpty ? papiers : achats
+                    TitreLu(nom: Textes.Envoi.papiers(papiers.count), montant: total(\.montant, comptes)?.complet, sous: total(\.tva, achats).map(Textes.Envoi.baisse) ?? "")
                 }
                 Trajet(papiers, aujourdhui: espace.aujourdhui).padding(.top, 12)
             }
@@ -114,11 +119,14 @@ private struct PanneauLus: View {
         }
     }
 
-    private func total(_ quoi: KeyPath<Papier, Montant?>) -> Montant { papiers.compactMap { $0[keyPath: quoi] }.reduce(.zero, +) }
+    private func total(_ quoi: KeyPath<Papier, Montant?>, _ lesquels: [Papier]) -> Montant? {
+        let sommes = lesquels.compactMap { $0[keyPath: quoi] }
+        return sommes.isEmpty ? nil : sommes.reduce(.zero, +)
+    }
 
     private func sous(_ p: Papier) -> String {
-        if p.nature == .releve { return Textes.Envoi.releveComplet(p.jour.mois, fin: p.jour.jour) }
-        return p.tva.map(Textes.Envoi.baisse) ?? Textes.Envoi.description(p)
+        if p.nature.duMois { return Textes.Envoi.periode(p.nature, p.debut, p.jour) }
+        return p.sens == .achat ? p.tva.map(Textes.Envoi.baisse) ?? Textes.Envoi.description(p) : Textes.Envoi.description(p)
     }
 }
 
@@ -207,7 +215,7 @@ private struct Suite: View {
         } else if espace.aPrendreEncore > 0 {
             CoteACote {
                 Button(Textes.Envoi.terminer) { espace.terminerGeste() }.buttonStyle(BoutonSecond())
-                Button(Textes.Envoi.suivante) { espace.suivante() }.buttonStyle(BoutonPrincipal())
+                Button(espace.enMorceaux != nil && espace.prise.origine == .fichier ? Textes.Envoi.fichierSuivant : Textes.Envoi.suivante) { espace.suivante() }.buttonStyle(BoutonPrincipal())
             }
         } else {
             Button(fin) { espace.terminerGeste() }.buttonStyle(BoutonPrincipal())
@@ -303,15 +311,17 @@ private struct PanneauDoute: View {
     let choix: [Paiement.ID]
 
     var body: some View {
+        // La ligne qu'il a touchée en dit plus que ce qui se lit mal sur le papier.
+        let nature = choix.first.flatMap { espace.fournisseur(de: $0)?.0.nature } ?? lecture.nature
         PanneauBas {
-            TitrePanneau(Textes.Envoi.laquelle(choix.count, lecture.nature)).padding(.bottom, 6)
+            TitrePanneau(Textes.Envoi.laquelle(choix.count, nature)).padding(.bottom, 6)
             ForEach(choix, id: \.self) { id in
                 if let (f, p) = espace.fournisseur(de: id) {
                     if id != choix.first { Trait() }
                     Button { Task { await espace.trancher(id) } } label: {
                         HStack(spacing: 12) {
                             DeuxBouts {
-                                NomEtSous(nom: f.nom, sous: Textes.Envoi.paye(p))
+                                NomEtSous(nom: f.nom, sous: Textes.Envoi.choix(f, p))
                             } droite: {
                                 if let m = p.montant { Text(m.complet).texte(16, .semibold, .encre).monospacedDigit() }
                             }
@@ -325,6 +335,39 @@ private struct PanneauDoute: View {
             }
         } boutons: {
             Button(Textes.Envoi.aucune(choix.count, lecture.nature)) { Task { await espace.trancher(nil) } }.buttonStyle(BoutonSecond(large: true))
+        }
+    }
+}
+
+/// Le relevé d'un autre mois, ou un morceau seulement : il peut quand même partir.
+private struct PanneauPasLeBon: View {
+    let espace: Espace
+    let lecture: Lecture
+    let paiement: Paiement.ID
+    var partiel = false
+
+    var body: some View {
+        let voulu = espace.fournisseur(de: paiement)
+        PanneauBas {
+            TitreLu(nom: voulu?.0.nom ?? Textes.Factures.nom(lecture.nature), montant: lecture.montant?.complet,
+                    sous: lecture.jour.map { Textes.Envoi.periode(lecture.nature, lecture.debut, $0) } ?? Textes.Factures.nom(lecture.nature))
+        } boutons: {
+            VStack(spacing: 9) {
+                Group {
+                    if espace.quitter != nil {
+                        Button(Textes.fermer) { espace.eteindre() }
+                    } else if espace.prise.origine == .fichier {
+                        Button(Textes.Envoi.autreFichier) { espace.autreFichier() }
+                    } else {
+                        Button(Textes.Envoi.reprendre) { espace.reprendrePhoto() }
+                    }
+                }
+                .buttonStyle(BoutonPrincipal())
+                Button(partiel ? Textes.Envoi.enMorceaux(lecture.nature) : Textes.Envoi.malgreTout(voulu?.1.jour?.mois ?? espace.aujourdhui.mois)) {
+                    Task { await espace.trancher(paiement) }
+                }
+                .buttonStyle(BoutonSecond(large: true))
+            }
         }
     }
 }

@@ -8,6 +8,8 @@ public struct Accueil: Codable, Hashable, Sendable {
     /// La dernière fois que le cabinet a refait la liste de ce qui manque.
     public var verifie: Moment
     public var rappel: Rappel
+    /// Le cabinet sait joindre cet iPhone : c'est lui qui envoie les rappels. Sinon, l'iPhone les pose lui-même.
+    public var previent: Bool?
     /// Le jour où cet iPhone est entré pour la première fois.
     public var ouvertLe: Jour?
 }
@@ -41,12 +43,12 @@ public struct Societe: Codable, Hashable, Sendable, Identifiable {
 }
 
 public enum Rappel: String, Codable, Hashable, Sendable, CaseIterable {
-    case lundi, dimanche, premier, jamais
+    case lundi, dimanche, mensuel, jamais
 
     /// L'heure du message, en dehors du service. Vide pour qui n'en veut pas.
     public var heure: Int? {
         switch self {
-        case .lundi, .premier: 15
+        case .lundi, .mensuel: 15
         case .dimanche: 20
         case .jamais: nil
         }
@@ -114,8 +116,12 @@ public enum Nature: String, Codable, Hashable, Sendable {
     case facture, ticket, releve, devis, courrier
     /// Le ticket du terminal de carte : il prouve le paiement, pas l'achat.
     case ticketCarte = "ticket_carte"
+    /// Le total de la caisse, pour tout un mois ou pour un seul soir.
+    case ticketZ = "ticket_z"
 
     public var estFeminin: Bool { self == .facture }
+    /// Il couvre tout un mois, sans paiement en face : l'application le demande chaque mois.
+    public var duMois: Bool { self == .releve || self == .ticketZ }
 }
 
 /// Les papiers du mois, pour la TVA.
@@ -126,6 +132,8 @@ public struct MoisEnCours: Codable, Hashable, Sendable {
     public var attendus: Int
     public var sansVous: Int
     public var tvaLe: Jour?
+    /// Le jour où l'application demandera les relevés et les tickets Z du mois suivant.
+    public var prochaineDemande: Jour?
     public var fournisseurs: [Fournisseur]
     public var question: Question?
     public var sources: [Arrivage]
@@ -144,7 +152,7 @@ public struct Fournisseur: Codable, Hashable, Sendable, Identifiable {
 
 public struct Paiement: Codable, Hashable, Sendable, Identifiable {
     public var id: String
-    /// Vide pour un relevé de banque, qui couvre tout le mois.
+    /// Pour un relevé de banque ou un ticket Z : le dernier jour du mois qu'il couvre.
     public var jour: Jour?
     public var montant: Montant?
     /// « par carte », « par virement »
@@ -196,15 +204,22 @@ public enum Motif: String, Codable, Hashable, Sendable, CaseIterable {
     case pasEncoreSorti = "pas_encore_sorti"
     case compteFerme = "compte_ferme"
     case sansReleve = "sans_releve"
+    // Pour le ticket Z de la caisse
+    case tousLesJours = "tous_les_jours"
+    case sansCaisse = "sans_caisse"
+    case sansTicketZ = "sans_ticket_z"
 
     /// Les réponses proposées, dans l'ordre où elles se présentent le plus souvent.
     public static func proposes(pour nature: Nature) -> [Motif] {
-        nature == .releve ? [.dejaEnvoyee, .ouTrouver, .pasEncoreSorti, .compteFerme, .sansReleve]
-            : [.dejaEnvoyee, .perdue, .personnelle, .remboursement, .inconnue, .sansFacture]
+        switch nature {
+        case .releve: [.dejaEnvoyee, .ouTrouver, .pasEncoreSorti, .compteFerme, .sansReleve]
+        case .ticketZ: [.dejaEnvoyee, .ouTrouver, .tousLesJours, .sansCaisse, .sansTicketZ]
+        default: [.dejaEnvoyee, .perdue, .personnelle, .remboursement, .inconnue, .sansFacture]
+        }
     }
 
     /// Une réponse qui se paie : elle demande d'avoir lu l'avertissement.
-    public var passeOutre: Bool { self == .sansFacture || self == .sansReleve }
+    public var passeOutre: Bool { [.sansFacture, .sansReleve, .sansTicketZ].contains(self) }
 }
 
 /// Un paiement que le cabinet ne sait pas classer.
@@ -295,6 +310,8 @@ public struct Papier: Codable, Hashable, Sendable, Identifiable {
     public var id: String
     public var fournisseur: String
     public var nature: Nature
+    /// Le début de la période, pour un relevé ou un ticket Z. `jour` en est la fin.
+    public var debut: Jour?
     public var jour: Jour
     public var montant: Montant?
     public var tva: Montant?
@@ -318,12 +335,13 @@ public struct Papier: Codable, Hashable, Sendable, Identifiable {
     public var arrivee: Jour { suivi.first?.quand?.jour ?? jour }
 
     public init(
-        id: String, fournisseur: String, nature: Nature, jour: Jour, montant: Montant? = nil, tva: Montant? = nil, origine: Origine, sens: Sens = .achat,
-        suivi: [Suivi], prevuLe: Jour? = nil, comptee: String? = nil, reglement: String? = nil, reglementNom: String? = nil, etat: String? = nil, dit: Parole? = nil
+        id: String, fournisseur: String, nature: Nature, debut: Jour? = nil, jour: Jour, montant: Montant? = nil, tva: Montant? = nil, origine: Origine,
+        sens: Sens = .achat, suivi: [Suivi], prevuLe: Jour? = nil, comptee: String? = nil, reglement: String? = nil, reglementNom: String? = nil, etat: String? = nil, dit: Parole? = nil
     ) {
         self.id = id
         self.fournisseur = fournisseur
         self.nature = nature
+        self.debut = debut
         self.jour = jour
         self.montant = montant
         self.tva = tva

@@ -22,7 +22,7 @@ struct RapprochementTests {
         // Le montant est bon, mais le papier a plus de deux mois et le nom est autre.
         #expect(Rapprochement.chercher(papier("Autre maison", 28_417, "01/06/2026"), dans: l) == .aConfirmer(["froid-1"]))
         // Un ticket avec un pourboire : même fournisseur, même jour, montant voisin.
-        #expect(Rapprochement.chercher(papier("Le Verger", 6_200, "19/12/2026", nature: .ticket), dans: l) == .aConfirmer(["verger-1"]))
+        #expect(Rapprochement.chercher(papier("Froid Express", 28_000, "12/12/2026", nature: .ticket), dans: l) == .aConfirmer(["froid-1"]))
     }
 
     @Test func deuxFoisLeMemeMontant() {
@@ -65,6 +65,58 @@ struct RapprochementTests {
         l.append(Fournisseur(id: "autre", nom: "Banque du Port", nature: .releve, ou: "", paiements: [Paiement(id: "releve-port")]))
         #expect(Rapprochement.chercher(papier("Banque du Port", nil, nature: .releve), dans: l) == .sur("releve-port"))
         #expect(Rapprochement.chercher(papier(nil, nil, nature: .releve), dans: l) == .aConfirmer(["releve-12", "releve-port"]))
+        // Une banque dont on n'a jamais entendu parler : le client confirme.
+        #expect(Rapprochement.chercher(papier("Crédit du Canal", nil, "31/12/2026", nature: .releve), dans: try liste()) == .aConfirmer(["releve-12"]))
+    }
+
+    // MARK: Chaque mois, le relevé et le ticket Z
+
+    private func mois(_ nature: Nature, _ nom: String, _ mois: [Int]) -> Fournisseur {
+        Fournisseur(id: nom, nom: nom, nature: nature, ou: "", paiements: mois.map { Paiement(id: "\(nom)-\($0)", jour: Jour.fin(duMois: $0, 2026)) })
+    }
+
+    private func couvre(_ nature: Nature, _ debut: String?, _ fin: String, _ nom: String? = nil) -> Lecture {
+        Lecture(nature: nature, fournisseur: nom, debut: debut.flatMap { Jour(lu: $0) }, jour: Jour(lu: fin))
+    }
+
+    @Test func chacunSonMois() {
+        let l = [mois(.releve, "Lilas", [10, 11, 12]), mois(.releve, "Port", [12]), mois(.ticketZ, "Caisse", [11, 12])]
+        #expect(Rapprochement.chercher(couvre(.releve, "01/11/2026", "30/11/2026", "Banque Lilas"), dans: l) == .sur("Lilas-11"))
+        // Du 5 au 5, c'est le premier des deux mois.
+        #expect(Rapprochement.chercher(couvre(.releve, "05/10/2026", "05/11/2026", "Lilas"), dans: l) == .sur("Lilas-10"))
+        // Le nom ne se lit pas : deux banques attendent décembre, une seule attend novembre.
+        #expect(Rapprochement.chercher(couvre(.releve, nil, "31/12/2026"), dans: l) == .aConfirmer(["Lilas-12", "Port-12"]))
+        #expect(Rapprochement.chercher(couvre(.releve, nil, "30/11/2026"), dans: l) == .sur("Lilas-11"))
+        // Un ticket Z porte le nom du client : il ne sert à rien, le mois suffit.
+        #expect(Rapprochement.chercher(couvre(.ticketZ, "01/12/2026", "31/12/2026", "Pizza Soleil"), dans: l) == .sur("Caisse-12"))
+    }
+
+    @Test func leBonPapierDuMauvaisMois() {
+        let l = [mois(.releve, "Lilas", [12]), mois(.ticketZ, "Caisse", [12])]
+        #expect(Rapprochement.chercher(couvre(.releve, "01/11/2026", "30/11/2026", "Lilas"), dans: l) == .autreMois(["Lilas-12"]))
+        #expect(Rapprochement.chercher(couvre(.ticketZ, "01/12/2025", "31/12/2025"), dans: l) == .autreMois(["Caisse-12"]))
+        #expect(Rapprochement.chercher(couvre(.releve, "01/11/2026", "30/11/2026"), dans: [mois(.ticketZ, "Caisse", [12])]) == .inconnu)
+    }
+
+    /// Un ticket Z par soir : le premier se vérifie, les autres le rejoignent.
+    @Test func leMoisEnMorceaux() {
+        var l = [mois(.ticketZ, "Caisse", [12])]
+        #expect(Rapprochement.chercher(couvre(.ticketZ, nil, "05/12/2026"), dans: l) == .partiel("Caisse-12"))
+        #expect(Rapprochement.chercher(couvre(.releve, "01/12/2026", "15/12/2026"), dans: [mois(.releve, "Lilas", [12])]) == .partiel("Lilas-12"))
+        for etat in [EtatPaiement.recu(papier: "p"), .attend(envoi: "e")] {
+            l[0].paiements[0].etat = etat
+            #expect(Rapprochement.chercher(couvre(.ticketZ, nil, "06/12/2026"), dans: l) == .sur("Caisse-12"))
+            #expect(Rapprochement.chercher(couvre(.ticketZ, "01/12/2026", "31/12/2026"), dans: l) == .inconnu)
+        }
+    }
+
+    /// Perdue hier, retrouvée aujourd'hui.
+    @Test func laFactureRetrouvee() throws {
+        var m = try Exemples.mois()
+        m.noter(.explique(.perdue), pour: "froid-1")
+        #expect(Rapprochement.chercher(papier("Froid Express", 28_417, "12/12/2026"), dans: m.fournisseurs) == .sur("froid-1"))
+        m.noter(.explique(.pasEncoreSorti), pour: "releve-12")
+        #expect(Rapprochement.chercher(couvre(.releve, "01/12/2026", "31/12/2026", "Banque des Lilas"), dans: m.fournisseurs) == .sur("releve-12"))
     }
 
     @Test func unPapierDejaRecuNeSePrendPasDeuxFois() throws {

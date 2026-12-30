@@ -99,12 +99,13 @@
     "dit": { "dit": "Télécom Belleville l’a prise deux fois.", "visage": "calcul", "montant": "42 €" }
   },
   {
-    "id": "caisse-1231",
-    "fournisseur": "Votre caisse",
+    "id": "terminal-1231",
+    "fournisseur": "Votre terminal de carte",
     "nature": "releve",
+    "debut": "2026-12-01",
     "jour": "2026-12-31",
-    "montant": 3231980,
-    "origine": "caisse",
+    "montant": 2418000,
+    "origine": "mail",
     "sens": "vente",
     "suivi": [
       { "quand": "2027-01-01T04:00" },
@@ -112,11 +113,10 @@
       { "quand": "2027-01-01T04:02" },
       { "quand": "2027-01-04T06:00" }
     ],
-    "tva": 293816,
-    "comptee": "Ventes sur place",
+    "comptee": "Encaissements par carte",
     "reglement_nom": "Encaissée",
-    "reglement": "cartes et espèces de décembre",
-    "dit": { "dit": "Vos ventes de décembre, en caisse.", "visage": "calcul", "montant": "32 320 €" }
+    "reglement": "au fil du mois de décembre",
+    "dit": { "dit": "Vos ventes par carte de décembre.", "visage": "calcul", "montant": "24 180 €" }
   },
   {
     "id": "vite-1231",

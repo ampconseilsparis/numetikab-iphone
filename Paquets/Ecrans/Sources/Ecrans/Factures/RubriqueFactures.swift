@@ -36,9 +36,10 @@ private struct AEnvoyer: View {
     var body: some View {
         if let mois = espace.mois {
             if mois.reste > 0 {
-                Lignes(mois.aEnvoyer) { f in
-                    LigneFournisseur(fournisseur: f, mois: mois.mois) { espace.ouvrir(.fournisseur(f.id)) }
-                }
+                // Un titre seulement s'il y a les deux : seule, la liste parle d'elle-même.
+                let duMois = mois.duMois, achats = mois.achats, lesDeux = !duMois.isEmpty && !achats.isEmpty
+                if !duMois.isEmpty { groupe(lesDeux ? Textes.Factures.chaqueMois : nil, duMois, mois.mois) }
+                if !achats.isEmpty { groupe(lesDeux ? Textes.Factures.vosAchats : nil, achats, mois.mois) }
             } else if mois.fini {
                 CarteSuite(mois: mois, collaborateur: espace.collaborateur)
             }
@@ -54,6 +55,13 @@ private struct AEnvoyer: View {
         } else if espace.etat == .pret {
             CarteVide(titre: Textes.Factures.videTitre, texte: Textes.Factures.vide(espace.collaborateur))
             if let bilan = espace.bilan { CarteBilan(bilan: bilan) { espace.ouvrir(.annee) } }
+        }
+    }
+
+    @ViewBuilder private func groupe(_ titre: String?, _ lignes: [Fournisseur], _ mois: Int) -> some View {
+        if let titre { TitreGroupe(titre).padding(.top, 2).padding(.bottom, -5) }
+        Lignes(lignes) { f in
+            LigneFournisseur(fournisseur: f, mois: mois) { espace.ouvrir(.fournisseur(f.id)) }
         }
     }
 
@@ -131,6 +139,7 @@ private struct CarteSuite: View {
                 Text(Textes.Factures.suite(collaborateur)).font(.titre(18.5)).foregroundStyle(Color.encre)
                 Text(mois.tvaLe.map { Textes.Factures.tva(mois: mois.mois, le: $0) } ?? Textes.Factures.complet(mois: mois.mois))
                     .texte(15.5, .regular, .encreDouce).lineSpacing(3)
+                if let suite = Textes.Factures.prochaine(mois) { Text(suite).texte(15.5, .regular, .encreDouce).lineSpacing(3).padding(.top, 4) }
             }
             .padding(18)
         }

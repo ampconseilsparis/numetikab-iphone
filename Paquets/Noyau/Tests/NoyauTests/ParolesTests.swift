@@ -9,7 +9,7 @@ struct ParolesTests {
         #expect(net(Paroles.mois(m, prenom: "Nadia")) == "Il me manque 7 papiers pour décembre.")
         for id in ["primeurs-1", "primeurs-2", "primeurs-3", "froid-1", "four-1", "releve-12"] { m.noter(.recu(papier: id), pour: id) }
         #expect(net(Paroles.mois(m, prenom: "Nadia")) == "Plus qu’un papier pour décembre !")
-        m.noter(.explique(.sansFacture), pour: "verger-1")
+        m.noter(.explique(.sansTicketZ), pour: "caisse-12")
         #expect(net(Paroles.mois(m, prenom: "Nadia")) == "Plus qu’une question pour décembre.")
         m.question?.reponse = "Un achat"
         #expect(net(Paroles.mois(m, prenom: "Nadia")) == "Tout y est. Merci Nadia !")
@@ -20,7 +20,56 @@ struct ParolesTests {
         #expect(dit("primeurs") == "Il en manque 3 chez Primeurs Lacroix.")
         #expect(dit("banque") == "Il me manque votre relevé.")
         #expect(dit("froid") == "Il n’en manque qu’une.")
-        #expect(dit("verger") == "Il n’en manque qu’un.")
+        #expect(dit("caisse") == "Il me manque votre ticket Z.")
+        let ticket = Fournisseur(id: "v", nom: "Le Verger", nature: .ticket, ou: "", paiements: [Paiement(id: "v1")])
+        #expect(net(Paroles.fournisseur(ticket)) == "Il n’en manque qu’un.")
+    }
+
+    // MARK: Chaque mois, le relevé et le ticket Z
+
+    private func jour(_ texte: String) -> Jour { Jour(lu: texte)! }
+    private func papier(_ n: Nature, _ debut: String?, _ fin: String) -> Papier {
+        Papier(id: "p", fournisseur: "Votre caisse", nature: n, debut: debut.map(jour), jour: jour(fin), montant: n == .ticketZ ? Montant(euros: 1_240) : nil, origine: .photo, suivi: [])
+    }
+
+    @Test func leRelevePlusieursMois() {
+        let f = { (n: Nature, mois: [Int]) in Fournisseur(id: "f", nom: "Banque des Lilas", nature: n, ou: "", paiements: mois.map { Paiement(id: "\($0)", jour: Jour.fin(duMois: $0, 2026)) }) }
+        let sous = { (f: Fournisseur) in Textes.Factures.resume(f, mois: 12).replacing("\u{a0}", with: " ") }
+        #expect(sous(f(.releve, [11])) == "Relevé de novembre")
+        #expect(sous(f(.releve, [11, 12])) == "Relevés de novembre et décembre")
+        #expect(sous(f(.ticketZ, [10, 11, 12])) == "3 tickets Z, depuis octobre")
+        #expect(net(Paroles.fournisseur(f(.ticketZ, [11, 12]))) == "Il me manque 2 tickets Z.")
+    }
+
+    @Test func leMauvaisMoisSeDit() {
+        #expect(net(Paroles.autreMois(lu: jour("30/11/2026"), voulu: jour("31/12/2026"))) == "C’est celui de novembre. Il me faut décembre.")
+        #expect(net(Paroles.autreMois(lu: jour("31/12/2025"), voulu: jour("31/12/2026"))) == "C’est celui de décembre 2025. Il me faut décembre.")
+        let dit = { (debut: String?, fin: String) in net(Paroles.partiel(Lecture(nature: .releve, debut: debut.map(jour), jour: jour(fin)))) }
+        #expect(dit(nil, "05/12/2026") == "C’est celui du 5 décembre. Il me faut tout le mois.")
+        #expect(dit("01/12/2026", "15/12/2026") == "Il s’arrête au 15 décembre. Il me faut tout le mois.")
+        #expect(dit("16/12/2026", "31/12/2026") == "Il commence le 16 décembre. Il me faut tout le mois.")
+    }
+
+    @Test func ceQuIlCouvre() {
+        let quoi = { (p: Papier) in Textes.Envoi.quoi(p.nature, p.debut, p.jour).replacing("\u{a0}", with: " ") }
+        let periode = { (p: Papier) in Textes.Envoi.periode(p.nature, p.debut, p.jour).replacing("\u{a0}", with: " ") }
+        let mois = papier(.ticketZ, "01/12/2026", "31/12/2026"), soir = papier(.ticketZ, nil, "05/12/2026"), releve = papier(.releve, nil, "31/12/2026")
+        #expect(quoi(mois) == "Ticket Z de décembre" && quoi(soir) == "Ticket Z du 5 décembre" && quoi(releve) == "Relevé de décembre")
+        #expect(periode(mois) == "Du 1er au 31 décembre" && periode(soir) == "Le 5 décembre" && periode(releve) == "Jusqu’au 31 décembre")
+        #expect(periode(papier(.releve, "05/11/2026", "05/12/2026")) == "Du 5 novembre au 5 décembre")
+        #expect(net(Paroles.lus([mois])) == "Vos ventes de décembre." && net(Paroles.lus([soir])) == "Vos ventes du 5 décembre.")
+        #expect(net(Paroles.lus([releve])) == "C’est bien celui de décembre.")
+    }
+
+    /// Le client sait d'avance quand on lui redemandera.
+    @Test func laProchaineDemande() throws {
+        var m = try Exemples.mois()
+        let dit = { (m: MoisEnCours) in Textes.Factures.prochaine(m)?.replacing("\u{a0}", with: " ") }
+        #expect(dit(m) == "Le 5 février, je vous demanderai votre relevé et votre ticket Z de janvier.")
+        m.fournisseurs.removeAll { $0.nature == .ticketZ }
+        #expect(dit(m) == "Le 5 février, je vous demanderai votre relevé de janvier.")
+        m.fournisseurs.removeAll { $0.nature == .releve }
+        #expect(dit(m) == nil)
     }
 
     @Test func lAnneeGesteParGeste() throws {
@@ -69,7 +118,7 @@ struct ParolesTests {
         #expect(sous("banque") == "Relevé de décembre")
         #expect(sous("primeurs") == "3 factures")
         #expect(sous("froid") == "Facture du 12 décembre")
-        #expect(sous("verger") == "Ticket du 19 décembre")
+        #expect(sous("caisse") == "Ticket Z de décembre")
     }
 
     @Test func lesEspacesNeSeCoupentPas() {
@@ -78,6 +127,8 @@ struct ParolesTests {
         #expect(t("28 heures et 6 hommes") == "28\u{a0}heures et 6\u{a0}hommes")
         #expect(t("J’en vois 4, allez-y !") == "J’en vois\u{a0}4, allez-y\u{a0}!")
         #expect(t("Il y en a 3 ou 12,5.") == "Il y en a 3\u{a0}ou\u{a0}12,5.")
+        #expect(t("Bonjour ! À quelle adresse ?") == "Bonjour\u{a0}! À\u{a0}quelle adresse\u{a0}?")
+        #expect(t("La TVA de mai") == "La TVA de mai")
         #expect(Typo.afficher("Allez-y, 1 312 € ?") == "Allez-\u{2060}y, 1\u{a0}312\u{a0}€\u{a0}?")
     }
 

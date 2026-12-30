@@ -4,6 +4,10 @@ public enum Rapprochement: Hashable, Sendable {
     case sur(Paiement.ID)
     /// Plusieurs paiements possibles, ou un doute : le client montre le bon.
     case aConfirmer([Paiement.ID])
+    /// Le bon papier, mais celui d'un autre mois.
+    case autreMois([Paiement.ID])
+    /// Le bon mois, mais un morceau seulement : le ticket Z d'un soir, un relevé de quinzaine.
+    case partiel(Paiement.ID)
     /// Rien dans la liste. Le papier est gardé quand même.
     case inconnu
 }
@@ -15,14 +19,36 @@ extension Rapprochement {
     static let choix = 4
 
     public static func chercher(_ papier: Lecture, dans liste: [Fournisseur]) -> Rapprochement {
-        if papier.nature == .releve {
-            let releves = liste.filter { $0.nature == .releve }.flatMap { f in f.manquants.map { (f, $0) } }
-            let nommes = releves.filter { memeNom($0.0.nom, papier.fournisseur) }
-            if let seul = nommes.count == 1 ? nommes.first : releves.count == 1 ? releves.first : nil { return .sur(seul.1.id) }
-            return releves.isEmpty ? .inconnu : .aConfirmer(releves.map { $0.1.id })
-        }
+        if papier.nature.duMois { return duMois(papier, liste.filter { $0.nature == papier.nature }) }
+        let achats = liste.filter { !$0.nature.duMois }
+        let trouve = achat(papier, achats.flatMap { f in f.manquants.map { (f, $0) } })
+        guard trouve == .inconnu else { return trouve }
+        // Perdue hier, retrouvée aujourd'hui : il l'avait expliquée, et la voilà.
+        return achat(papier, achats.flatMap { f in f.paiements.filter(\.estExplique).map { (f, $0) } })
+    }
 
-        let ouverts = liste.filter { $0.nature != .releve }.flatMap { f in f.manquants.map { (f, $0) } }
+    /// Un relevé ou un ticket Z : c'est son mois qui le place, et la banque quand son nom se lit.
+    private static func duMois(_ papier: Lecture, _ lignes: [Fournisseur]) -> Rapprochement {
+        // Un ticket Z porte le nom du client, jamais celui de la caisse.
+        let nom = papier.nature == .releve ? papier.fournisseur : nil
+        let nommes = lignes.filter { memeNom($0.nom, nom) }, siennes = nommes.isEmpty ? lignes : nommes, ouverts = siennes.flatMap(\.manquants)
+        guard let mois = papier.mois else { return choisir(ouverts) }
+        // Un morceau de mois rejoint ceux qui sont déjà là.
+        let dedans = siennes.flatMap(\.paiements).filter { p in p.jour.map(mois.memeMois) != false && (!papier.couvreUnMois || !(p.estRecu || p.enRoute)) }
+        let attendus = dedans.filter { $0.etat == nil }, bons = attendus.isEmpty ? dedans : attendus
+        if bons.isEmpty { return ouverts.isEmpty ? .inconnu : .autreMois(Array(ouverts.map(\.id).prefix(choix))) }
+        // Une banque qu'on n'attendait pas : le client confirme.
+        if nom != nil, nommes.isEmpty { return .aConfirmer(Array(bons.map(\.id).prefix(choix))) }
+        if bons.count == 1, !papier.couvreUnMois, !bons[0].estRecu, !bons[0].enRoute { return .partiel(bons[0].id) }
+        return choisir(bons)
+    }
+
+    private static func choisir(_ p: [Paiement]) -> Rapprochement {
+        p.count == 1 ? .sur(p[0].id) : p.isEmpty ? .inconnu : .aConfirmer(Array(p.map(\.id).prefix(choix)))
+    }
+
+    /// Une facture, un ticket : c'est la somme qui le place, puis la date et le nom.
+    private static func achat(_ papier: Lecture, _ ouverts: [(Fournisseur, Paiement)]) -> Rapprochement {
         guard let montant = papier.montant else {
             // Le total ne se lit pas, mais on sait chez qui : le client montre lequel.
             let siens = ouverts.filter { memeNom($0.0.nom, papier.fournisseur) }

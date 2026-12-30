@@ -22,12 +22,12 @@
       "lecture": { "nature": "facture", "fournisseur": "Location du four", "jour": "2026-12-15", "montant": 18000, "tva": 3000, "numero": "88-1512" }
     },
     {
-      "paiement": "verger-1",
-      "lecture": { "nature": "ticket", "fournisseur": "Le Verger", "jour": "2026-12-19", "montant": 6480, "tva": 338, "numero": "0419" }
+      "paiement": "caisse-12",
+      "lecture": { "nature": "ticket_z", "debut": "2026-12-01", "jour": "2026-12-31", "montant": 3231980, "tva": 293816, "numero": "0012" }
     },
     {
       "paiement": "releve-12",
-      "lecture": { "nature": "releve", "fournisseur": "Banque des Lilas", "jour": "2026-12-31" }
+      "lecture": { "nature": "releve", "fournisseur": "Banque des Lilas", "debut": "2026-12-01", "jour": "2026-12-31" }
     }
   ],
   "comptes": {
@@ -36,7 +36,7 @@
     "primeurs-3": "Marchandises",
     "froid-1": "Réparations",
     "four-1": "Location de matériel",
-    "verger-1": "Marchandises",
+    "caisse-12": "Ventes sur place",
     "releve-12": "Banque"
   },
   "recherches": {
@@ -74,6 +74,16 @@
       "mots": [ "kbis" ],
       "texte": "Il est bon jusqu’au 4 février.",
       "source": "Vu sur votre Kbis du 4 novembre"
+    },
+    {
+      "mots": [ "ticketz" ],
+      "texte": "Sur la caisse, touchez Clôture, puis Mois. Elle imprime un seul ticket pour tout décembre. Prenez-le en photo.",
+      "source": "Vu sur la notice de votre caisse"
+    },
+    {
+      "mots": [ "monreleve" ],
+      "texte": "Dans l’application de votre banque, ouvrez Documents. Touchez celui de décembre, puis Partager, puis NumetiKab.",
+      "source": "Vu sur l’aide de votre banque"
     }
   ]
 }

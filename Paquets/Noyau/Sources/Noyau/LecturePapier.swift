@@ -2,14 +2,17 @@
 public struct Lecture: Codable, Hashable, Sendable {
     public var nature: Nature
     public var fournisseur: String?
+    /// Le début de la période, pour un relevé ou un ticket Z. `jour` en est la fin.
+    public var debut: Jour?
     public var jour: Jour?
     public var montant: Montant?
     public var tva: Montant?
     public var numero: String?
 
-    public init(nature: Nature, fournisseur: String? = nil, jour: Jour? = nil, montant: Montant? = nil, tva: Montant? = nil, numero: String? = nil) {
+    public init(nature: Nature, fournisseur: String? = nil, debut: Jour? = nil, jour: Jour? = nil, montant: Montant? = nil, tva: Montant? = nil, numero: String? = nil) {
         self.nature = nature
         self.fournisseur = fournisseur
+        self.debut = debut
         self.jour = jour
         self.montant = montant
         self.tva = tva
@@ -32,6 +35,15 @@ public struct Lecture: Codable, Hashable, Sendable {
     }
 
     public var absentes: [Mention] { Mention.allCases.filter { !contient($0) } }
+
+    public var couvreUnMois: Bool { Self.couvreUnMois(nature, debut, jour) }
+    /// Le mois d'un relevé ou d'un ticket Z.
+    public var mois: Jour? { jour.map { nature.duMois ? Jour.mois(de: debut, a: $0) : $0 } }
+}
+
+extension Papier {
+    public var couvreUnMois: Bool { Lecture.couvreUnMois(nature, debut, jour) }
+    public var mois: Jour { nature.duMois ? Jour.mois(de: debut, a: jour) : jour }
 }
 
 extension Lecture {
@@ -50,6 +62,8 @@ extension Lecture {
 
         nature = if dit(["releve de compte", "releve bancaire", "releve de votre compte", "extrait de compte", "extrait de votre compte"]) {
             .releve
+        } else if Self.estTicketZ(plates) {
+            .ticketZ
         } else if dit(["impots", "finances publiques", "urssaf"]), dit(["rappel", "avis", "mise en demeure", "relance"]) {
             .courrier
         } else if dit(["facture"]) {
@@ -61,6 +75,74 @@ extension Lecture {
         } else {
             .ticket
         }
+
+        guard nature.duMois else { return }
+        if let p = Self.periode(plates, releve: nature == .releve) { (debut, jour) = (p.debut, p.fin) }
+        // Un relevé n'a pas de total à lui, et un ticket Z porte le nom du client.
+        if nature == .releve { (montant, tva) = (nil, nil) } else { fournisseur = nil }
+    }
+
+    // MARK: Tout un mois
+
+    /// La caisse fait son total : « Ticket Z », « Z de caisse », « Clôture mensuelle ». Le ticket X n'est qu'un point en cours de route.
+    private static func estTicketZ(_ lignes: [String]) -> Bool {
+        let dits = lignes.map { " " + $0.mots.joined(separator: " ") + " " }
+        let ou = { (phrases: [String]) in dits.firstIndex { l in phrases.contains { l.contains(" \($0) ") } } }
+        let facture = dits.firstIndex { $0.contains("facture") }
+        // Son titre est en haut. Une facture du réparateur de caisse peut en parler, mais plus bas.
+        if let titre = ou(["ticket z", "rapport z", "cloture z", "caisse z", "z de caisse", "z caisse", "z journalier", "z mensuel", "z du jour", "z du mois"]) {
+            return facture.map { titre < $0 } ?? true
+        }
+        // Un ticket d'achat porte parfois « Z 0412 » tout en bas : il remercie, une caisse qui se ferme ne remercie personne.
+        return facture == nil && ou(["merci", "a bientot", "rendu"]) == nil
+            && ou(["z n", "n z", "no z", "numero z", "cloture mensuelle", "cloture journaliere", "cloture de caisse", "cloture du jour", "cloture du mois"]) != nil
+    }
+
+    /// La période écrite sur le papier. Sur un relevé qui ne la dit pas, c'est le mois qui revient le plus.
+    static func periode(_ lignes: [String], releve: Bool) -> (debut: Jour?, fin: Jour)? {
+        for (i, ligne) in lignes.enumerated() {
+            if let p = duAu(ligne) { return p }
+            // « Du 01/12/2026 », et dessous « Au 31/12/2026 »
+            guard i + 1 < lignes.count, !Set(ligne.mots).isDisjoint(with: ["du", "debut"]), !Set(lignes[i + 1].mots).isDisjoint(with: ["au", "fin"]),
+                  let debut = Jour(lu: ligne), let fin = Jour(lu: lignes[i + 1]), debut <= fin else { continue }
+            return (debut, fin)
+        }
+        if let fin = lignes.compactMap({ $0.mots.contains("au") ? Jour(lu: $0) : nil }).max() { return (nil, fin) }
+        for ligne in lignes {
+            let mots = ligne.mots
+            // « Décembre 2026 », mais pas « édité le 3 janvier 2027 »
+            for i in mots.indices.dropLast() where i == 0 || Jour.lireNumero(mots[i - 1]) == nil {
+                guard mots[i + 1].count == 4, let mois = Jour.mois(nomme: mots[i]), let annee = Int(mots[i + 1]), let fin = Jour.fin(duMois: mois, annee) else { continue }
+                return (Jour(annee: annee, mois: mois, jour: 1), fin)
+            }
+        }
+        guard releve else {
+            // « Clôture mensuelle », sans période : elle sort le dernier soir du mois, ou dans les semaines qui suivent.
+            guard lignes.contains(where: { l in ["mensuel", "du mois"].contains { l.contains($0) } }), let sorti = lignes.lazy.compactMap({ Jour(lu: $0) }).first else { return nil }
+            let fin = Jour.dernierMoisFini(le: sorti)
+            return (Jour(annee: fin.annee, mois: fin.mois, jour: 1), fin)
+        }
+        let jours = lignes.flatMap { Jour.tous(dans: $0) }, parMois = Dictionary(grouping: jours) { $0.annee * 12 + $0.mois }
+        guard let plus = parMois.values.max(by: { $0.count < $1.count }), plus.count >= 3, plus.count * 10 >= jours.count * 6, let un = plus.first,
+              let fin = Jour.fin(duMois: un.mois, un.annee) else { return nil }
+        return (nil, fin)
+    }
+
+    /// « du 01/12/2026 au 31/12/2026 », « du 1er au 31 décembre 2026 », « du 1er décembre au 31 décembre 2026 »
+    private static func duAu(_ ligne: String) -> (debut: Jour?, fin: Jour)? {
+        let jours = Jour.tous(dans: ligne), mots = ligne.mots
+        guard let fin = jours.last, let au = mots.firstIndex(of: "au") else { return nil }
+        if jours.count == 2 { return jours[0] <= fin ? (jours[0], fin) : nil }
+        guard jours.count == 1, let du = mots.firstIndex(of: "du"), [2, 3].contains(au - du), let numero = Jour.lireNumero(mots[du + 1]),
+              let mois = au - du == 2 ? fin.mois : Jour.mois(nomme: mots[du + 2]),
+              let debut = Jour(annee: mois > fin.mois ? fin.annee - 1 : fin.annee, mois: mois, jour: numero), debut <= fin else { return nil }
+        return (debut, fin)
+    }
+
+    /// Tout un mois, et pas un seul soir : un ticket Z se sort aussi chaque jour, et des banques envoient un relevé par quinzaine.
+    static func couvreUnMois(_ nature: Nature, _ debut: Jour?, _ fin: Jour?) -> Bool {
+        guard nature.duMois, let fin else { return false }
+        return debut.map { fin.depuis($0) >= 19 } ?? (nature == .releve)
     }
 
     // MARK: Le montant

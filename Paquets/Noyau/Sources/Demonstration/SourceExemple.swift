@@ -81,12 +81,14 @@ public actor SourceExemple: Source {
     }
 
     private func ranger(_ depot: Depot) -> Papier {
-        let l = depot.lecture, releve = l.nature == .releve, jour = l.jour ?? scenario.maintenant.jour
-        let moyen = etat.mois?.fournisseurs.flatMap(\.paiements).first { $0.id == depot.paiement }?.moyen
+        let l = depot.lecture, jour = l.jour ?? scenario.maintenant.jour
+        let ligne = etat.mois?.fournisseurs.first { f in f.paiements.contains { $0.id == depot.paiement } }
+        let moyen = ligne?.paiements.first { $0.id == depot.paiement }?.moyen
+        let lieu = l.nature == .releve ? "Banque " : l.nature == .ticketZ ? "Ventes " : "Achats "
         let papier = Papier(
-            id: "envoi-\(papiersRecus.count + 1)", fournisseur: l.fournisseur ?? "Papier", nature: l.nature, jour: jour, montant: l.montant, tva: l.tva,
-            origine: depot.origine, sens: .achat,
-            suivi: [Suivi(quand: scenario.maintenant), Suivi(lieu: (releve ? "Banque " : "Achats ") + String(jour.annee))],
+            id: "envoi-\(papiersRecus.count + 1)", fournisseur: (l.nature.duMois ? ligne?.nom : nil) ?? l.fournisseur ?? "Papier", nature: l.nature, debut: l.debut, jour: jour, montant: l.montant, tva: l.tva,
+            origine: depot.origine, sens: l.nature == .ticketZ ? .vente : .achat,
+            suivi: [Suivi(quand: scenario.maintenant), Suivi(lieu: lieu + String(jour.annee))],
             comptee: depot.paiement.flatMap { scenario.comptes[$0] },
             reglement: moyen.map { $0 + ", le " + jour.long }, reglementNom: moyen == nil ? nil : l.nature.estFeminin ? "Payée" : "Payé"
         )

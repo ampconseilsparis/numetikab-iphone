@@ -9,7 +9,14 @@ struct MoisTests {
 
     @Test func leRelevePuisLesPlusGros() throws {
         let m = try Exemples.mois()
-        #expect(m.aEnvoyer.map(\.id) == ["banque", "primeurs", "froid", "four", "verger"])
+        #expect(m.aEnvoyer.map(\.id) == ["banque", "caisse", "primeurs", "froid", "four"])
+        #expect(m.duMois.map(\.id) == ["banque", "caisse"] && m.achats.map(\.id) == ["primeurs", "froid", "four"])
+    }
+
+    /// Deux banques qui portent le même nom restent deux lignes : il faut un relevé de chacune.
+    @Test func uneLigneParBanque() {
+        let f = { (id: String, n: Nature) in Fournisseur(id: id, nom: "Banque des Lilas", nature: n, ou: "", paiements: [Paiement(id: "p" + id)]) }
+        #expect(Regroupement.ranger([f("z", .ticketZ), f("a", .releve), f("b", .releve)]).map(\.id) == ["a", "b", "z"])
     }
 
     @Test func memeNomMemeLigne() throws {
@@ -24,14 +31,14 @@ struct MoisTests {
     @Test func chaqueReponseCompte() throws {
         var m = try Exemples.mois()
         m.noter(.recu(papier: "x"), pour: "primeurs-1")
-        m.noter(.explique(.perdue), pour: "verger-1")
+        m.noter(.explique(.sansTicketZ), pour: "caisse-12")
         #expect(m.reste == 5 && m.recus == 30 && m.expliques == 1)
         #expect(m.aEnvoyer.map(\.id) == ["banque", "primeurs", "froid", "four"])
         for id in ["primeurs-2", "primeurs-3", "froid-1", "four-1", "releve-12"] { m.noter(.recu(papier: id), pour: id) }
         #expect(m.reste == 0 && m.recus == 35 && m.questionOuverte && !m.fini)
         m.question?.reponse = "Un achat"
         #expect(m.fini)
-        m.noter(nil, pour: "verger-1")
+        m.noter(nil, pour: "caisse-12")
         #expect(m.reste == 1)
     }
 }
@@ -90,7 +97,7 @@ struct PasserOutreTests {
     }
 
     @Test func toutPeutSeForcer() {
-        for nature in [Nature.facture, .ticket, .releve] {
+        for nature in [Nature.facture, .ticket, .releve, .ticketZ] {
             #expect(Motif.proposes(pour: nature).last?.passeOutre == true)
         }
     }

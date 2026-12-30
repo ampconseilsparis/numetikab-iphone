@@ -7,6 +7,7 @@ public enum Vitrine: String, CaseIterable, Sendable {
     case mail, code, codeFaux, acces
     case envoyer, dejaLa, sansVous, fini
     case fournisseur, sans, sansForce, retrouvee
+    case releve, releveLu, mauvaisMois, caisse, caisseLue, unSoir, sansTicketZ, ouTrouver
     case photo, lue, plusieurs, lus, trajet
     case doute, inconnu, garde, deja, coupe, refuse
     case autrement, partage, rappel
@@ -46,6 +47,21 @@ public enum Vitrine: String, CaseIterable, Sendable {
         case .sansVous: e.ouvrir(.sansVous)
         case .fini: await toutEnvoyer(e)
         case .fournisseur: if let f = e.mois?.fournisseurs.first { e.ouvrir(.fournisseur(f.id)) }
+        case .releve, .releveLu, .mauvaisMois, .ouTrouver:
+            guard let f = e.mois?.duMois.first(where: { $0.nature == .releve }), let p = f.manquants.first else { return }
+            e.ouvrir(.fournisseur(f.id))
+            if self == .ouTrouver { await e.expliquer(p.id, .ouTrouver) }
+            if self == .mauvaisMois { a.erreur = .autreMois }
+            if self == .releveLu || self == .mauvaisMois { await choisir(e, .papier(p.id)) }
+        case .caisse, .caisseLue, .unSoir, .sansTicketZ:
+            guard let f = e.mois?.duMois.first(where: { $0.nature == .ticketZ }), let p = f.manquants.first else { return }
+            e.ouvrir(.fournisseur(f.id))
+            if self == .unSoir { a.erreur = .unSoir }
+            if self == .caisseLue || self == .unSoir { await prendre(e, .papier(p.id)) }
+            guard self == .sansTicketZ else { break }
+            e.montrer(.sansPapier(p.id))
+            try? await Task.sleep(for: .milliseconds(80))
+            e.motif = .sansTicketZ
         case .sans, .sansForce, .retrouvee:
             guard let f = e.mois?.fournisseurs.first, let p = f.manquants.first else { return }
             e.ouvrir(.fournisseur(f.id))
@@ -156,6 +172,12 @@ public enum Vitrine: String, CaseIterable, Sendable {
     private func prendre(_ e: Espace, _ but: Prise.But) async {
         await viser(e, but)
         await e.declencher()
+    }
+
+    private func choisir(_ e: Espace, _ but: Prise.But) async {
+        e.choisir(.fichiers, pour: but)
+        let encours: [Prise.Etape] = [.vise, .lit]
+        for _ in 0..<200 where encours.contains(e.prise.etape) { try? await Task.sleep(for: .milliseconds(10)) }
     }
 
     /// Attend que le papier soit net.

@@ -29,7 +29,7 @@ public enum Rappels {
         switch r {
         case .lundi: DateComponents(hour: r.heure, minute: 0, weekday: 2)
         case .dimanche: DateComponents(hour: r.heure, minute: 0, weekday: 1)
-        case .premier: DateComponents(day: 1, hour: r.heure, minute: 0)
+        case .mensuel: DateComponents(day: 5, hour: r.heure, minute: 0)
         case .jamais: nil
         }
     }

@@ -58,6 +58,61 @@ struct LectureTests {
         #expect(Lecture(lignes: ["MAISON VULCANO", "DEVIS N° 2027-014", "Total TTC 9 800,00 €"]).nature == .devis)
     }
 
+    // MARK: Tout un mois
+
+    /// Un relevé dit sa période de bien des façons.
+    @Test(arguments: [
+        (["Période du 01/12/2026 au 31/12/2026", "Total des débits 12 480,00"], "2026-12-01", "2026-12-31"),
+        (["Du 1er au 31 décembre 2026"], "2026-12-01", "2026-12-31"),
+        (["Du 1er décembre au 31 décembre 2026"], "2026-12-01", "2026-12-31"),
+        (["Du 5 décembre au 4 janvier 2027"], "2026-12-05", "2027-01-04"),
+        (["Du 01/12/2026", "Au 31/12/2026"], "2026-12-01", "2026-12-31"),
+        (["Solde au 30/11/2026 1 204,10", "Solde au 31/12/2026 2 310,44", "Edité le 03/01/2027"], nil, "2026-12-31"),
+        (["Edité le 3 janvier 2027", "Décembre 2026"], "2026-12-01", "2026-12-31"),
+        (["02/12/2026 CARTE 45,00", "09/12/2026 VIREMENT 120,00", "28/12/2026 CARTE 12,00", "03/01/2027"], nil, "2026-12-31"),
+        (["RIEN DE LISIBLE"], nil, nil),
+    ] as [([String], String?, String?)])
+    func laPeriodeDUnReleve(_ suite: [String], _ debut: String?, _ fin: String?) {
+        let l = Lecture(lignes: ["BANQUE DES LILAS", "RELEVE DE COMPTE N° 12"] + suite)
+        #expect(l.nature == .releve)
+        #expect(l.debut == debut.flatMap { Jour(lu: $0) } && l.jour == fin.flatMap { Jour(lu: $0) })
+        // Un relevé n'a pas de total à lui.
+        #expect(l.montant == nil && l.tva == nil)
+    }
+
+    @Test func leTicketZDuMois() {
+        let l = Lecture(lignes: ["PIZZA SOLEIL", "12 rue des Lilas", "TICKET Z MENSUEL N° 0012", "Du 01/12/2026 au 31/12/2026", "Imprimé le 02/01/2027 10:12", "NB FACTURES 3",
+                                 "TVA 10 % 2 938,16", "TOTAL TTC 32 319,80", "CARTE BANCAIRE 24 180,00", "ESPECES 8 139,80"], connus: connus)
+        #expect(l.nature == .ticketZ && l.couvreUnMois)
+        #expect(l.debut == Jour(annee: 2026, mois: 12, jour: 1) && l.jour == Jour(annee: 2026, mois: 12, jour: 31))
+        #expect(l.montant == Montant(centimes: 3_231_980) && l.tva == Montant(centimes: 293_816))
+        // Il porte le nom du client, pas celui d'un fournisseur.
+        #expect(l.fournisseur == nil)
+    }
+
+    /// Sans période écrite, un ticket du mois sort le dernier soir, ou dans les semaines qui suivent.
+    @Test(arguments: [("31/12/2026 23:50", 12), ("02/01/2027 10:12", 12), ("20/01/2027", 12), ("28/02/2026", 2), ("05/12/2026", 11)])
+    func laClotureDuMois(_ sortie: String, _ mois: Int) {
+        let l = Lecture(lignes: ["PIZZA SOLEIL", "CLOTURE MENSUELLE", sortie, "TOTAL TTC 32 319,80"])
+        #expect(l.nature == .ticketZ && l.couvreUnMois && l.mois?.mois == mois && l.jour?.jour == Jour.fin(duMois: mois, 2026)?.jour)
+    }
+
+    @Test func leTicketZDUnSoir() {
+        for titre in ["TICKET Z", "Z DE CAISSE", "RAPPORT Z N° 412", "CLOTURE JOURNALIERE", "N° Z : 412"] {
+            let l = Lecture(lignes: ["PIZZA SOLEIL", titre, "05/12/2026 23:41", "TOTAL TTC 1 248,50"])
+            #expect(l.nature == .ticketZ && !l.couvreUnMois, "\(titre)")
+            #expect(l.jour == Jour(annee: 2026, mois: 12, jour: 5) && l.montant == Montant(centimes: 124_850), "\(titre)")
+        }
+    }
+
+    /// Le ticket X n'est qu'un point en cours de route, et un achat peut porter un « Z » ou parler de caisse.
+    @Test func ceQuiNEstPasUnTicketZ() {
+        #expect(Lecture(lignes: ["PIZZA SOLEIL", "TICKET X", "05/12/2026 15:00", "TOTAL TTC 480,00"]).nature == .ticket)
+        #expect(Lecture(lignes: ["LE VERGER", "19/12/2026", "TOTAL 64,80", "DONT TVA 5,5% 3,38", "CAISSE 003 TICKET 0142 Z 0412", "MERCI ET A BIENTOT"]).nature == .ticket)
+        #expect(Lecture(lignes: ["LE VERGER", "19/12/2026", "TOTAL 64,80", "DONT TVA 5,5% 3,38", "N° Z 0412", "MERCI ET A BIENTOT"]).nature == .ticket)
+        #expect(Lecture(lignes: ["CAISSES DU NORD", "FACTURE N° 88", "Réglage du ticket Z", "Module clôture de caisse", "Total TTC 240,00 €"]).nature == .facture)
+    }
+
     @Test func unFournisseurInconnuSeLitQuandMeme() {
         let l = Lecture(lignes: ["Quincaillerie Lebon", "Ticket n° 0419", "11/01/2027", "Total 23,40 €"], connus: connus)
         #expect(l.fournisseur == "Quincaillerie Lebon")

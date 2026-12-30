@@ -54,7 +54,7 @@ struct SourceExempleTests {
         let source = try SourceExemple(dossier: Self.dossier, lenteur: 0)
         #expect(await source.chercher("primeurs-1").trouve != nil)
         #expect(await source.chercher("releve-12").dit != nil)
-        #expect(await source.chercher("verger-1") == Recherche())
+        #expect(await source.chercher("caisse-12") == Recherche())
     }
 
     @Test func lesQuestionsProposeesOntLeurReponse() async throws {
@@ -64,6 +64,10 @@ struct SourceExempleTests {
             #expect(r.source != nil, "\(q)")
         }
         #expect(await source.demander("Quel temps fait-il ?").source == nil)
+        for f in await source.manque().mois?.duMois ?? [] {
+            let r = await source.demander(Textes.Questions.ouTrouver(f.nature, 12, chez: f.nature == .releve ? f.nom : nil))
+            #expect(r.source != nil, "\(f.nom)")
+        }
     }
 
     @Test func leCodeSeTrompeCinqFois() async throws {

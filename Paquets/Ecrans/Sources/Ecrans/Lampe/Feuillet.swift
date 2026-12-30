@@ -23,11 +23,11 @@ struct Feuillet: Hashable {
     }
 
     init(_ l: Lecture) {
-        self.init(nature: l.nature, nom: l.fournisseur, jour: l.jour, tva: l.tva, montant: l.montant)
+        self.init(nature: l.nature, nom: l.fournisseur, debut: l.debut, jour: l.jour, tva: l.tva, montant: l.montant)
         if l.nature == .ticketCarte { carte = l }
     }
 
-    init(_ p: Papier) { self.init(nature: p.nature, nom: p.fournisseur, jour: p.jour, tva: p.tva, montant: p.montant) }
+    init(_ p: Papier) { self.init(nature: p.nature, nom: p.fournisseur, debut: p.debut, jour: p.jour, tva: p.tva, montant: p.montant) }
 
     init(_ d: DocumentClient) { self.init(titre: d.nom, sous: d.sous, pied: d.lignes.map { Ligne(nom: $0.nom, valeur: $0.valeur) }) }
 
@@ -36,15 +36,20 @@ struct Feuillet: Hashable {
             + (c.montant.map { [Ligne(nom: Textes.Envoi.montant, valeur: $0.rond)] } ?? []))
     }
 
-    private init(nature: Nature, nom: String?, jour: Jour?, tva: Montant?, montant: Montant?) {
+    private init(nature: Nature, nom: String?, debut: Jour?, jour: Jour?, tva: Montant?, montant: Montant?) {
         titre = nom ?? Textes.Factures.nom(nature)
         if nature == .releve, let jour {
-            sous = Textes.Envoi.releve(jour.mois)
-            pied = [Ligne(nom: Textes.Envoi.du, valeur: Textes.Envoi.premier), Ligne(nom: Textes.Envoi.au, valeur: jour.long)]
+            sous = Textes.Envoi.quoi(nature, debut, jour)
+            pied = (debut.map { [Ligne(nom: Textes.Envoi.du, valeur: $0.long)] } ?? []) + [Ligne(nom: Textes.Envoi.au, valeur: jour.long)]
         } else {
-            sous = jour.map { Textes.Envoi.du(nature, $0) } ?? Textes.Factures.nom(nature)
+            if nature == .ticketZ, let jour, nom == nil {
+                // Il ne porte pas le nom de la caisse, déjà écrit en titre : en dessous, on dit ce qu'il couvre.
+                sous = Textes.Envoi.periode(nature, debut, jour)
+            } else {
+                sous = jour.map { Textes.Envoi.quoi(nature, debut, $0) } ?? Textes.Factures.nom(nature)
+            }
             pied = (tva.map { [Ligne(nom: Textes.Envoi.tva, valeur: $0.complet)] } ?? [])
-                + [Ligne(nom: Textes.Envoi.total, valeur: montant?.complet ?? Textes.Envoi.sansMontant)]
+                + [Ligne(nom: nature == .ticketZ ? Textes.Envoi.totalCourt : Textes.Envoi.total, valeur: montant?.complet ?? Textes.Envoi.sansMontant)]
         }
     }
 

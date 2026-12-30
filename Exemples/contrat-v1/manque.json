@@ -6,6 +6,7 @@
     "attendus": 36,
     "sans_vous": 22,
     "tva_le": "2027-01-25",
+    "prochaine_demande": "2027-02-05",
     "fournisseurs": [
       {
         "id": "primeurs",
@@ -24,16 +25,16 @@
         "nature": "releve",
         "ou": "Dans l’application de votre banque, rubrique Documents. Touchez Partager, puis NumetiKab.",
         "paiements": [
-          { "id": "releve-12" }
+          { "id": "releve-12", "jour": "2026-12-31" }
         ]
       },
       {
-        "id": "verger",
-        "nom": "Le Verger",
-        "nature": "ticket",
-        "ou": "C’est un ticket de caisse. S’il est perdu, dites-le ici, Claire s’en occupe.",
+        "id": "caisse",
+        "nom": "Votre caisse",
+        "nature": "ticket_z",
+        "ou": "Sur la caisse, touchez Clôture, puis Mois. Elle imprime un seul ticket pour tout décembre.",
         "paiements": [
-          { "id": "verger-1", "jour": "2026-12-19", "montant": 6480, "moyen": "par carte" }
+          { "id": "caisse-12", "jour": "2026-12-31" }
         ]
       },
       {
@@ -64,13 +65,14 @@
     "sources": [
       { "id": "electroniques", "nom": "Factures électroniques", "sous": "Gaz, téléphone, titres-restaurant", "nombre": 13 },
       { "id": "mail", "nom": "Votre boîte mail", "sous": "Livraisons, assurance, comptes clients", "nombre": 7 },
-      { "id": "caisse", "nom": "Votre caisse", "sous": "Le résumé du mois et les espèces", "nombre": 2 }
+      { "id": "terminal", "nom": "Votre terminal de carte", "sous": "Les encaissements et les commissions", "nombre": 2 }
     ],
     "propositions": [
       { "id": "delmas", "nom": "Boissons Delmas", "sous": "4 par mois, il les met sur son site", "par_mois": 4, "acceptee": false },
       { "id": "lacroix", "nom": "Primeurs Lacroix", "sous": "3 par mois, je lui écris", "par_mois": 3, "acceptee": false },
       { "id": "comptoir", "nom": "Comptoir du Nord", "sous": "1 par mois, il lui manque votre SIREN", "par_mois": 1, "acceptee": false },
-      { "id": "lilas", "nom": "Relevé de la banque", "sous": "1 par mois, avec votre accord", "par_mois": 1, "acceptee": false }
+      { "id": "lilas", "nom": "Relevé de la banque", "sous": "1 par mois, avec votre accord", "par_mois": 1, "acceptee": false },
+      { "id": "caisse", "nom": "Ticket Z de la caisse", "sous": "1 par mois, elle peut me l’envoyer par mail", "par_mois": 1, "acceptee": false }
     ]
   },
   "bilan": {
