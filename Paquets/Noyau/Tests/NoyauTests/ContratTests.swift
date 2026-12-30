@@ -6,8 +6,8 @@ import Testing
 struct ContratTests {
     /// Lire, récrire, relire : rien ne se perd en route.
     private func allerRetour<T: Codable & Hashable>(_ nom: String, _ type: T.Type) throws {
-        let lu = try Exemples.lire(nom, type)
-        #expect(try Contrat.lire(type, Contrat.ecrire(lu)) == lu)
+        let lu = try Exemples.lire(nom, type), relu = try Contrat.lire(type, Contrat.ecrire(lu))
+        #expect(relu == lu)
     }
 
     @Test func chaqueReponseSeLit() throws {
@@ -31,11 +31,13 @@ struct ContratTests {
 
     @Test func lesEtatsVoyagent() throws {
         for etat in [EtatPaiement.recu(papier: "p1"), .explique(.sansFacture)] {
-            #expect(try Contrat.lire(EtatPaiement.self, Contrat.ecrire(etat)) == etat)
+            let relu = try Contrat.lire(EtatPaiement.self, Contrat.ecrire(etat))
+            #expect(relu == etat)
         }
         for visage in [Visage.yeux(), .lire, .page, .mail, .content, .desole, .date(20), .calcul("612 €"), .calcul()] {
             let parole = Parole("Oui", visage)
-            #expect(try Contrat.lire(Parole.self, Contrat.ecrire(parole)) == parole)
+            let relue = try Contrat.lire(Parole.self, Contrat.ecrire(parole))
+            #expect(relue == parole)
         }
     }
 

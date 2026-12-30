@@ -8,7 +8,8 @@ struct MoisTests {
     }
 
     @Test func leRelevePuisLesPlusGros() throws {
-        #expect(try Exemples.mois().aEnvoyer.map(\.id) == ["banque", "primeurs", "froid", "four", "verger"])
+        let m = try Exemples.mois()
+        #expect(m.aEnvoyer.map(\.id) == ["banque", "primeurs", "froid", "four", "verger"])
     }
 
     @Test func memeNomMemeLigne() throws {

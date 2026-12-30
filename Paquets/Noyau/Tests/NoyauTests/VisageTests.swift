@@ -23,12 +23,14 @@ struct VisageTests {
     ])
     func lesMemesDiodesQueLaMaquette(_ nom: String, _ visage: Visage, _ temps: Double) throws {
         // Une seconde tombe parfois juste sous le tic : on se place un cheveu après.
-        #expect(dessin(visage.diodes(temps: temps + 0.000_1)) == (try #require(Self.maquette[nom])))
+        let attendu = try #require(Self.maquette[nom])
+        #expect(dessin(visage.diodes(temps: temps + 0.000_1)) == attendu)
     }
 
     @Test func ilCligneEtSuitDuRegard() throws {
-        #expect(dessin(Visage.yeux().diodes(temps: 0, regard: Regard(2, -1), cligne: true)) == (try #require(Self.maquette["yeuxClin"])))
-        #expect(dessin(Visage.desole.diodes(temps: 0, cligne: true)) == (try #require(Self.maquette["desoleClin"])))
+        let yeux = try #require(Self.maquette["yeuxClin"]), desole = try #require(Self.maquette["desoleClin"])
+        #expect(dessin(Visage.yeux().diodes(temps: 0, regard: Regard(2, -1), cligne: true)) == yeux)
+        #expect(dessin(Visage.desole.diodes(temps: 0, cligne: true)) == desole)
     }
 
     @Test func uneSommeTientToujours() {
