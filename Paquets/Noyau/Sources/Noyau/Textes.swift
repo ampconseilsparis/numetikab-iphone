@@ -485,7 +485,7 @@ public enum Textes {
         }
         public static func refusSuite(_ r: Noyau.Envoi.Refus) -> String {
             switch r {
-            case .tropLourd: t("Il dépasse 50 Mo. Prenez-le en photo, page par page.")
+            case .tropLourd: t("Il dépasse 25 Mo. Prenez-le en photo, page par page.")
             case .tropDePages: t("Coupez-le en deux, et envoyez les deux parties.")
             case .vide: t("Rouvrez-le là où vous l’avez trouvé, puis renvoyez-le.")
             case .illisible: t("C’est flou, ou un coin manque.")

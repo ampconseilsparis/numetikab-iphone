@@ -283,7 +283,7 @@ public actor SourceCabinet: Source {
             case 200..<300: return donnees
             case 401 where jeton != nil && essai == 0: if let genre { sessions[genre] = nil }
             case 413: throw Envoi.Refus.tropLourd
-            case 409, 422: throw Self.refus(donnees)
+            case 404, 409, 422: throw Self.refus(donnees)
             default: throw Panne.serveur(statut)
             }
         }

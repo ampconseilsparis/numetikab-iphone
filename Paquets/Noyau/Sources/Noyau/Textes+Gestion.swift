@@ -200,7 +200,7 @@ extension Textes {
     }
 
     public enum Signature {
-        public static let aSigner = "À signer avec le doigt"
+        public static let aSigner = t("À lire en entier, puis à signer")
         public static func signee(_ quand: String) -> String { t("Signée \(quand)") }
         public static func de(_ cabinet: String) -> String { t("Envoyée par \(Textes.entier(cabinet))") }
         public static let signer = "Signer"
