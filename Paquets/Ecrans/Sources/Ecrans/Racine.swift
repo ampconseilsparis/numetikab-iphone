@@ -11,8 +11,6 @@ public struct Racine: View {
     @Environment(\.scenePhase) private var phase
     @State private var clavier = false
     @State private var photos: [PhotosPickerItem] = []
-    /// L'heure où l'application a été quittée : au retour, elle redemande le visage.
-    @State private var quittee: Date?
 
     public init(_ espace: Espace) {
         self.espace = espace
@@ -66,12 +64,8 @@ public struct Racine: View {
 
     private func changerPhase() {
         switch phase {
-        case .background: quittee = .now
-        case .active:
-            guard let depuis = quittee else { return }
-            quittee = nil
-            if -depuis.timeIntervalSinceNow > 300 { espace.verrouiller() }
-            Task { await espace.rafraichir() }
+        case .background: espace.sortir()
+        case .active: espace.rentrer()
         default: break
         }
     }

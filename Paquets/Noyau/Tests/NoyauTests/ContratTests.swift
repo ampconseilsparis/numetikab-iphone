@@ -27,7 +27,8 @@ struct ContratTests {
     /// Un fichier ajouté aux exemples sans être relu ici passerait inaperçu.
     @Test func aucunFichierOublie() throws {
         let noms = try FileManager.default.contentsOfDirectory(atPath: Exemples.dossier.appending(path: "contrat-v1").path())
-        #expect(noms.filter { $0.hasSuffix(".json") }.count == 11)
+        // Le douzième, les messages, est relu par AvisTests.
+        #expect(noms.filter { $0.hasSuffix(".json") }.count == 12)
     }
 
     @Test func lesEtatsVoyagent() throws {
@@ -35,6 +36,8 @@ struct ContratTests {
             let relu = try Contrat.lire(EtatPaiement.self, Contrat.ecrire(etat))
             #expect(relu == etat)
         }
+        let iphone = AdresseIphone(jeton: "0a1b", essai: true)
+        #expect(try Contrat.lire(AdresseIphone.self, Contrat.ecrire(iphone)) == iphone)
         for visage in [Visage.yeux(), .lire, .page, .mail, .content, .desole, .date(20), .calcul("612 €"), .calcul()] {
             let parole = Parole("Oui", visage)
             let relue = try Contrat.lire(Parole.self, Contrat.ecrire(parole))

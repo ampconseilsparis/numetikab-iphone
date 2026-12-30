@@ -98,7 +98,17 @@ public final class Espace {
     @ObservationIgnored var rouverts: Set<Geste.ID> = []
     @ObservationIgnored var rattrape = false
     @ObservationIgnored var repond = false
-    @ObservationIgnored var rappelPose: RappelPose?
+    /// Le rappel posé sur l'iPhone : on n'y revient que si quelque chose change.
+    @ObservationIgnored var rappelPose: Programme?
+    /// L'iPhone laisse-t-il passer les messages ? Vide tant qu'il ne l'a pas demandé.
+    var permis: Bool?
+    /// Le message qu'il vient de toucher : sa page s'ouvre dès que c'est possible.
+    @ObservationIgnored var touche: (avis: Avis, photo: Bool)?
+    /// L'adresse que le cabinet connaît déjà.
+    @ObservationIgnored var adresse: AdresseIphone?
+    @ObservationIgnored var adresseDonnee: AdresseIphone?
+    /// L'heure où il a quitté l'application. Vide tant qu'il est dedans.
+    @ObservationIgnored var sortie: Date?
 
     enum Tache: Hashable { case mot, regard, viseur, suivi(Papier.ID), fiche, reprise, rappel }
 
@@ -144,8 +154,9 @@ public final class Espace {
     /// Au retour dans l'application.
     func rafraichir() async {
         guard !fige, connu else { return }
-        // « Partager » a pu y laisser un papier.
+        // « Partager » a pu y laisser un papier, et les réglages de l'iPhone changer.
         relireReserve()
+        await lirePermis()
         file.reprendre()
         // Ses réponses d'abord : la liste qui revient en tient compte.
         await repondreEnAttente()
@@ -184,6 +195,8 @@ public final class Espace {
             }
             etat = .pret
             recalculer()
+            donnerAdresse()
+            suivreAvis()
         } catch {
             if societe?.id == demandee, etat != .pret { etat = .panne }
         }
@@ -371,12 +384,6 @@ enum ChampChiffre: Hashable {
     case stock, caisse
 }
 
-/// Le rappel posé sur l'iPhone, et ce qu'il annonce. On n'y revient que si l'un des deux change.
-struct RappelPose: Hashable {
-    var rappel: Rappel
-    var manquent: Int
-}
-
 /// Un fichier entier que le robot lit : les factures se cochent une par une.
 struct LectureFichier: Hashable {
     var fichier: FichierLu
@@ -386,15 +393,4 @@ struct LectureFichier: Hashable {
 
 extension Documents {
     static let aucun = Documents(rayons: [], documents: [])
-}
-
-extension Moment {
-    /// L'heure qu'il est, à Paris.
-    public static var maintenant: Moment {
-        var calendrier = Calendar(identifier: .gregorian)
-        calendrier.timeZone = TimeZone(identifier: "Europe/Paris") ?? .current
-        let c = calendrier.dateComponents([.year, .month, .day, .hour, .minute], from: .now)
-        let jour = Jour(annee: c.year ?? 2027, mois: c.month ?? 1, jour: c.day ?? 1) ?? Jour(annee: 2027, mois: 1, jour: 1)!
-        return Moment(jour: jour, heure: c.hour ?? 0, minute: c.minute ?? 0)
-    }
 }

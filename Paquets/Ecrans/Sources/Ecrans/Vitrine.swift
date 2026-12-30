@@ -10,7 +10,7 @@ public enum Vitrine: String, CaseIterable, Sendable {
     case releve, releveLu, mauvaisMois, caisse, caisseLue, unSoir, sansTicketZ, ouTrouver
     case photo, lue, plusieurs, lus, trajet
     case doute, inconnu, garde, deja, coupe, refuse
-    case autrement, partage, rappel
+    case autrement, partage, rappel, rappelBloque
     case annee, anneeMail, anneeSans, anneeEnvoye, anneeFichier, fichier, anneeChiffres, anneeDemandee
     case ticketCarte, ticketForce, bonne, commence
     case documents, rayon, courrier, claire, reponse
@@ -101,7 +101,9 @@ public enum Vitrine: String, CaseIterable, Sendable {
             await prendre(e, .papier(nil))
         case .autrement: e.montrer(.autrement(.papier(nil)))
         case .partage: await e.partager([]) {}
-        case .rappel: e.montrer(.rappel)
+        case .rappel, .rappelBloque:
+            if self == .rappelBloque { e.permis = false }
+            e.montrer(.rappel)
 
         case .annee: e.ouvrir(.annee)
         case .anneeMail, .anneeSans, .anneeEnvoye:

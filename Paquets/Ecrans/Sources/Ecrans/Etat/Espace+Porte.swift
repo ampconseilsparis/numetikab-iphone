@@ -67,7 +67,8 @@ extension Espace {
         revient = false
         withAnimation(mouvement(.glisse)) { porte = .ouverte }
         poserRappel()
-        // Il finissait une photo : elle l'attend sous la lampe.
+        suivreAvis()
+        // Il finissait une photo, ou il vient d'en demander une : elle l'attend sous la lampe.
         if lampe == nil { dire(Paroles.entre(prenom)) }
         Task { await rattraper() }
     }
@@ -115,6 +116,8 @@ extension Espace {
         reserve?.vider()
         rappel = .lundi
         retirerRappel()
+        touche = nil
+        adresseDonnee = nil
         mail = ""
         code = ""
     }

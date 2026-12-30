@@ -81,23 +81,31 @@ struct PanneauAutrement: View {
 /// Quand rappeler ce qui manque : une seule fois par semaine, ou jamais.
 struct PanneauRappel: View {
     let espace: Espace
+    @Environment(\.scenePhase) private var phase
+    @Environment(\.openURL) private var ouvrir
     @State private var choisi: Rappel?
 
     var body: some View {
-        let rappel = choisi ?? espace.rappel
+        // Il les a refusés un jour : l'iPhone ne posera plus la question, seuls ses réglages peuvent les rouvrir.
+        let rappel = choisi ?? espace.rappel, bloque = espace.permis == false && rappel != .jamais
         PanneauBas(fermer: { espace.montrer(nil) }, choix: AnyHashable(rappel)) {
             TitrePanneau(Textes.Rappels.titre).padding(.bottom, 6)
             ForEach(Rappel.allCases, id: \.self) { r in
                 Rond(texte: Textes.Rappels.nom(r), coche: r == rappel) { withAnimation(espace.mouvement(.bref)) { choisi = r } }
             }
-            Text(Textes.Rappels.detail(rappel)).texte(15, .regular, .encreDouce).lineSpacing(2)
+            Text(bloque ? Textes.Rappels.bloques : Textes.Rappels.detail(rappel)).texte(15, .regular, .encreDouce).lineSpacing(2)
                 .padding(14)
                 .frame(maxWidth: .infinity, minHeight: 68, alignment: .leading)
                 .background(Color.fond, in: .rect(cornerRadius: 14))
                 .padding(.top, 8)
         } boutons: {
-            Button(Textes.Rappels.valider) { espace.garderRappel(rappel) }.buttonStyle(BoutonPrincipal())
+            Button(bloque ? Textes.Rappels.reglages : Textes.Rappels.valider) {
+                espace.garderRappel(rappel)
+                if bloque, let page = URL(string: UIApplication.openNotificationSettingsURLString) { ouvrir(page) }
+            }
+            .buttonStyle(BoutonPrincipal())
         }
         .sensoryFeedback(.selection, trigger: rappel)
+        .task(id: phase) { await espace.lirePermis() }
     }
 }

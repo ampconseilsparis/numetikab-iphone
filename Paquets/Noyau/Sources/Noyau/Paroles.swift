@@ -212,6 +212,17 @@ public enum Paroles {
     public static func questions(_ collaborateur: String) -> Parole { Parole(t("Demandez-moi. \(collaborateur) relit mes réponses."), .content) }
     public static let regarde = Parole(t("Je regarde…"), .lire)
     public static let trouveReponse = Parole(t("J’ai trouvé."), .content)
+
+    /// Un message du cabinet, l'application ouverte. Pour ce qui manque, la liste le dit déjà.
+    public static func arrive(_ s: Avis.Sorte) -> Parole? {
+        switch s {
+        case .manque, .mois: nil
+        case .reponse: Parole(t("Votre réponse est là."), .mail)
+        case .question: Parole(t("J’ai une question pour vous."))
+        case .reprendre: Parole(t("Une photo est à reprendre."), .desole)
+        case .tva: Parole(t("Votre TVA part demain."), .mail)
+        }
+    }
     public static func repondra(_ collaborateur: String) -> Parole { Parole(t("\(collaborateur) vous répondra ici."), .mail) }
 
     // MARK: Votre espace

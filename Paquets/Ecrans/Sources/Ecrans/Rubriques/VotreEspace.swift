@@ -14,7 +14,7 @@ struct PanneauEspace: View {
                     Rond(texte: s.nom, coche: s.id == espace.societe?.id) { espace.changerSociete(s) }
                 }
             }
-            ligne(.cloche, Textes.Compte.rappel, Textes.Rappels.nom(espace.rappel)) { espace.montrer(.rappel) }
+            ligne(.cloche, Textes.Compte.rappel, espace.rappelEcrit) { espace.montrer(.rappel) }
             Trait()
             if let ouvert = espace.accueil?.ouvertLe {
                 ligne(.telephone, Textes.Compte.telephone, Textes.Compte.ouvertLe(ouvert), nil)

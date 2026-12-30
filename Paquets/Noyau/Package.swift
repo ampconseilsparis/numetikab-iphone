@@ -1,7 +1,8 @@
 // swift-tools-version: 6.2
 import PackageDescription
 
-let strict: [SwiftSetting] = [.treatAllWarnings(as: .error)]
+// Le second réglage est expliqué dans `Paquets/Ecrans/Package.swift`.
+let strict: [SwiftSetting] = [.treatAllWarnings(as: .error), .unsafeFlags(["-Xfrontend", "-disable-dynamic-actor-isolation"])]
 
 let package = Package(
     name: "Noyau",

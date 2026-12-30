@@ -5,6 +5,7 @@ import Telephone
 
 @main
 struct NumetiKabApp: App {
+    @UIApplicationDelegateAdaptor(Facteur.self) private var facteur
     @State private var espace: Espace
     @State private var reseau = Reseau()
 
@@ -27,5 +28,6 @@ struct NumetiKabApp: App {
         Racine(espace)
             .task { await reseau.guetter() }
             .onChange(of: reseau.present) { espace.changerReseau(reseau.present) }
+            .onAppear { facteur.espace = espace }
     }
 }

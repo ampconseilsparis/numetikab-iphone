@@ -23,6 +23,9 @@ public protocol Source: Sendable {
     /// Un message sans texte : le robot ne sait pas, la question est chez la personne qui suit le dossier.
     func demander(_ question: String) async throws -> Message
 
+    /// Où écrire à cet iPhone. L'application le redonne à chaque ouverture ; le cabinet l'oublie quand l'accès se ferme.
+    func joindre(_ iphone: AdresseIphone) async throws
+
     func envoyerCode(_ mail: String) async throws
     func entrer(_ mail: String, code: String) async throws(Refus)
     func fermerAcces(partout: Bool) async throws

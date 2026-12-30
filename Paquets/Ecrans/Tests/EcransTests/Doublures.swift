@@ -14,6 +14,7 @@ actor SourceDEssai: Source {
     private var ailleurs = false
     private(set) var deposes: [Depot] = []
     private(set) var reponses: [Reponse.Quoi] = []
+    private(set) var iphones: [AdresseIphone] = []
 
     init() throws {
         let exemples = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../../../../Exemples").standardizedFileURL
@@ -82,6 +83,11 @@ actor SourceDEssai: Source {
     func demander(_ question: String) async throws -> Message {
         try joindre()
         return await cabinet.demander(question)
+    }
+
+    func joindre(_ iphone: AdresseIphone) async throws {
+        try joindre()
+        iphones.append(iphone)
     }
 
     func envoyerCode(_ mail: String) async throws {

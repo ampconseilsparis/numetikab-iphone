@@ -1,0 +1,75 @@
+import Ecrans
+import Noyau
+import UIKit
+import UserNotifications
+
+/// Reçoit les messages du cabinet, et les porte à l'application.
+public final class Facteur: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
+    private var adresse: AdresseIphone?
+    private var touche: (avis: Avis, photo: Bool)?
+
+    /// L'application, une fois prête. Ce qui est arrivé avant elle l'attendait ici.
+    public weak var espace: Espace? {
+        didSet {
+            guard let espace else { return }
+            if let adresse { espace.noterAdresse(adresse) }
+            if let touche { espace.toucher(touche.avis, photo: touche.photo) }
+            touche = nil
+        }
+    }
+
+    public func application(_ application: UIApplication, didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+        // Avant la fin de cette fonction : le message qui vient d'ouvrir l'application arrive juste après.
+        UNUserNotificationCenter.current().delegate = self
+        Rappels.preparer()
+        application.registerForRemoteNotifications()
+        return true
+    }
+
+    // MARK: L'adresse de cet iPhone
+
+    public func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken jeton: Data) {
+        let ecrit = jeton.map { String($0 >> 4, radix: 16) + String($0 & 15, radix: 16) }.joined()
+        #if DEBUG
+        let a = AdresseIphone(jeton: ecrit, essai: true)
+        #else
+        let a = AdresseIphone(jeton: ecrit, essai: false)
+        #endif
+        adresse = a
+        espace?.noterAdresse(a)
+    }
+
+    /// Sans adresse, l'iPhone garde les rappels lui-même.
+    public func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: any Error) {}
+
+    // MARK: Un message
+
+    /// L'application est ouverte : le robot le dit, sans bandeau par-dessus.
+    public nonisolated func userNotificationCenter(
+        _ centre: UNUserNotificationCenter, willPresent n: UNNotification, withCompletionHandler fini: @escaping (UNNotificationPresentationOptions) -> Void
+    ) {
+        let avis = Avis(n.request.content)
+        nonisolated(unsafe) let fini = fini
+        Task { @MainActor in
+            let dit = if let avis, let espace { espace.recevoir(avis) } else { false }
+            fini(dit ? [] : [.banner, .list, .sound])
+        }
+    }
+
+    /// Il a touché le message, ou un de ses boutons. iOS attend la réponse sur le fil principal.
+    public nonisolated func userNotificationCenter(
+        _ centre: UNUserNotificationCenter, didReceive r: UNNotificationResponse, withCompletionHandler fini: @escaping () -> Void
+    ) {
+        let contenu = r.notification.request.content, avis = Avis(contenu), geste = r.actionIdentifier
+        if geste == Rappels.plusTard { Rappels.redire(contenu) }
+        nonisolated(unsafe) let fini = fini
+        Task { @MainActor in
+            if let avis, geste != Rappels.plusTard, geste != UNNotificationDismissActionIdentifier { porter(avis, photo: geste == Rappels.photo) }
+            fini()
+        }
+    }
+
+    private func porter(_ avis: Avis, photo: Bool) {
+        if let espace { espace.toucher(avis, photo: photo) } else { touche = (avis, photo) }
+    }
+}

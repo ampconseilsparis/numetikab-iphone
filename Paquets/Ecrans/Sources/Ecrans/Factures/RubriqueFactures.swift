@@ -69,7 +69,7 @@ private struct AEnvoyer: View {
         Carte {
             LigneReglage(icone: .sansVous, nom: Textes.Factures.sansVous, valeur: Textes.Factures.sansVousNombre(mois.sansVous)) { espace.ouvrir(.sansVous) }
             Trait()
-            LigneReglage(icone: .cloche, nom: Textes.Factures.rappel, valeur: Textes.Rappels.nom(espace.rappel)) { espace.montrer(.rappel) }
+            LigneReglage(icone: .cloche, nom: Textes.Factures.rappel, valeur: espace.rappelEcrit) { espace.montrer(.rappel) }
         }
     }
 }

@@ -121,12 +121,11 @@ public enum Textes {
 
         /// « Le 5 février, je vous demanderai votre relevé et votre ticket Z de janvier. »
         public static func prochaine(_ m: MoisEnCours) -> String? {
-            guard let le = m.prochaineDemande else { return nil }
-            let quoi: [String] = [Nature.releve, .ticketZ].compactMap { n in
-                let combien = m.fournisseurs.count { $0.nature == n }
-                return combien == 0 ? nil : combien == 1 ? "votre " + nom(n).minuscule : "vos " + plusieurs(n).minuscule
+            guard let d = m.demande else { return nil }
+            let quoi: [String] = [(Nature.releve, d.releves), (.ticketZ, d.caisses)].compactMap { n, combien in
+                combien == 0 ? nil : combien == 1 ? "votre " + nom(n).minuscule : "vos " + plusieurs(n).minuscule
             }
-            return quoi.isEmpty ? nil : t("Le \(le.long), je vous demanderai \(quoi.joined(separator: " et ")) \(de((le.mois + 10) % 12 + 1)).")
+            return t("Le \(d.le.long), je vous demanderai \(quoi.joined(separator: " et ")) \(de(d.mois)).")
         }
 
         /// « de décembre », « d'avril »
@@ -224,6 +223,11 @@ public enum Textes {
             case .jamais: t("Je n’envoie rien. Tout reste ici, quand vous ouvrez l’application.")
             }
         }
+
+        /// Il les a refusés dans les réglages de l'iPhone.
+        public static let bloque = "Bloqué"
+        public static let bloques = t("Votre iPhone bloque mes messages. Autorisez-les dans ses réglages, et je m’occupe du reste.")
+        public static let reglages = "Ouvrir les réglages"
 
         private static func heure(_ r: Rappel) -> String { "\(r.heure ?? 0) h" }
     }
@@ -718,20 +722,29 @@ public enum Textes {
     // MARK: Sur l'écran verrouillé. Jamais un nom ni un montant.
 
     public enum Notification {
-        public static func manque(_ n: Int) -> String { t(n > 1 ? "Il manque \(n) papiers" : "Il manque un papier") }
-        public static let manqueSous = t("Une minute suffit, même sans vous asseoir.")
         public static let photo = "Prendre en photo"
         public static let plusTard = "Me le redire demain"
-        public static let mois = t("Un nouveau mois commence")
-        public static let moisSous = t("Il me faut le relevé de la banque, et le ticket Z si vous avez une caisse.")
-        public static let reponse = t("Votre réponse est là")
-        public static let reponseSous = t("Elle vous attend dans l’application.")
-        public static let question = t("Une question pour vous")
-        public static let questionSous = t("Un mot suffit pour y répondre.")
-        public static let reprendre = t("Une photo est à reprendre")
-        public static let reprendreSous = t("On ne la lit pas bien. Je vous montre laquelle.")
-        public static let tva = t("Votre TVA part demain")
-        public static let tvaSous = t("Le montant est dans l’application.")
+
+        /// Le cabinet envoie les mêmes phrases : elles sont dans `Exemples/contrat-v1/avis.json`.
+        public static func ecrire(_ s: Avis.Sorte, manquent n: Int = 0, _ d: Demande? = nil) -> (titre: String, sous: String) {
+            switch s {
+            case .manque: (t(n > 1 ? "Il manque \(n) papiers" : "Il manque un papier"), t("Une minute suffit, même sans vous asseoir."))
+            case .mois: (d.map { t("\(Jour.nom(duMois: $0.mois).majuscule) est terminé") } ?? t("Un mois vient de finir"), duMois(d))
+            case .reponse: (t("Votre réponse est là"), t("Elle vous attend dans l’application."))
+            case .question: (t("Une question pour vous"), t("Un mot suffit pour y répondre."))
+            case .reprendre: (t("Une photo est à reprendre"), t("On ne la lit pas bien. Je vous montre laquelle."))
+            case .tva: (t("Votre TVA part demain"), t("Le montant est dans l’application."))
+            }
+        }
+
+        /// « Il me faut le relevé de la banque et le ticket Z de la caisse. »
+        private static func duMois(_ d: Demande?) -> String {
+            guard let d else { return t("Il me faut le relevé de la banque.") }
+            var quoi: [String] = []
+            if d.releves > 0 { quoi.append(d.releves == 1 ? "le relevé de la banque" : "les relevés de vos \(d.releves) banques") }
+            if d.caisses > 0 { quoi.append(d.caisses == 1 ? "le ticket Z de la caisse" : "les tickets Z de vos \(d.caisses) caisses") }
+            return t("Il me faut \(quoi.joined(separator: " et ")).")
+        }
     }
 
     // MARK: Pour lire à voix haute
@@ -744,4 +757,6 @@ public enum Textes {
 extension String {
     /// La première lettre en minuscule, pour continuer une phrase.
     var minuscule: String { prefix(1).lowercased() + dropFirst() }
+    /// Et en majuscule, pour en commencer une.
+    var majuscule: String { prefix(1).uppercased() + dropFirst() }
 }

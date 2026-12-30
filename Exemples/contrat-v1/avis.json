@@ -1,0 +1,90 @@
+{
+  "manque": {
+    "aps": {
+      "alert": {
+        "title": "Il manque 7 papiers",
+        "body": "Une minute suffit, même sans vous asseoir."
+      },
+      "sound": "default",
+      "category": "manque",
+      "badge": 7
+    },
+    "avis": {
+      "sorte": "manque",
+      "societe": "pizza-soleil"
+    }
+  },
+  "mois": {
+    "aps": {
+      "alert": {
+        "title": "Janvier est terminé",
+        "body": "Il me faut le relevé de la banque et le ticket Z de la caisse."
+      },
+      "sound": "default",
+      "category": "mois",
+      "badge": 2
+    },
+    "avis": {
+      "sorte": "mois",
+      "societe": "pizza-soleil"
+    }
+  },
+  "reponse": {
+    "aps": {
+      "alert": {
+        "title": "Votre réponse est là",
+        "body": "Elle vous attend dans l’application."
+      },
+      "sound": "default",
+      "category": "reponse"
+    },
+    "avis": {
+      "sorte": "reponse",
+      "societe": "pizza-soleil"
+    }
+  },
+  "question": {
+    "aps": {
+      "alert": {
+        "title": "Une question pour vous",
+        "body": "Un mot suffit pour y répondre."
+      },
+      "sound": "default",
+      "category": "question"
+    },
+    "avis": {
+      "sorte": "question",
+      "societe": "pizza-soleil"
+    }
+  },
+  "reprendre": {
+    "aps": {
+      "alert": {
+        "title": "Une photo est à reprendre",
+        "body": "On ne la lit pas bien. Je vous montre laquelle."
+      },
+      "sound": "default",
+      "category": "reprendre",
+      "badge": 3
+    },
+    "avis": {
+      "sorte": "reprendre",
+      "societe": "pizza-soleil",
+      "paiement": "froid-1"
+    }
+  },
+  "tva": {
+    "aps": {
+      "alert": {
+        "title": "Votre TVA part demain",
+        "body": "Le montant est dans l’application."
+      },
+      "sound": "default",
+      "category": "tva"
+    },
+    "avis": {
+      "sorte": "tva",
+      "societe": "pizza-soleil"
+    }
+  }
+}

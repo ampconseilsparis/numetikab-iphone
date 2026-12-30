@@ -16,10 +16,11 @@ struct GestesTests {
     init() throws { source = try SourceDEssai() }
 
     /// L'application s'ouvre. Deux ouvertures de suite partagent ce qui est gardé sur l'iPhone.
-    private func ouvrir() async -> Espace {
+    private func ouvrir(_ porte: Porte = .ouverte) async -> Espace {
         var services = Services.demonstration
-        services.rappeler = { [notes] rappel, manquent, choisi in notes.rappels.append("\(rappel) \(manquent) \(choisi)") }
-        let e = Espace(source: source, appareil: appareil, services: services, reserve: Reserve(dossier: dossier), porte: .ouverte, horloge: { midi })
+        services.rappeler = { [notes] p, choisi in notes.rappels.append("\(p.rappel) \(p.manquent) \(choisi)") }
+        services.permis = { [notes] in notes.permis }
+        let e = Espace(source: source, appareil: appareil, services: services, reserve: Reserve(dossier: dossier), porte: porte, horloge: { midi })
         e.relireReserve()
         await e.charger()
         return e
@@ -277,6 +278,111 @@ struct GestesTests {
         #expect(e.mois?.reste == 6)
     }
 
+    // MARK: Les messages
+
+    /// Il touche un message : la porte d'abord, puis la ligne dont il parle.
+    @Test func unMessageOuvreSaLigne() async {
+        let e = await ouvrir(.confirmer)
+        e.toucher(Avis(.reprendre, societe: "pizza-soleil", paiement: "froid-1"))
+        #expect(e.porte == .confirmer && e.page == nil)
+        await e.entrer()
+        #expect(e.onglet == .factures && e.page == .fournisseur("froid") && e.lampe == nil)
+        // La réponse de Claire est de son côté.
+        e.toucher(Avis(.reponse, societe: "pizza-soleil"))
+        #expect(e.onglet == .questions)
+        // Une société qu'il n'a plus : rien ne bouge.
+        e.toucher(Avis(.manque, societe: "ailleurs"))
+        #expect(e.onglet == .questions && e.touche == nil)
+    }
+
+    @Test func prendreEnPhotoDepuisLeMessage() async {
+        let e = await ouvrir()
+        e.toucher(Avis(.manque, societe: "pizza-soleil"), photo: true)
+        #expect(e.lampe == .prise && e.prise.but == .papier(nil))
+    }
+
+    /// Le message parle d'une autre de ses sociétés : elle s'ouvre d'abord.
+    @Test func unMessageDeLAutreSociete() async {
+        let e = await ouvrir()
+        e.ouvrir(.sansVous)
+        e.toucher(Avis(.manque, societe: "snack-lune"))
+        await attendre { e.societe?.id == "snack-lune" && e.touche == nil }
+        #expect(e.onglet == .factures && e.page == nil)
+    }
+
+    @Test func unPapierEnMainPasseAvantLeMessage() async throws {
+        let e = await ouvrir()
+        var papier = try facture("froid-1", e)
+        papier.lecture.montant = Montant(centimes: 99_999)
+        await photo(.papier("froid-1"), [papier], e)
+        e.toucher(Avis(.reponse, societe: "pizza-soleil"))
+        #expect(e.lampe == .prise && e.prise.etape == .doute(papier.lecture, ["froid-1"]) && e.onglet == .factures)
+    }
+
+    /// Il est dans l'application : elle se recharge, et l'iPhone n'affiche pas de bandeau.
+    @Test func unMessagePendantQuIlRegarde() async {
+        let e = await ouvrir()
+        #expect(e.recevoir(Avis(.reponse, societe: "pizza-soleil")))
+        await attendre { e.parole == Paroles.arrive(.reponse) }
+        #expect(!e.recevoir(Avis(.reponse, societe: "snack-lune")))
+        e.verrouiller()
+        #expect(!e.recevoir(Avis(.reponse, societe: "pizza-soleil")))
+    }
+
+    /// Le cabinet garde l'adresse de l'iPhone : une fois, et seulement pour quelqu'un qu'il connaît.
+    @Test func lAdresseNePartQuUneFois() async {
+        let dehors = await ouvrir(.mail), a = AdresseIphone(jeton: "0a1b", essai: true)
+        dehors.noterAdresse(a)
+        let e = await ouvrir()
+        e.noterAdresse(a)
+        e.noterAdresse(a)
+        await e.charger()
+        while await source.iphones.isEmpty { await Task.yield() }
+        let donnees = await source.iphones
+        #expect(donnees == [a])
+        // Apple l'a changée.
+        let b = AdresseIphone(jeton: "2c3d", essai: true)
+        e.noterAdresse(b)
+        while await source.iphones.count < 2 { await Task.yield() }
+        let toutes = await source.iphones
+        #expect(toutes == [a, b])
+    }
+
+    /// Son premier papier est parti : on lui demande quand lui rappeler les autres. Une seule fois.
+    @Test func leRappelSePropose() async throws {
+        notes.permis = nil
+        let e = await ouvrir()
+        await photo(.papier(nil), [try facture("froid-1", e)], e)
+        e.terminerGeste()
+        await attendre { e.panneau == .rappel }
+        e.montrer(nil)
+        await photo(.papier(nil), [try facture("four-1", e)], e)
+        e.terminerGeste()
+        try await Task.sleep(for: .seconds(1.6))
+        #expect(e.panneau == nil && Reserve(dossier: dossier).rappelPropose)
+    }
+
+    /// L'iPhone bloque les messages : l'application le dit, et repose le rappel dès qu'il les autorise.
+    @Test func lIphoneBloqueLesMessages() async {
+        notes.permis = false
+        let e = await ouvrir()
+        await e.lirePermis()
+        #expect(e.rappelEcrit == Textes.Rappels.bloque)
+        notes.permis = true
+        await e.rafraichir()
+        await e.taches[.rappel]?.value
+        #expect(e.rappelEcrit == Textes.Rappels.nom(.lundi) && notes.rappels == ["lundi 7 false", "lundi 7 false"])
+    }
+
+    /// Un rappel passé se repose quand il revient, même si rien n'a changé.
+    @Test func leRappelSeReposeAuRetour() async {
+        let e = await ouvrir()
+        e.sortir()
+        e.rentrer()
+        await e.taches[.rappel]?.value
+        #expect(notes.rappels == ["lundi 7 false", "lundi 7 false"])
+    }
+
     @Test func leRappelSuitCeQuiManque() async throws {
         let e = await ouvrir()
         await photo(.papier(nil), [try facture("froid-1", e)], e)
@@ -293,6 +399,7 @@ private let midi = Moment(jour: Jour(annee: 2027, mois: 1, jour: 13)!, heure: 14
 
 @MainActor private final class Notes {
     var rappels: [String] = []
+    var permis: Bool? = true
     var lues: [String] = []
 }
 

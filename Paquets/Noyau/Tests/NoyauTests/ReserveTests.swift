@@ -34,6 +34,16 @@ struct ReserveTests {
         #expect(r.reponses().isEmpty)
     }
 
+    /// On ne lui demande qu'une fois quand lui rappeler ses papiers.
+    @Test func leRappelSeProposeUneFois() {
+        let r = reserve()
+        #expect(!r.rappelPropose)
+        r.proposerRappel()
+        #expect(r.rappelPropose && r.papiers().isEmpty)
+        r.vider()
+        #expect(!r.rappelPropose)
+    }
+
     @Test func fermerSonAccesNeLaisseRien() throws {
         let r = reserve()
         try r.garder(envoi("a"), depot("un"))

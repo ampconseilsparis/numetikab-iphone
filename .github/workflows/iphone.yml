@@ -58,7 +58,7 @@ jobs:
       # Le réglage écrit dans Package.swift : sans lui, une animation peut fermer l'application.
       - name: Rien ne vérifie le fil d’une vue
         if: ${{ !cancelled() && steps.compiler.outcome == 'success' }}
-        run: sh outils/sans_verification.sh build/Build/Products/Debug-iphonesimulator/NumetiKab.app
+        run: sh outils/sans_verification.sh build/Build/Products/Debug-iphonesimulator/NumetiKab.app build
 
       - name: Photographier chaque écran
         if: ${{ !cancelled() && steps.compiler.outcome == 'success' }}
@@ -108,4 +108,4 @@ jobs:
           xcrun simctl shutdown all
           xcodebuild build -quiet -project NumetiKab.xcodeproj -scheme NumetiKab -configuration Release \
             -destination 'generic/platform=iOS' -derivedDataPath vrai CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO SWIFT_SUPPRESS_WARNINGS=NO
-          sh outils/sans_verification.sh vrai/Build/Products/Release-iphoneos/NumetiKab.app
+          sh outils/sans_verification.sh vrai/Build/Products/Release-iphoneos/NumetiKab.app vrai

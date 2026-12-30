@@ -171,5 +171,6 @@ public actor SourceExemple: Source {
         }
     }
 
+    public func joindre(_ iphone: AdresseIphone) async {}
     public func fermerAcces(partout: Bool) async { await attendre(0.4) }
 }

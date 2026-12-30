@@ -9,7 +9,7 @@ mkdir -p "$dossier"
 
 ouverte() { xcrun simctl spawn "$iphone" launchctl list | grep -q 'UIKitApplication:fr.numetikab.client\['; }
 
-xcodebuild test-without-building -xctestrun "$(ls "$produits"/*.xctestrun)" -destination "id=$iphone" > "$dossier/journal.txt" 2>&1 &
+xcodebuild test-without-building -xctestrun "$(ls "$produits"/*.xctestrun)" -destination "id=$iphone" -only-testing:Parcours/Parcours > "$dossier/journal.txt" 2>&1 &
 essai=$!
 # Le film commence quand l'application s'ouvre, et finit quand elle se ferme.
 until ouverte || ! kill -0 "$essai" 2> /dev/null; do sleep 0.2; done

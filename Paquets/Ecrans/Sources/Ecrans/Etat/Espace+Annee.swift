@@ -169,6 +169,7 @@ extension Espace {
     /// On éteint la lampe. Si le geste est réglé, on retrouve la route de l'année.
     func terminerGeste() {
         eteindre()
+        proposerRappel()
         guard case .geste(let id)? = page, let etat = geste(id)?.etat, etat != .demande else { return }
         withAnimation(mouvement(.glisse)) { _ = chemins[onglet]?.popLast() }
     }

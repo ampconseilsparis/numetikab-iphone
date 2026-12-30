@@ -52,12 +52,22 @@ public struct Reserve: Sendable {
         return (try? JSONDecoder().decode([Reponse].self, from: ecrit)) ?? []
     }
 
+    // MARK: Une seule fois
+
+    /// Lui a-t-on déjà demandé quand lui rappeler ses papiers ?
+    public var rappelPropose: Bool { FileManager.default.fileExists(atPath: propose.path(percentEncoded: false)) }
+    public func proposerRappel() {
+        try? ouvrir()
+        try? Data().write(to: propose)
+    }
+
     /// Le client ferme son accès : rien ne reste.
     public func vider() { try? FileManager.default.removeItem(at: dossier) }
 
     // MARK: Où
 
     private var carnet: URL { dossier.appending(path: "reponses.json") }
+    private var propose: URL { dossier.appending(path: "rappel-propose") }
     private func fiche(_ id: Envoi.ID) -> URL { dossier.appending(path: id + ".fiche") }
     private func original(_ id: Envoi.ID) -> URL { dossier.appending(path: id + ".original") }
     private func ouvrir() throws { try FileManager.default.createDirectory(at: dossier, withIntermediateDirectories: true) }

@@ -30,6 +30,13 @@ public struct Jour: Hashable, Comparable, Sendable {
     /// Le nombre de jours de `autre` jusqu'à ce jour.
     public func depuis(_ autre: Jour) -> Int { rang - autre.rang }
 
+    public var lendemain: Jour {
+        Jour(annee: annee, mois: mois, jour: jour + 1) ?? Jour(annee: annee, mois: mois + 1, jour: 1) ?? Jour(annee: annee + 1, mois: 1, jour: 1) ?? self
+    }
+
+    /// 1 le lundi, 7 le dimanche.
+    var jourDeSemaine: Int { (rang + 1) % 7 + 1 }
+
     /// Le même mois de la même année.
     public func memeMois(_ autre: Jour) -> Bool { mois == autre.mois && annee == autre.annee }
 

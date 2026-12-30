@@ -236,24 +236,25 @@ extension Espace {
     /// Le rappel suit ce qui manque. `choisi` : il vient de le demander, l'iPhone peut lui poser la question.
     func poserRappel(choisi: Bool = false) {
         guard !fige, quitter == nil, porte == .ouverte, etat == .pret else { return }
-        let pose = RappelPose(rappel: rappel, manquent: pastille)
-        guard choisi || pose != rappelPose else { return }
-        rappelPose = pose
-        rappeler(pose, choisi: choisi)
+        let p = Programme(rappel: rappel, manquent: pastille, demande: mois?.demande, societe: societe?.id, cabinet: accueil?.previent == true)
+        guard choisi || p != rappelPose else { return }
+        rappelPose = p
+        rappeler(p, choisi: choisi)
     }
 
     /// Son accès est fermé : plus aucun message.
     func retirerRappel() {
         rappelPose = nil
-        rappeler(RappelPose(rappel: .jamais, manquent: 0), choisi: false)
+        rappeler(Programme(rappel: .jamais, manquent: 0), choisi: false)
     }
 
     /// L'un après l'autre : c'est le dernier qui reste.
-    private func rappeler(_ pose: RappelPose, choisi: Bool) {
+    private func rappeler(_ p: Programme, choisi: Bool) {
         let avant = taches[.rappel]
         taches[.rappel] = Task {
             await avant?.value
-            await services.rappeler(pose.rappel, pose.manquent, choisi)
+            await services.rappeler(p, choisi)
+            if choisi { await lirePermis() }
         }
     }
 }
