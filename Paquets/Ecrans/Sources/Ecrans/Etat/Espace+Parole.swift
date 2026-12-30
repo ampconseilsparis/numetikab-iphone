@@ -96,12 +96,10 @@ extension Espace {
     }
 
     private var paroleDeLaPrise: Parole {
-        let nature = natureVisee, combien = prise.plusieurs ? max(2, prise.vus) : 1
         if case .lus(let ids) = prise.etape, prise.refaire > 0 { return Paroles.presque(ids.count) }
         switch prise.etape {
-        case .vise: return Paroles.viseur(.vise, nature: nature, combien: combien)
-        case .net: return Paroles.viseur(.net, nature: nature, combien: combien)
-        case .lit: return Paroles.viseur(.lit, nature: nature, combien: combien)
+        case .vise, .net, .prend, .lit: return paroleDuViseur
+        case .enMain: return Paroles.enMain(prise.pile.count)
         case .lus(let ids):
             let lus = ids.compactMap(papier)
             if lus.count == 1, !aSaPlace(lus[0]) { return Paroles.papier(lus[0]) }
@@ -116,6 +114,21 @@ extension Espace {
         case .deja: return Paroles.dejaRecue
         case .refus(let r): return Paroles.refuse(r)
         case .coupe: return Paroles.camera
+        }
+    }
+
+    private var paroleDuViseur: Parole {
+        let nature = natureVisee, pile = prise.pile, floue = prise.refaire > 0
+        if prise.etape == .lit { return prise.cadence == .pages && pile.count > 1 ? Paroles.reunies(pile.count, nature) : Paroles.viseur(.lit, nature: nature) }
+        if prise.etape == .net {
+            if prise.vus > 1 { return Paroles.vois(prise.vus) }
+            // Une fois la première prise, il dit plutôt ce qu'il vient de lire.
+            if pile.isEmpty, !floue { return Paroles.viseur(.net, nature: nature) }
+        }
+        return switch prise.cadence {
+        case .une: Paroles.viseur(.vise, nature: nature)
+        case .pages: Paroles.pages(reste, prises: pile.count, lit: pile.last?.cliches.isEmpty == true, floue: floue)
+        case .rafale: Paroles.rafale(pile.last?.cliches.last?.lecture, nature: nature, prises: pile.count, floue: floue)
         }
     }
 
@@ -149,9 +162,9 @@ extension Espace {
         if let lampe {
             guard lampe == .prise else { return .verte }
             return switch prise.etape {
-            case .vise, .carte, .doute, .inconnu, .autreMois, .partiel, .refus, .coupe: .jaune
+            case .vise, .enMain, .carte, .doute, .inconnu, .autreMois, .partiel, .refus, .coupe: .jaune
             case .lus, .bonne: prise.refaire > 0 ? .jaune : .verte
-            case .net, .lit, .garde, .deja: .verte
+            case .net, .prend, .lit, .garde, .deja: .verte
             }
         }
         switch page {

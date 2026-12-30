@@ -101,7 +101,7 @@ private struct ScenePapier: View {
 
     var body: some View {
         Scene {
-            PapiersEclaires(feuillets: [Feuillet(papier)], lumiere: .lu)
+            PapierEclaire(feuillet: Feuillet(papier), lumiere: .lu)
         } panneau: {
             PanneauBas {
                 TitreLu(nom: papier.fournisseur, montant: papier.montant?.complet, sous: Textes.Envoi.description(papier))
@@ -123,7 +123,7 @@ private struct SceneDocument: View {
 
     var body: some View {
         Scene {
-            PapiersEclaires(feuillets: [Feuillet(document)], lumiere: .lu)
+            PapierEclaire(feuillet: Feuillet(document), lumiere: .lu)
         } panneau: {
             PanneauBas {
                 TitreLu(nom: document.nom, sous: document.sous).padding(.bottom, 12)
@@ -157,7 +157,7 @@ private struct SceneCourrier: View {
 
     var body: some View {
         Scene {
-            PapiersEclaires(feuillets: [Feuillet(courrier)], lumiere: .lu)
+            PapierEclaire(feuillet: Feuillet(courrier), lumiere: .lu)
         } panneau: {
             PanneauBas {
                 ForEach(courrier.points, id: \.self) { p in

@@ -137,9 +137,9 @@ struct ParolesTests {
     }
 
     @Test func leViseur() {
-        #expect(net(Paroles.viseur(.vise, nature: .facture, combien: 1)) == "Posez-la bien à plat.")
-        #expect(net(Paroles.viseur(.vise, nature: .ticket, combien: 1)) == "Posez-le bien à plat.")
-        #expect(net(Paroles.viseur(.net, nature: .facture, combien: 4)) == "J’en vois 4, allez-y !")
+        #expect(net(Paroles.viseur(.vise, nature: .facture)) == "Posez-la bien à plat.")
+        #expect(net(Paroles.viseur(.vise, nature: .ticket)) == "Posez-le bien à plat.")
+        #expect(net(Paroles.vois(4)) == "J’en vois 4, allez-y !")
     }
 
     @Test func lesLignesDeLaListe() throws {

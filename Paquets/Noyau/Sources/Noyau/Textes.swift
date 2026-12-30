@@ -154,6 +154,7 @@ public enum Textes {
         public static let ouTrouverLe = t("Où le trouver ?")
         public static let uneSeulePhoto = "Photo"
         public static let choisirFichier = "Choisir le fichier"
+        public static let leReleve = "Le relevé"
         public static let pasLa = "Je ne l’ai pas"
         public static func recue(_ nature: Nature, _ quand: String) -> String { t("\(nature.estFeminin ? "Reçue" : "Reçu") \(quand)") }
         public static func retrouvee(_ nature: Nature, _ ou: String) -> String { t("\(nature.estFeminin ? "Retrouvée" : "Retrouvé") \(ou)") }
@@ -327,7 +328,27 @@ public enum Textes {
         public static let appareil = "Appareil photo"
         public static let prendre = "Prendre"
         public static let prendreLong = "Prendre la photo"
-        public static let plusieurs = "Plusieurs"
+        // Une photo, ou plusieurs avant d'envoyer.
+        public static let unePage = "Une page"
+        public static let plusieursPages = "Plusieurs pages"
+        public static let unTicket = "Un ticket"
+        public static func plusieurs(_ n: Nature) -> String { n == .ticketZ ? "Plusieurs tickets" : "Plusieurs factures" }
+        /// Il manque une page, et il s'en passe.
+        public static let cEstTout = t("C’est tout")
+        /// « 3 pages prises », « 1 photo prise »
+        public static func prises(_ n: Int, pages: Bool) -> String { pages ? Textes.nombre(n, "page prise", "pages prises") : Textes.nombre(n, "photo prise", "photos prises") }
+        public static func encore(pages: Bool) -> String { pages ? "Encore une page" : "Encore une photo" }
+        public static func effacer(_ n: Int) -> String { n > 1 ? "Les effacer" : t("L’effacer") }
+        /// En bas d'une page : « Page 1 sur 3 », et ce qui continue sur la suivante.
+        public static func page(_ n: Int, sur: Int) -> String { t("Page \(n) sur \(sur)") }
+        public static let aReporter = "À reporter"
+        /// « Primeurs Lacroix, Froid Express et 2 autres »
+        public static func noms(_ tous: [String]) -> String {
+            var vus: [String] = []
+            for n in tous where !vus.contains(n) { vus.append(n) }
+            guard vus.count > 2 else { return vus.joined(separator: " et ") }
+            return "\(vus[0]), \(vus[1]) et " + Textes.nombre(vus.count - 2, "autre", "autres")
+        }
         public static let suivante = "Photo suivante"
         public static let fichierSuivant = "Fichier suivant"
         public static let derniere = "C’était la dernière"
@@ -724,6 +745,8 @@ public enum Textes {
     public enum Partage {
         public static let iphone = "Votre iPhone"
         public static let cabinet = "Le cabinet"
+        /// Le nom du bouton, dans toutes les applications de l'iPhone.
+        public static let partager = "Partager"
         public static func combien(_ n: Int) -> String { t("\(n) documents") }
 
         /// Le nom de son fichier, tel qu'on peut le lire : « releve_decembre.pdf » devient « Releve decembre ».

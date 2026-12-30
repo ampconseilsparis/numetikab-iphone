@@ -6,6 +6,8 @@ public struct Scenario: Decodable, Sendable {
     public struct PapierAPrendre: Decodable, Sendable {
         public var paiement: Paiement.ID
         public var lecture: Lecture
+        /// Sur combien de feuilles il tient. Vide : une seule.
+        public var pages: Int?
     }
 
     struct Reponse: Decodable, Sendable {

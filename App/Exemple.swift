@@ -11,7 +11,8 @@ enum Exemple {
         guard let courrier = try? Contrat.lire(Courrier.self, Data(contentsOf: dossier.appending(path: "contrat-v1/courrier.json"))) else { fatalError("Exemples") }
         let pile = AppareilExemple.Pile(
             papiers: Dictionary(uniqueKeysWithValues: scenario.papiers.map { ($0.paiement, $0.lecture) }),
-            ticketCarte: scenario.ticketCarte, factureRetrouvee: scenario.factureRetrouvee, courrier: courrier, stock: Montant(euros: 2340)
+            ticketCarte: scenario.ticketCarte, factureRetrouvee: scenario.factureRetrouvee, courrier: courrier, stock: Montant(euros: 2340),
+            pages: Dictionary(uniqueKeysWithValues: scenario.papiers.compactMap { p in p.pages.map { (p.paiement, $0) } })
         )
         let appareil = AppareilExemple(pile, vite: fige)
         return (espace(appareil, dossier, scenario, porte: porte, services: services, fige: fige), appareil)

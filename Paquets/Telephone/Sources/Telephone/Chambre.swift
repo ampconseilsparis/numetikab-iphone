@@ -31,6 +31,18 @@ nonisolated struct Quadrilatere: Equatable, Sendable {
         return abs(double) / 2
     }
 
+    var centre: CGPoint { CGPoint(x: coins.map(\.x).reduce(0, +) / 4, y: coins.map(\.y).reduce(0, +) / 4) }
+
+    /// Ce point est-il posé dessus ?
+    func couvre(_ p: CGPoint) -> Bool {
+        let c = coins
+        let cotes = (0..<4).map { i in
+            let a = c[i], b = c[(i + 1) % 4]
+            return (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x)
+        }
+        return cotes.allSatisfy { $0 >= 0 } || cotes.allSatisfy { $0 <= 0 }
+    }
+
     /// Presque au même endroit : la main ne bouge plus.
     func proche(de autre: Quadrilatere) -> Bool {
         zip(coins, autre.coins).allSatisfy { hypot($0.x - $1.x, $0.y - $1.y) < 0.025 }
@@ -38,18 +50,17 @@ nonisolated struct Quadrilatere: Equatable, Sendable {
 
     /// Les papiers d'une image, de haut en bas puis de gauche à droite.
     static func chercher(_ lecteur: VNImageRequestHandler, plusieurs: Bool) -> [Quadrilatere] {
-        guard plusieurs else {
-            let demande = VNDetectDocumentSegmentationRequest()
-            try? lecteur.perform([demande])
-            return (demande.results ?? []).prefix(1).map(Quadrilatere.init).filter { $0.aire > 0.08 }
-        }
-        let demande = VNDetectRectanglesRequest()
-        demande.maximumObservations = 4
-        demande.minimumConfidence = 0.6
-        demande.minimumAspectRatio = 0.2
-        demande.minimumSize = 0.15
-        try? lecteur.perform([demande])
-        return (demande.results ?? []).map(Quadrilatere.init).sorted { a, b in
+        let entier = VNDetectDocumentSegmentationRequest(), autour = VNDetectRectanglesRequest()
+        autour.maximumObservations = 6
+        autour.minimumConfidence = 0.6
+        autour.minimumAspectRatio = 0.2
+        autour.minimumSize = 0.15
+        try? lecteur.perform(plusieurs ? [entier, autour] : [entier])
+        let papier = (entier.results ?? []).prefix(1).map(Quadrilatere.init).filter { $0.aire > 0.08 }
+        guard plusieurs else { return papier }
+        // Les papiers posés à côté comptent aussi. Un tableau dessiné sur la facture, non.
+        let voisins = (autour.results ?? []).map(Quadrilatere.init).filter { v in papier.allSatisfy { !$0.couvre(v.centre) && !v.couvre($0.centre) } }
+        return (papier + voisins).sorted { a, b in
             abs(a.hautGauche.y - b.hautGauche.y) > 0.15 ? a.hautGauche.y < b.hautGauche.y : a.hautGauche.x < b.hautGauche.x
         }
     }

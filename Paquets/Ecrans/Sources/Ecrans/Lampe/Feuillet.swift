@@ -14,6 +14,8 @@ struct Feuillet: Hashable {
     var pied: [Ligne]
     /// Un ticket de carte se dessine autrement : centré, en lignes.
     var carte: Lecture?
+    /// « Page 1 sur 3 », tout en bas.
+    var page: String?
 
     init(titre: String, sous: String, pied: [Ligne], carte: Lecture? = nil) {
         self.titre = titre
@@ -25,6 +27,10 @@ struct Feuillet: Hashable {
     init(_ l: Lecture) {
         self.init(nature: l.nature, nom: l.fournisseur, debut: l.debut, jour: l.jour, tva: l.tva, montant: l.montant)
         if l.nature == .ticketCarte { carte = l }
+        guard let numero = l.folio.numero, let sur = l.folio.sur else { return }
+        page = Textes.Envoi.page(numero, sur: sur)
+        // Le total n'est que sur la dernière.
+        if l.folio.suite { pied = [Ligne(nom: Textes.Envoi.aReporter, valeur: "")] }
     }
 
     init(_ p: Papier) { self.init(nature: p.nature, nom: p.fournisseur, debut: p.debut, jour: p.jour, tva: p.tva, montant: p.montant) }
@@ -54,25 +60,22 @@ struct Feuillet: Hashable {
     }
 
     /// Ce qui se lit à voix haute.
-    var dit: String { ([titre, sous] + pied.map { $0.nom + " " + $0.valeur }).joined(separator: ", ") }
+    var dit: String { ([titre, sous] + pied.map { $0.nom + " " + $0.valeur } + [page].compactMap { $0 }).joined(separator: ", ") }
 }
 
-/// Le papier, grand quand il est seul, petit quand il y en a plusieurs. C'est une image : ses lettres gardent leur taille.
+/// Le papier. C'est une image : ses lettres gardent leur taille.
 struct FeuilletVue: View {
     static let grand = CGSize(width: 184, height: 276)
-    static let petit = CGSize(width: 118, height: 157)
 
     let feuillet: Feuillet
-    var petit = false
     /// Le robot l'a lu : ce qu'il a compris est surligné.
     var lu = false
 
     var body: some View {
-        let taille = petit ? Self.petit : Self.grand
         Group {
             if let carte = feuillet.carte { TicketDeCarte(lecture: carte, lu: lu) } else { papier }
         }
-        .frame(width: taille.width, height: taille.height)
+        .frame(width: Self.grand.width, height: Self.grand.height)
         .background {
             RoundedRectangle(cornerRadius: 3)
                 .fill(LinearGradient(colors: [.white, Color(0xF4F7FD)], startPoint: .top, endPoint: .bottom))
@@ -86,31 +89,33 @@ struct FeuilletVue: View {
 
     private var papier: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(feuillet.titre).font(.custom("Montserrat-SemiBold", fixedSize: petit ? 13.5 : 18))
+            Text(feuillet.titre).font(.custom("Montserrat-SemiBold", fixedSize: 18))
                 .foregroundStyle(Color.encre).lineLimit(2).minimumScaleFactor(0.75)
                 .surligne(lu)
-            Text(feuillet.sous).font(.system(size: petit ? 9.5 : 11.5)).foregroundStyle(Color.encreDouce).lineLimit(2)
+            Text(feuillet.sous).font(.system(size: 11.5)).foregroundStyle(Color.encreDouce).lineLimit(2)
                 .surligne(lu)
-                .padding(.top, petit ? 4 : 6)
-            Griffonnis(petit: petit).padding(.top, petit ? 13 : 20)
+                .padding(.top, 6)
+            Griffonnis().padding(.top, 20)
             Spacer(minLength: 0)
             Pointilles().stroke(Color(0xB9C5DE), style: StrokeStyle(lineWidth: 1, dash: [3, 2.5])).frame(height: 1)
-                .padding(.bottom, petit ? 7 : 10)
+                .padding(.bottom, 10)
             pied
+            if let page = feuillet.page {
+                Text(page).font(.system(size: 10.5)).foregroundStyle(Color.gris).frame(maxWidth: .infinity).padding(.top, 8)
+            }
         }
-        .padding(petit ? 12 : 17)
+        .padding(17)
     }
 
     @ViewBuilder private var pied: some View {
-        let lignes = petit ? feuillet.pied.suffix(1) : feuillet.pied.suffix(3)
-        VStack(spacing: petit ? 0 : 6) {
+        let lignes = feuillet.pied.suffix(3)
+        VStack(spacing: 6) {
             ForEach(Array(lignes.enumerated()), id: \.offset) { i, l in
                 let forte = i == lignes.count - 1
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text(petit && l.nom == Textes.Envoi.total ? Textes.Envoi.totalCourt : l.nom)
-                        .font(.system(size: petit ? 9.5 : forte ? 12.5 : 12, weight: forte && !petit ? .semibold : .regular))
+                    Text(l.nom).font(.system(size: forte ? 12.5 : 12, weight: forte ? .semibold : .regular))
                     Spacer(minLength: 0)
-                    Text(l.valeur).font(.system(size: petit ? 13.5 : forte ? 17 : 12, weight: forte ? .semibold : .regular)).monospacedDigit()
+                    Text(l.valeur).font(.system(size: forte ? 17 : 12, weight: forte ? .semibold : .regular)).monospacedDigit()
                         .surligne(lu)
                 }
                 .lineLimit(1)
@@ -123,19 +128,17 @@ struct FeuilletVue: View {
 
 /// Les lignes d'articles, qu'on devine.
 private struct Griffonnis: View {
-    let petit: Bool
-
     var body: some View {
-        VStack(alignment: .leading, spacing: petit ? 6 : 11) {
+        VStack(alignment: .leading, spacing: 11) {
             ForEach(Array([(0.72, 0.24), (0.57, 0.31), (0.81, 0.2)].enumerated()), id: \.offset) { _, l in
                 GeometryReader { g in
                     HStack {
-                        Capsule().frame(width: g.size.width * l.0 * (petit ? 1 : 0.72))
+                        Capsule().frame(width: g.size.width * l.0 * 0.72)
                         Spacer(minLength: 0)
-                        if !petit { Capsule().frame(width: g.size.width * l.1 * 0.72) }
+                        Capsule().frame(width: g.size.width * l.1 * 0.72)
                     }
                 }
-                .frame(height: petit ? 3.5 : 5.5)
+                .frame(height: 5.5)
             }
         }
         .foregroundStyle(Color(0xD3DCEE))
@@ -221,6 +224,8 @@ public enum Lumiere: Hashable, Sendable {
     case vise
     /// C'est net : ils passent au vert.
     case net
+    /// Le déclic.
+    case eclair
     case lu
     /// Pris, mais illisible : il est à reprendre.
     case refus
@@ -229,53 +234,29 @@ public enum Lumiere: Hashable, Sendable {
     var prise: Bool { self == .lu || self == .refus }
 }
 
-/// Un papier, ou quatre côte à côte, chacun entre ses coins.
-struct PapiersEclaires: View {
-    let feuillets: [Feuillet]
+/// Un papier entre ses coins.
+struct PapierEclaire: View {
+    let feuillet: Feuillet
     let lumiere: Lumiere
 
-    private static let inclinaisons = [-2.4, 1.6, 1.2, -1.4]
+    /// La place qu'il prend, coins compris.
+    static func hauteur(_ l: Lumiere) -> CGFloat { l.prise ? 272 : 320 }
 
     var body: some View {
-        let petit = feuillets.count > 1
-        Group {
-            if petit {
-                Grid(horizontalSpacing: 14, verticalSpacing: 9) {
-                    ForEach(0..<(feuillets.count + 1) / 2, id: \.self) { rang in
-                        GridRow {
-                            ForEach(rang * 2..<min(feuillets.count, rang * 2 + 2), id: \.self) { i in
-                                un(feuillets[i], petit: true).rotationEffect(.degrees(Self.inclinaisons[i % 4]))
-                            }
-                        }
-                    }
-                }
-            } else if let f = feuillets.first {
-                un(f, petit: false).rotationEffect(.degrees(f.carte == nil ? 0 : -2.6))
-            }
-        }
-        .scaleEffect(lumiere.prise ? (petit ? 0.8 : 0.85) : 1, anchor: .top)
-        .frame(height: Self.hauteur(feuillets.count, lumiere), alignment: .top)
-    }
-
-    /// La place qu'ils prennent, coins compris.
-    static func hauteur(_ n: Int, _ l: Lumiere) -> CGFloat {
-        let rangs = CGFloat((n + 1) / 2)
-        let pleine = n > 1 ? rangs * 173 + (rangs - 1) * 9 : 320
-        return l.prise ? pleine * (n > 1 ? 0.8 : 0.85) : pleine
-    }
-
-    private func un(_ f: Feuillet, petit: Bool) -> some View {
-        FeuilletVue(feuillet: f, petit: petit, lu: lumiere == .lu)
+        FeuilletVue(feuillet: feuillet, lu: lumiere == .lu)
+            .overlay { RoundedRectangle(cornerRadius: 3).fill(.white).opacity(lumiere == .eclair ? 0.9 : 0) }
             .blur(radius: lumiere == .refus ? 2.2 : 0)
-            .padding(.horizontal, petit ? 8 : 26)
-            .padding(.vertical, petit ? 8 : 22)
+            .padding(.horizontal, 26)
+            .padding(.vertical, 22)
             .overlay {
                 // Le ticket de carte n'est pas le bon papier : il n'a pas ses coins une fois lu.
-                if f.carte == nil || !lumiere.prise {
-                    Coins(long: petit ? 24 : 38, rayon: petit ? 11 : 17)
-                        .stroke(lumiere == .vise || lumiere == .refus ? Color.jaune : .menthe, style: StrokeStyle(lineWidth: petit ? 4 : 5, lineCap: .round))
+                if feuillet.carte == nil || !lumiere.prise {
+                    Coins().stroke(lumiere == .vise || lumiere == .refus ? Color.jaune : .menthe, style: StrokeStyle(lineWidth: 5, lineCap: .round))
                 }
             }
+            .rotationEffect(.degrees(feuillet.carte == nil ? 0 : -2.6))
+            .scaleEffect(lumiere.prise ? 0.85 : 1, anchor: .top)
+            .frame(height: Self.hauteur(lumiere), alignment: .top)
     }
 }
 

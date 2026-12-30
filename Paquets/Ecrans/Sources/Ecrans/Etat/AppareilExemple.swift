@@ -10,13 +10,16 @@ public final class AppareilExemple: Appareil {
         public var factureRetrouvee: Lecture
         public var courrier: Courrier
         public var stock: Montant
+        /// Ceux qui tiennent sur plusieurs feuilles.
+        public var pages: [Paiement.ID: Int]
 
-        public init(papiers: [Paiement.ID: Lecture], ticketCarte: Lecture, factureRetrouvee: Lecture, courrier: Courrier, stock: Montant) {
+        public init(papiers: [Paiement.ID: Lecture], ticketCarte: Lecture, factureRetrouvee: Lecture, courrier: Courrier, stock: Montant, pages: [Paiement.ID: Int] = [:]) {
             self.papiers = papiers
             self.ticketCarte = ticketCarte
             self.factureRetrouvee = factureRetrouvee
             self.courrier = courrier
             self.stock = stock
+            self.pages = pages
         }
     }
 
@@ -29,7 +32,7 @@ public final class AppareilExemple: Appareil {
     /// Et ce qu'elle dit d'un relevé du mois d'avant, ou du ticket Z d'un seul soir.
     enum Erreur { case autreMois, unSoir }
     var erreur: Erreur?
-    private var pris: [Feuillet] = []
+    private var pris: Feuillet?
 
     public init(_ pile: Pile, vite: Bool = false) {
         self.pile = pile
@@ -40,12 +43,13 @@ public final class AppareilExemple: Appareil {
     public func fermer() {}
 
     public func voir(_ sujet: Sujet) -> AsyncStream<Int> {
-        let n = devant(sujet).count, delai = vite ? 0 : 1.0
+        // Quand il enchaîne, le papier suivant est déjà dans sa main.
+        let delai = vite ? 0 : sujet.rang > 0 ? 0.6 : 1.0
         return AsyncStream { sortie in
             let tache = Task {
                 sortie.yield(0)
                 try? await Task.sleep(for: .seconds(delai))
-                if !Task.isCancelled { sortie.yield(n) }
+                if !Task.isCancelled { sortie.yield(1) }
                 sortie.finish()
             }
             sortie.onTermination = { _ in tache.cancel() }
@@ -53,34 +57,65 @@ public final class AppareilExemple: Appareil {
     }
 
     public func prendre(_ sujet: Sujet) async -> [Cliche] {
-        pris = feuillets(sujet)
-        let lus = devant(sujet)
-        // Un ticket de carte ne part pas au cabinet : le temps de le lire se passe ici.
-        if !vite, lus.allSatisfy({ $0.nature == .ticketCarte }) { try? await Task.sleep(for: .seconds(1.1)) }
-        return lus.map { Cliche(lecture: $0, refus: flou ? .illisible : nil) }
+        let l = devant(sujet)
+        pris = feuillet(sujet)
+        // Un ticket de carte ne part pas au cabinet, une première page attend les autres : le temps de lire se passe ici.
+        if !vite, l.nature == .ticketCarte || l.folio.suite { try? await Task.sleep(for: .seconds(1.1)) }
+        return [Cliche(lecture: l, refus: flou ? .illisible : nil)]
+    }
+
+    public func enchainer(_ sujet: Sujet) async -> Instantane? {
+        let l = devant(sujet), cliche = Cliche(lecture: l, refus: flou ? .illisible : nil), delai = vite ? 0 : 0.75
+        // Le temps du déclic.
+        if !vite { try? await Task.sleep(for: .seconds(0.16)) }
+        return Instantane(apercu: Cliche(lecture: l), lecture: Task {
+            if delai > 0 { try? await Task.sleep(for: .seconds(delai)) }
+            return [cliche]
+        })
     }
 
     public func lire(_ fichiers: [Data], _ sujet: Sujet, origine: Papier.Origine) async -> [Cliche] { echantillon(sujet, origine: origine) ?? [] }
 
     public func echantillon(_ sujet: Sujet, origine: Papier.Origine) -> [Cliche]? {
-        pris = feuillets(sujet)
-        return devant(sujet).map { Cliche(lecture: $0, origine: origine) }
+        // Un fichier a toutes ses pages.
+        var entier = sujet
+        entier.cadence = .rafale
+        pris = feuillet(entier)
+        return [Cliche(lecture: devant(entier), origine: origine)]
     }
 
     public func image(_ sujet: Sujet, _ lumiere: Lumiere, bas: CGFloat) -> AnyView {
-        AnyView(PapiersEnPlace(feuillets: lumiere.prise ? pris : feuillets(sujet), lumiere: lumiere, bas: bas))
+        AnyView(ZStack {
+            PapierEnPlace(feuillet: (lumiere.prise ? pris : nil) ?? feuillet(sujet), lumiere: lumiere, bas: bas)
+                // Pris, il s'envole vers la pile. Le suivant arrive d'en haut.
+                .id(sujet.rang)
+                .transition(.asymmetric(insertion: .offset(y: -80).combined(with: .opacity), removal: .identity))
+        })
     }
 
-    /// Les papiers posés devant l'appareil.
-    private func devant(_ sujet: Sujet) -> [Lecture] {
+    /// Le papier posé devant l'appareil. Quand il enchaîne, le suivant prend sa place.
+    private func devant(_ sujet: Sujet) -> Lecture {
+        let l = entier(sujet)
+        var feuilles: Int?
+        if case .papiers(let ids) = sujet.quoi, let premier = ids.first { feuilles = pile.pages[premier] }
+        guard sujet.cadence == .pages || (sujet.cadence == .une && feuilles != nil) else { return l }
+        // Le total est sur la dernière.
+        let sur = feuilles ?? (l.nature == .releve ? 2 : 3), numero = sujet.rang % sur + 1
+        var page = l
+        page.folio = Folio(numero: numero, sur: sur, suite: numero < sur, sansTotal: numero < sur)
+        return page
+    }
+
+    private func entier(_ sujet: Sujet) -> Lecture {
+        let rang = sujet.cadence == .rafale ? sujet.rang : 0
         switch sujet.quoi {
         case .papiers(let ids):
-            let la = ids.compactMap { pile.papiers[$0] }
-            if sujet.plusieurs { return Array(la.filter { $0.montant != nil }.prefix(4)) }
-            return [trompe(la.first ?? pile.factureRetrouvee)]
-        case .geste: return (0..<(sujet.plusieurs ? 4 : 1)).map { duGeste(sujet, $0) }
-        case .courrier: return [Lecture(nature: .courrier, fournisseur: pile.courrier.expediteur, jour: pile.courrier.jour, montant: pile.courrier.montant)]
-        case .stock: return [Lecture(nature: .ticket, fournisseur: Textes.Bilan.stock, montant: pile.stock)]
+            let la = ids.compactMap { pile.papiers[$0] }, factures = la.filter { $0.montant != nil }
+            if sujet.cadence == .rafale, !factures.isEmpty { return trompe(factures[rang % factures.count]) }
+            return trompe(la.first ?? pile.factureRetrouvee)
+        case .geste: return duGeste(sujet, rang)
+        case .courrier: return Lecture(nature: .courrier, fournisseur: pile.courrier.expediteur, jour: pile.courrier.jour, montant: pile.courrier.montant)
+        case .stock: return Lecture(nature: .ticket, fournisseur: Textes.Bilan.stock, montant: pile.stock)
         }
     }
 
@@ -110,29 +145,29 @@ public final class AppareilExemple: Appareil {
         )
     }
 
-    private func feuillets(_ sujet: Sujet) -> [Feuillet] {
+    private func feuillet(_ sujet: Sujet) -> Feuillet {
         switch sujet.quoi {
-        case .courrier: [Feuillet(pile.courrier)]
-        case .stock: [Feuillet(titre: Textes.Bilan.stock, sous: Textes.Bilan.auTrenteEtUn, pied: [.init(nom: Textes.Envoi.totalCourt, valeur: pile.stock.rond)])]
-        default: devant(sujet).map { Feuillet($0) }
+        case .courrier: Feuillet(pile.courrier)
+        case .stock: Feuillet(titre: Textes.Bilan.stock, sous: Textes.Bilan.auTrenteEtUn, pied: [.init(nom: Textes.Envoi.totalCourt, valeur: pile.stock.rond)])
+        default: Feuillet(devant(sujet))
         }
     }
 }
 
-/// Les papiers dessinés, réduits s'il le faut pour laisser la place aux boutons.
-struct PapiersEnPlace: View {
-    let feuillets: [Feuillet]
+/// Le papier dessiné, réduit s'il le faut pour laisser la place aux boutons.
+struct PapierEnPlace: View {
+    let feuillet: Feuillet
     let lumiere: Lumiere
     let bas: CGFloat
 
     var body: some View {
         GeometryReader { g in
-            // Quatre papiers se voient en entier au-dessus de leur panneau, même sur un petit iPhone.
-            let place = g.size.height - 27 - (lumiere.prise && feuillets.count > 1 ? 288 : bas), haut = PapiersEclaires.hauteur(feuillets.count, lumiere)
-            PapiersEclaires(feuillets: feuillets, lumiere: lumiere)
-                .scaleEffect(min(1, max(0.5, place / haut)), anchor: .top)
+            PapierEclaire(feuillet: feuillet, lumiere: lumiere)
+                .scaleEffect(Self.echelle(g.size.height, lumiere, bas: bas), anchor: .top)
                 .padding(.top, 27)
                 .frame(maxWidth: .infinity)
         }
     }
+
+    static func echelle(_ haut: CGFloat, _ lumiere: Lumiere, bas: CGFloat) -> CGFloat { min(1, max(0.5, (haut - 27 - bas) / PapierEclaire.hauteur(lumiere))) }
 }

@@ -73,6 +73,9 @@ public final class Espace {
     var motif: Motif?
     /// Chaque réussite se sent dans la main.
     var reussites = 0
+    /// Chaque déclic aussi, et chaque photo floue.
+    var declics = 0
+    var ratees = 0
     var essaiPhoto = 0
     /// La liste de l'iPhone à ouvrir : ses photos, ou ses fichiers.
     var selecteur: Selecteur?
@@ -88,6 +91,10 @@ public final class Espace {
     @ObservationIgnored var taches: [Tache: Task<Void, Never>] = [:]
     /// Le papier dont on parle : le client doit montrer son paiement, ou dire ce qu'il en fait.
     @ObservationIgnored var enMain: Cliche?
+    /// Les photos de la pile qui se lisent encore.
+    @ObservationIgnored var lectures: [UUID: Task<[Cliche], Never>] = [:]
+    /// La pile est en train de partir.
+    @ObservationIgnored var trie = false
     /// Les originaux qui attendent de partir.
     @ObservationIgnored var attente: [Envoi.ID: Depot] = [:]
     /// Ses réponses qui attendent de partir, dans l'ordre où il les a données.
@@ -329,6 +336,7 @@ public final class Espace {
         question = ""
         attendReponse = false
         enMain = nil
+        prise = Prise(but: .papier(nil))
     }
 
     /// Une phrase qui passe, puis s'efface.

@@ -53,7 +53,7 @@ public enum Porte: Hashable, Sendable {
 
 /// Une photo en train de se prendre.
 struct Prise: Hashable {
-    enum But: Hashable {
+    nonisolated enum But: Hashable, Codable {
         /// Le mois : une ligne précise, ou n'importe quel papier.
         case papier(Paiement.ID?)
         /// Un papier de l'année.
@@ -63,7 +63,12 @@ struct Prise: Hashable {
     }
 
     enum Etape: Hashable {
-        case vise, net, lit
+        case vise, net
+        /// Le déclic, quand d'autres photos suivent : l'appareil reste ouvert.
+        case prend
+        case lit
+        /// Des photos sont prises, et pas encore envoyées : il dit ce qu'il en fait.
+        case enMain
         case lus([Papier.ID])
         /// C'est le ticket du terminal de carte. `force` : l'avertissement est affiché.
         case carte(Lecture, force: Bool)
@@ -84,17 +89,33 @@ struct Prise: Hashable {
         case coupe
     }
 
+    /// Une photo de la pile.
+    struct Photo: Hashable, Identifiable {
+        var id = UUID()
+        /// Ce qu'on en voit tout de suite.
+        var apercu: Cliche
+        /// Le papier, ou les papiers côte à côte. Vide tant qu'elle se lit.
+        var cliches: [Cliche] = []
+        /// Il en remplace une floue.
+        var reprise = false
+    }
+
     /// Une nouvelle prise remplace la précédente : ce qui arrive pour l'ancienne ne s'affiche plus.
-    let id = UUID()
+    var id = UUID()
     var but: But
-    var plusieurs = false
+    var cadence = Cadence.une
+    /// Les pages d'un même papier, ou les papiers d'une rafale. Tout part à la fin.
+    var pile: [Photo] = []
     var etape = Etape.vise
     /// Combien de papiers sont nets dans le viseur.
     var vus = 0
     /// Ce qui a été pris. Vide tant qu'il vise.
     var sujet: Sujet?
-    /// Combien, dans un lot, sont à refaire.
+    /// Combien sont à refaire : floues, ou refusées.
     var refaire = 0
     /// Photographié, ou choisi dans les fichiers de l'iPhone : le suivant se prend de la même façon.
     var origine = Papier.Origine.photo
+
+    /// L'appareil est ouvert, il attend le déclencheur.
+    var ouverte: Bool { [.vise, .net, .prend].contains(etape) }
 }

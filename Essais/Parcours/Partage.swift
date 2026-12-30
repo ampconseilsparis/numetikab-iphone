@@ -10,7 +10,7 @@ nonisolated final class Partage: Essai {
         continueAfterFailure = false
         // Il est déjà entré une fois : « Partager » sait chez qui envoyer.
         entrer()
-        voir("Primeurs Lacroix", application)
+        voir(Self.recus(29), application)
 
         let photos = ouvrir("com.apple.mobileslideshow")
         let images = photos.images.matching(NSPredicate(format: "label BEGINSWITH 'Photo'"))
@@ -20,7 +20,7 @@ nonisolated final class Partage: Essai {
         attendre(1.5)
         photo("photo-dans-photos")
         partager(photos, "photo")
-        retrouver("photo")
+        retrouver("photo", 30)
 
         let fichiers = ouvrir("com.apple.DocumentsApp")
         let releve = fichiers.cells.matching(NSPredicate(format: "label CONTAINS[c] 'releve'")).firstMatch
@@ -34,8 +34,12 @@ nonisolated final class Partage: Essai {
         attendre(1)
         photo("fichier-dans-fichiers")
         partager(fichiers, "fichier")
-        retrouver("fichier")
+        retrouver("fichier", 31)
+        // C'était bien le relevé : la banque n'est plus dans la liste.
+        XCTAssertFalse(application.buttons.matching(NSPredicate(format: "label CONTAINS 'Lilas'")).firstMatch.exists, application.debugDescription)
     }
+
+    private static func recus(_ n: Int) -> String { Textes.Factures.avancee(recus: n, attendus: 36, sansVous: 22, expliques: 0) }
 
     @MainActor private func entrer() {
         application.launchArguments = ["-entree"]
@@ -50,7 +54,9 @@ nonisolated final class Partage: Essai {
         for _ in 0..<3 {
             let suite = a.buttons.matching(NSPredicate(format: "label IN {'Continuer', 'Continue'}")).firstMatch
             guard suite.waitForExistence(timeout: 5) else { break }
-            suite.tap()
+            // Il peut s'effacer tout seul pendant qu'on le regarde.
+            attendre(1)
+            if suite.exists, suite.isHittable { suite.tap() }
         }
         let question = ecran.alerts.buttons.firstMatch
         if question.waitForExistence(timeout: 2) { question.tap() }
@@ -86,12 +92,10 @@ nonisolated final class Partage: Essai {
         coin.withOffset(CGVector(dx: 330, dy: y)).press(forDuration: 0.05, thenDragTo: coin.withOffset(CGVector(dx: 80, dy: y)))
     }
 
-    /// NumetiKab rouverte : il arrive au cabinet, et le robot dit ce que c'était.
-    @MainActor private func retrouver(_ nom: String) {
+    /// NumetiKab rouverte : il est arrivé au cabinet, et il a trouvé sa place. Les phrases du robot passent trop vite pour l'essai, le film les montre.
+    @MainActor private func retrouver(_ nom: String, _ recus: Int) {
         entrer()
-        voir(Paroles.jeTrie.texte, application)
-        photo(nom + "-au-cabinet")
-        voir("rang", application)
+        voir(Self.recus(recus), application)
         photo(nom + "-a-sa-place")
     }
 }

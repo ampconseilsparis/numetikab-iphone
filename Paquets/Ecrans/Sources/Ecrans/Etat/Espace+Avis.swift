@@ -39,8 +39,8 @@ extension Espace {
             return changerSociete(autre)
         }
         touche = nil
-        // Un papier en main attend sa réponse : il passe d'abord.
-        guard lampe != .prise || enMain == nil else { return }
+        // Ce qu'il a en main attend sa réponse : ça passe d'abord.
+        guard !retient else { return }
         if lampe != nil { eteindre() }
         montrer(nil)
         withAnimation(mouvement(.glisse)) {

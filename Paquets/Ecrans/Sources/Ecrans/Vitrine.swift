@@ -8,7 +8,7 @@ public enum Vitrine: String, CaseIterable, Sendable {
     case envoyer, dejaLa, sansVous, fini
     case fournisseur, sans, sansForce, retrouvee
     case releve, releveLu, mauvaisMois, caisse, caisseLue, unSoir, sansTicketZ, ouTrouver
-    case photo, lue, plusieurs, lus, trajet
+    case photo, lue, pages, reunies, rafale, enMain, lus, trajet
     case doute, inconnu, garde, deja, coupe, refuse
     case autrement, rappel, rappelBloque
     case partage, partagePlusieurs, partageParti, partageSansAcces, partageRefus
@@ -75,11 +75,26 @@ public enum Vitrine: String, CaseIterable, Sendable {
 
         case .photo: await viser(e, .papier(nil))
         case .lue: await prendre(e, .papier(nil))
-        case .plusieurs, .lus:
-            await viser(e, .papier(nil))
-            e.basculerPlusieurs()
+        case .pages, .reunies:
+            // La première dit « Page 1 sur 3 », et le robot demande la suite.
+            await prendre(e, .papier("froid-1"))
             await net(e)
-            if self == .lus { await e.declencher() }
+            guard self == .reunies else { break }
+            await e.declencher()
+            await net(e)
+            guard let derniere = await a.enchainer(e.sujet) else { return }
+            e.prise.pile.append(Prise.Photo(apercu: derniere.apercu, cliches: await derniere.lecture.value))
+            e.prise.etape = .lit
+        case .rafale, .enMain, .lus:
+            await viser(e, .papier(nil))
+            e.choisir(.rafale)
+            for _ in 0..<4 {
+                await net(e)
+                await e.declencher()
+            }
+            await net(e)
+            if self == .enMain { e.tenirPile() }
+            if self == .lus { await e.terminer() }
         case .trajet: if let p = e.papiers.first(where: { $0.montant != nil }) { e.eclairer(.papier(p.id)) }
         case .doute, .inconnu:
             await viser(e, .papier(nil))
@@ -204,7 +219,7 @@ public enum Vitrine: String, CaseIterable, Sendable {
 
     /// Attend que le papier soit net.
     private func net(_ e: Espace) async {
-        for _ in 0..<200 where e.prise.etape == .vise { try? await Task.sleep(for: .milliseconds(10)) }
+        for _ in 0..<200 where e.prise.etape == .vise || !e.lectures.isEmpty { try? await Task.sleep(for: .milliseconds(10)) }
     }
 
     /// Le mois est complet : tout est arrivé, et la question a sa réponse.
@@ -212,6 +227,11 @@ public enum Vitrine: String, CaseIterable, Sendable {
         for _ in 0..<40 {
             guard let p = e.mois?.aEnvoyer.first?.manquants.first else { break }
             await prendre(e, .papier(p.id))
+            while e.prise.ouverte {
+                await net(e)
+                await e.declencher()
+                await net(e)
+            }
             e.eteindre()
         }
         if let q = e.mois?.question { e.repondre(question: q.choix.first) }

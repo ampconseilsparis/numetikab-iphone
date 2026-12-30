@@ -129,6 +129,8 @@ public final class Colis {
 
     /// La première page, dessinée par l'iPhone. Une seconde au plus : un fichier qu'il ne sait pas montrer n'arrête rien.
     private func apercu(_ id: Envoi.ID, _ genre: UTType?) async -> UIImage? {
+        // Une photo se réduit tout de suite, sans rien demander à l'iPhone.
+        if let photo = await Vignette.lire(reserve.original(id)) { return photo }
         let demande = QLThumbnailGenerator.Request(fileAt: reserve.original(id), size: FeuilletVue.grand, scale: 2, representationTypes: .thumbnail)
         demande.contentType = genre
         let (images, sortie) = AsyncStream.makeStream(of: UIImage?.self)

@@ -1,7 +1,7 @@
 import Noyau
 import XCTest
 
-/// Un client entre, envoie une facture, en retrouve une autre, donne son relevé et son ticket Z, puis demande ses quittances. GitHub le filme à chaque envoi.
+/// Un client entre, envoie trois factures à la suite, une autre de trois pages, en fait retrouver une, donne son relevé et son ticket Z, puis demande ses quittances. GitHub le filme à chaque envoi.
 nonisolated final class Parcours: Essai {
     @MainActor func testDuPremierEcranAuxQuittances() {
         continueAfterFailure = false
@@ -13,18 +13,40 @@ nonisolated final class Parcours: Essai {
         toucher(Textes.Acces.entrer(.visage))
         attendre(2.6)
 
-        // Trois factures du même fournisseur : une photo, une retrouvée, une photo.
+        // Trois factures à la suite : trois photos, et tout part d'un coup.
         toucher("Primeurs Lacroix")
         attendre(1.6)
+        toucher(Textes.Factures.photos(3))
+        attendre(2)
+        for _ in 0..<3 {
+            toucher(Textes.Envoi.prendreLong)
+            attendre(1.9)
+        }
+        toucher(Textes.Envoi.terminer)
+        attendre(4.4)
+        toucher(Textes.Envoi.terminer)
+        attendre(1.6)
+
+        // Une facture de trois pages : le robot demande la suite, puis il termine tout seul.
+        toucher("Froid Express")
+        attendre(1.6)
         toucher(Textes.Factures.uneSeulePhoto)
-        photographier()
+        attendre(2)
+        for _ in 0..<3 {
+            toucher(Textes.Envoi.prendreLong)
+            attendre(2.6)
+        }
+        attendre(3)
+        toucher(Textes.Envoi.terminer)
+        attendre(1.6)
+
+        // Celle-là, il l'a déjà envoyée par mail : le robot la retrouve.
+        toucher("du four")
+        attendre(1.6)
         toucher(Textes.Factures.pasLa)
         attendre(1.8)
         toucher(Textes.SansPapier.bouton(.dejaEnvoyee, collaborateur: "Claire"))
         attendre(3.2)
-        toucher(Textes.Factures.uneSeulePhoto)
-        photographier()
-        attendre(1.6)
 
         // Chaque mois : le relevé de la banque, dans un fichier, et le ticket Z de la caisse, en photo.
         toucher("Lilas")

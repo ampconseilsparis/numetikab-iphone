@@ -94,7 +94,7 @@ nonisolated final class Messages: Essai {
     private func envoyer(_ nom: String) throws -> String {
         let demande = boite.appending(path: "demande")
         try Data(nom.utf8).write(to: demande, options: .atomic)
-        for _ in 0..<100 where FileManager.default.fileExists(atPath: demande.path()) { attendre(0.2) }
+        for _ in 0..<350 where FileManager.default.fileExists(atPath: demande.path()) { attendre(0.2) }
         XCTAssertFalse(FileManager.default.fileExists(atPath: demande.path()), nom)
         let fichier = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../../Exemples/contrat-v1/avis.json").standardizedFileURL
         let messages = try JSONDecoder().decode([String: Message].self, from: Data(contentsOf: fichier))

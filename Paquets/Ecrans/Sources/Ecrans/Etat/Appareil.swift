@@ -9,12 +9,24 @@ public protocol Appareil: AnyObject {
     /// Combien de papiers sont nets dans le viseur, à chaque changement.
     func voir(_ sujet: Sujet) -> AsyncStream<Int>
     func prendre(_ sujet: Sujet) async -> [Cliche]
+    /// À la suite : la photo est prise, l'appareil reste ouvert pour la prochaine, et la lecture se fait derrière. Vide si rien n'a été pris.
+    func enchainer(_ sujet: Sujet) async -> Instantane?
     /// Lit des fichiers choisis dans les photos ou dans Fichiers.
     func lire(_ fichiers: [Data], _ sujet: Sujet, origine: Papier.Origine) async -> [Cliche]
     /// Dans la démonstration, le fichier est déjà choisi. Vide avec le vrai appareil : l'iPhone ouvre sa liste.
     func echantillon(_ sujet: Sujet, origine: Papier.Origine) -> [Cliche]?
     /// Ce qui se voit sous la lampe, sur toute la place offerte. `bas` : la hauteur que cachent les boutons.
     func image(_ sujet: Sujet, _ lumiere: Lumiere, bas: CGFloat) -> AnyView
+}
+
+/// Ce qu'il choisit au-dessus du déclencheur.
+public nonisolated enum Cadence: String, Codable, Hashable, Sendable {
+    /// Un papier, une photo.
+    case une
+    /// Un seul papier, sur plusieurs pages.
+    case pages
+    /// Une photo par papier, sans s'arrêter.
+    case rafale
 }
 
 /// Ce que le client photographie.
@@ -30,26 +42,42 @@ public struct Sujet: Hashable, Sendable {
     public var quoi: Quoi
     /// Les fournisseurs attendus : leur nom se reconnaît mieux quand on le cherche.
     public var connus: [String]
-    public var plusieurs: Bool
+    public var cadence: Cadence
+    /// Combien de photos sont déjà sur la pile.
+    public var rang: Int
     /// Combien de fois il a déjà recommencé.
     public var essai: Int
 }
 
 /// Un papier pris ou choisi : l'original, et ce que le téléphone y a lu.
-public struct Cliche: Hashable, Sendable {
+public nonisolated struct Cliche: Hashable, Sendable {
     public var fichier: Data
     public var lecture: Lecture
+    /// Tout ce qui est écrit dessus, de haut en bas : plusieurs pages se relisent comme un seul papier.
+    public var lignes: [String]
     public var origine: Papier.Origine
     public var pages: Int
     /// Illisible, trop lourd : on le dit tout de suite, sans attendre le cabinet.
     public var refus: Envoi.Refus?
 
-    public init(fichier: Data = Data(), lecture: Lecture, origine: Papier.Origine = .photo, pages: Int = 1, refus: Envoi.Refus? = nil) {
+    public init(fichier: Data = Data(), lecture: Lecture, lignes: [String] = [], origine: Papier.Origine = .photo, pages: Int = 1, refus: Envoi.Refus? = nil) {
         self.fichier = fichier
         self.lecture = lecture
+        self.lignes = lignes
         self.origine = origine
         self.pages = pages
         self.refus = refus
+    }
+}
+
+/// Une photo qui vient d'être prise : ce qu'on en voit déjà, et ce que le téléphone finit d'y lire.
+public nonisolated struct Instantane: Sendable {
+    public var apercu: Cliche
+    public var lecture: Task<[Cliche], Never>
+
+    public init(apercu: Cliche, lecture: Task<[Cliche], Never>) {
+        self.apercu = apercu
+        self.lecture = lecture
     }
 }
 

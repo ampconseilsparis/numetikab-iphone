@@ -69,7 +69,7 @@ extension Espace {
         poserRappel()
         suivreAvis()
         // Il finissait une photo, ou il vient d'en demander une : elle l'attend sous la lampe.
-        if lampe == nil { dire(Paroles.entre(prenom)) }
+        if lampe == nil, !reprendrePile() { dire(Paroles.entre(prenom)) }
         Task { await rattraper() }
     }
 
@@ -79,8 +79,8 @@ extension Espace {
         taches[.viseur]?.cancel()
         appareil.fermer()
         revient = true
-        // Un papier en main attend sa réponse : il la donnera en revenant.
-        if lampe != .prise || enMain == nil { lampe = nil }
+        // Ce qu'il a en main attend sa réponse : il la donnera en revenant.
+        if !retient { lampe = nil } else if prise.ouverte { passer(.enMain) }
         panneau = nil
         porte = .confirmer
     }

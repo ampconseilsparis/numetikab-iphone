@@ -12,6 +12,8 @@ nonisolated struct Tire: Sendable {
     /// Ce qui se montre à l'écran.
     var image: Data
     var lecture: Lecture
+    /// Tout ce qui est écrit, de haut en bas.
+    var lignes: [String] = []
     /// Où sont les mots compris, entre 0 et 1, depuis le haut à gauche.
     var mots: [CGRect] = []
     var pages = 1
@@ -102,12 +104,16 @@ nonisolated enum Lecteur {
             }
             tire.image = premiere.thumbnail(of: CGSize(width: 1240, height: 1754), for: .mediaBox).jpegData(compressionQuality: 0.85) ?? Data()
             let mots = ecrits(premiere)
+            var lu = tire
             if mots.count < 3 {
-                var lu = await lireImage(tire.image, fichier: fichier, connus: connus)
-                lu.pages = pdf.pageCount
-                return lu
+                lu = await lireImage(tire.image, fichier: fichier, connus: connus)
+            } else {
+                lu = comprendre(mots, tire, suite: premiere === derniere ? [] : ecrits(derniere), connus: connus)
             }
-            return comprendre(mots, tire, suite: premiere === derniere ? [] : ecrits(derniere), connus: connus)
+            lu.pages = pdf.pageCount
+            // Il a toutes ses pages : rien à demander de plus.
+            lu.lecture.folio = Folio()
+            return lu
         }
         if let source = CGImageSourceCreateWithData(fichier as CFData, nil), CGImageSourceGetCount(source) > 0 {
             guard let premier = await tirer(fichier, plusieurs: false, connus: connus).first else { return tire }
@@ -134,7 +140,8 @@ nonisolated enum Lecteur {
 
     private static func comprendre(_ mots: [Mot], _ tire: Tire, suite: [Mot] = [], connus: [String]) -> Tire {
         var t = tire
-        t.lecture = Lecture(lignes: lignes(mots) + lignes(suite), connus: connus)
+        t.lignes = lignes(mots) + lignes(suite)
+        t.lecture = Lecture(lignes: t.lignes, connus: connus)
         t.mots = mots.filter { compris($0, t.lecture) }.map(\.cadre)
         return t
     }

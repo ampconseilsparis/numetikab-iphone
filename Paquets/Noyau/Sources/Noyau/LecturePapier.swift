@@ -8,6 +8,12 @@ public struct Lecture: Codable, Hashable, Sendable {
     public var montant: Montant?
     public var tva: Montant?
     public var numero: String?
+    /// Où en est le papier, s'il a plusieurs pages.
+    public var folio = Folio()
+
+    private enum CodingKeys: String, CodingKey {
+        case nature, fournisseur, debut, jour, montant, tva, numero
+    }
 
     public init(nature: Nature, fournisseur: String? = nil, debut: Jour? = nil, jour: Jour? = nil, montant: Montant? = nil, tva: Montant? = nil, numero: String? = nil) {
         self.nature = nature
@@ -57,7 +63,8 @@ extension Lecture {
         tva = Self.tva(plates)
         numero = Self.numero(lignes)
         jour = lignes.lazy.compactMap { Jour(lu: $0) }.first
-        montant = Self.total(plates)
+        let total = Self.total(plates)
+        montant = total ?? plates.flatMap(Self.sommes).max()
         fournisseur = Self.fournisseur(lignes, connus: connus)
 
         nature = if dit(["releve de compte", "releve bancaire", "releve de votre compte", "extrait de compte", "extrait de votre compte"]) {
@@ -76,6 +83,7 @@ extension Lecture {
             .ticket
         }
 
+        folio = Folio(lignes: plates, sansTotal: nature == .facture && total == nil)
         guard nature.duMois else { return }
         if let p = Self.periode(plates, releve: nature == .releve) { (debut, jour) = (p.debut, p.fin) }
         // Un relevé n'a pas de total à lui, et un ticket Z porte le nom du client.
@@ -147,16 +155,18 @@ extension Lecture {
 
     // MARK: Le montant
 
+    /// Le total écrit sur le papier. « À reporter » et « Total de la page » ne sont que ceux d'un bout.
     private static func total(_ lignes: [String]) -> Montant? {
         let sources = [["total ttc", "net a payer", "montant ttc", "total a payer", "ttc"], ["total"], ["montant", "a payer"]]
         for (rang, mots) in sources.enumerated() {
             for (i, ligne) in lignes.enumerated().reversed() where mots.contains(where: { ligne.contains($0) }) {
+                if ligne.contains("report") || ligne.mots.contains("page") { continue }
                 if rang > 0, ["ht", "hors", "tva", "sous"].contains(where: { ligne.mots.contains($0) }) { continue }
                 // Le montant est au bout de la ligne, ou juste dessous.
                 if let m = sommes(ligne).last ?? (i + 1 < lignes.count ? sommes(lignes[i + 1]).first : nil) { return m }
             }
         }
-        return lignes.flatMap(sommes).max()
+        return nil
     }
 
     private static func tva(_ lignes: [String]) -> Montant? {

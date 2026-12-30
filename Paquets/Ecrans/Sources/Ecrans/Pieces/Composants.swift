@@ -112,6 +112,20 @@ struct Pastille: View {
     }
 }
 
+/// L'icône de l'application, telle qu'il la trouvera dans « Partager ».
+struct IconeNumetiKab: View {
+    let cote: CGFloat
+
+    var body: some View {
+        PetitRobot()
+            .scaleEffect(cote * 0.7 / PetitRobot.taille.width)
+            .frame(width: cote, height: cote)
+            .background { RadialGradient(colors: [Color(0x2B63B4), Color(0x17386F), .nuit], center: UnitPoint(x: 0.5, y: 0.46), startRadius: 0, endRadius: cote * 0.72) }
+            .clipShape(.rect(cornerRadius: cote * 0.23))
+            .accessibilityHidden(true)
+    }
+}
+
 /// Un point qui dit « c'est bon », avec son halo.
 struct PointVert: View {
     var body: some View {

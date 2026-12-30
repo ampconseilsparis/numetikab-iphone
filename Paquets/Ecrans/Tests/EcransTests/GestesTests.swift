@@ -3,7 +3,9 @@ import Demonstration
 import Foundation
 import Noyau
 import Observation
+import PDFKit
 import Testing
+import UIKit
 
 /// Les gestes du client, sans écran : ce qu'il donne n'est jamais perdu, et rien ne s'annonce trop tôt.
 @MainActor @Suite(.timeLimit(.minutes(2)))
@@ -233,9 +235,9 @@ struct GestesTests {
     @Test func seulementUnTicketParJour() async throws {
         let e = await ouvrir()
         await e.expliquer("caisse-12", .tousLesJours)
-        #expect(e.lampe == .prise && e.prise.plusieurs && e.mois?.reste == 7)
-        appareil.devant = [soir(5), soir(6), soir(7)]
-        await e.declencher()
+        #expect(e.lampe == .prise && e.prise.cadence == .rafale && e.cadences == [.une, .rafale] && e.mois?.reste == 7)
+        await enchainer([soir(5), soir(6), soir(7)], e)
+        await e.terminer()
         guard case .lus(let ids) = e.prise.etape else { throw Inattendu(e) }
         #expect(ids.count == 3 && e.neufs == 1 && e.mois?.reste == 6)
     }
@@ -247,6 +249,127 @@ struct GestesTests {
         #expect(e.onglet == .questions && e.messages.count == avant + 2 && e.mois?.reste == 7)
         let reponses = await source.reponses.count
         #expect(reponses == 0)
+    }
+
+    // MARK: Plusieurs pages, et des factures à la suite
+
+    /// Une page d'une facture de trois. Son total n'est que sur la dernière.
+    private func page(_ n: Int, sur: Int = 3, _ e: Espace) throws -> Cliche {
+        var c = try facture("froid-1", e)
+        c.fichier = UIGraphicsImageRenderer(size: CGSize(width: 60, height: 85)).jpegData(withCompressionQuality: 0.8) { dessin in
+            UIColor(white: 1 - CGFloat(n) / 10, alpha: 1).setFill()
+            dessin.fill(CGRect(x: 0, y: 0, width: 60, height: 85))
+        }
+        c.lignes = n == 1 ? ["Froid Express", "Facture du 12 décembre 2026", "Page 1 sur \(sur)"] : ["Page \(n) sur \(sur)"] + (n == sur ? ["Total TTC 284,17 €"] : [])
+        c.lecture = Lecture(lignes: c.lignes, connus: ["Froid Express"])
+        return c
+    }
+
+    private func enchainer(_ photos: [Cliche], _ e: Espace) async {
+        appareil.devant = photos
+        for _ in photos { await e.declencher() }
+        await attendre { e.lectures.isEmpty }
+    }
+
+    /// Il en prend une. Elle dit « Page 1 sur 3 » : le robot demande les autres, puis envoie une seule facture.
+    @Test func troisPagesUneSeuleFacture() async throws {
+        let e = await ouvrir()
+        await photo(.papier(nil), [try page(1, e)], e)
+        #expect(e.prise.cadence == .pages && e.prise.pile.count == 1 && e.reste == .page(2, sur: 3))
+        let avant = await source.deposes.count
+        #expect(avant == 0 && e.cadences.isEmpty)
+
+        await enchainer([try page(2, e), try page(3, e)], e)
+        await attendre { !e.prise.ouverte && e.prise.etape != .lit }
+        guard case .lus(let ids) = e.prise.etape else { throw Inattendu(e) }
+        let deposes = await source.deposes, seul = try #require(deposes.first)
+        #expect(ids.count == 1 && deposes.count == 1 && seul.paiement == "froid-1" && e.mois?.reste == 6)
+        #expect(seul.lecture.montant == Montant(centimes: 28_417) && seul.lecture.fournisseur == "Froid Express")
+        #expect(PDFDocument(data: seul.fichier)?.pageCount == 3)
+    }
+
+    /// Prises dans le désordre, dont une deux fois : le cabinet les reçoit dans l'ordre.
+    @Test func lesPagesSeRangent() async throws {
+        let e = await ouvrir(), pages = [try page(2, e), try page(1, e), try page(3, e), try page(1, e)]
+        #expect(Assemblage.ranger(pages).map(\.lecture.folio.numero) == [1, 2, 3])
+        var muette = pages[0]
+        muette.lecture.folio = Folio()
+        #expect(Assemblage.ranger([pages[2], muette]) == [pages[2], muette])
+    }
+
+    @Test func uneRafalePartDUnCoup() async throws {
+        let e = await ouvrir()
+        e.photographier(.papier(nil))
+        #expect(e.cadences == [.une, .pages, .rafale])
+        e.choisir(.rafale)
+        await enchainer([try facture("primeurs-1", e), try facture("primeurs-2", e), try facture("froid-1", e)], e)
+        let avant = await source.deposes.count
+        #expect(avant == 0 && e.prise.pile.count == 3 && e.declics == 3 && e.mois?.reste == 7)
+        await e.terminer()
+        guard case .lus(let ids) = e.prise.etape else { throw Inattendu(e) }
+        let deposes = await source.deposes.map(\.paiement)
+        #expect(ids.count == 3 && deposes == ["primeurs-1", "primeurs-2", "froid-1"] && e.mois?.reste == 4)
+        #expect(Reserve(dossier: dossier).piles(Vide.self).isEmpty)
+    }
+
+    /// Une floue au milieu : on le dit tout de suite, et les autres ne l'attendent pas.
+    @Test func uneFloueDansLaRafale() async throws {
+        let e = await ouvrir()
+        e.photographier(.papier(nil), .rafale)
+        var floue = try facture("primeurs-1", e)
+        floue.refus = .illisible
+        await enchainer([floue, try facture("froid-1", e)], e)
+        #expect(e.prise.pile.count == 1 && e.ratees == 1)
+        await e.terminer()
+        let deposes = await source.deposes.map(\.paiement)
+        #expect(deposes == ["froid-1"] && e.mois?.reste == 6)
+    }
+
+    /// Il touche « Terminer » alors que la dernière se lit encore, puis il ferme : tout part quand même.
+    @Test func terminerPuisFermer() async throws {
+        let e = await ouvrir()
+        e.photographier(.papier(nil), .rafale)
+        appareil.lent = true
+        appareil.devant = [try facture("froid-1", e)]
+        await e.declencher()
+        let fin = Task { await e.terminer() }
+        await attendre { appareil.enLecture && e.prise.etape == .lit }
+        e.eteindre()
+        appareil.rendre()
+        await fin.value
+        await attendre { e.file.enAttente == 0 }
+        let deposes = await source.deposes.map(\.paiement)
+        #expect(deposes == ["froid-1"] && e.lampe == nil && e.mois?.reste == 6)
+    }
+
+    /// La croix ne jette rien. Et si l'application se ferme là, les photos sont encore là en la rouvrant.
+    @Test func laCroixGardeLesPhotos() async throws {
+        let e = await ouvrir()
+        e.photographier(.papier(nil), .rafale)
+        await enchainer([try facture("froid-1", e), try facture("primeurs-1", e)], e)
+        e.quitter()
+        #expect(e.lampe == .prise && e.prise.etape == .enMain && e.parole == Paroles.enMain(2))
+        e.quitter()
+        #expect(e.lampe == nil)
+
+        let encore = await ouvrir()
+        encore.photographier(.courrier)
+        #expect(encore.prise.etape == .enMain && encore.prise.pile.count == 2 && encore.prise.but == .papier(nil))
+        await encore.terminer()
+        let deposes = await source.deposes.count
+        #expect(deposes == 2 && encore.mois?.reste == 5)
+        #expect(Reserve(dossier: dossier).piles(Vide.self).isEmpty)
+    }
+
+    @Test func effacerLesPhotos() async throws {
+        let e = await ouvrir()
+        e.photographier(.papier(nil), .rafale)
+        await enchainer([try facture("froid-1", e)], e)
+        e.tenirPile()
+        e.effacerPile()
+        #expect(e.lampe == nil && Reserve(dossier: dossier).piles(Vide.self).isEmpty)
+        e.photographier(.papier(nil))
+        #expect(e.prise.pile.isEmpty && e.prise.etape == .vise)
     }
 
     // MARK: Chacun chez soi
@@ -475,6 +598,9 @@ private let midi = Moment(jour: Jour(annee: 2027, mois: 1, jour: 13)!, heure: 14
     /// Combien de fois la petite fenêtre s'est fermée.
     var fermetures = 0
 }
+
+/// Peu importe ce qu'il y a dedans : on regarde s'il reste quelque chose.
+private nonisolated struct Vide: Decodable {}
 
 private struct Inattendu: Error, CustomStringConvertible {
     let description: String

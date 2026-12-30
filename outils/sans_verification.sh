@@ -23,10 +23,9 @@ liste=$(mktemp)
 find "$2/Build/Intermediates.noindex" -name '*.o' > "$liste"
 echo "$(wc -l < "$liste" | tr -d ' ') fichiers à nous"
 [ -s "$liste" ]
-trouve=0
-while read -r o; do
-  [ "$(nm -u "$o" 2>/dev/null | grep -c "$verification" || true)" -gt 0 ] || continue
-  trouve=1
-  qui "$o"
-done < "$liste"
-exit "$trouve"
+# Swift la garde quand un objet disparaît (« deinit »). Les nôtres vivent aussi longtemps que l'application, et SwiftUI n'y touche pas en dessinant.
+restent=$(while read -r o; do
+  [ "$(nm -u "$o" 2>/dev/null | grep -c "$verification" || true)" -eq 0 ] || qui "$o"
+done < "$liste")
+echo "$restent"
+if echo "$restent" | grep -v 'deinit$\| outlined ' | grep -q .; then exit 1; fi

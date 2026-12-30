@@ -15,6 +15,8 @@ public final class AppareilPhoto: Appareil {
     private var pris: [Tirage] = []
     /// L'appareil a servi. Un tableau ou une archive, choisi dans Fichiers, n'a pas d'image à montrer.
     private var vise = false
+    /// Les photos d'une pile se lisent une par une : la suivante attend celle-ci.
+    @ObservationIgnored private var derniere: Task<[Cliche], Never>?
 
     public init() {}
 
@@ -29,7 +31,7 @@ public final class AppareilPhoto: Appareil {
     public func fermer() { Task { await chambre.fermer() } }
 
     public func voir(_ sujet: Sujet) -> AsyncStream<Int> {
-        let images = chambre.regarder(plusieurs: sujet.plusieurs)
+        let images = chambre.regarder(plusieurs: sujet.cadence == .rafale)
         let (flux, sortie) = AsyncStream.makeStream(of: Int.self)
         let tache = Task {
             var calme = 0, dit = -1
@@ -54,7 +56,18 @@ public final class AppareilPhoto: Appareil {
         guard let photo = try? await chambre.prendre() else { return [Cliche(lecture: Lecture(nature: .facture), refus: .illisible)] }
         // La dernière image reste sous la lampe pendant la lecture.
         await chambre.fermer()
-        return garder(await Lecteur.tirer(photo, plusieurs: sujet.plusieurs, connus: sujet.connus), .photo)
+        return garder(await Lecteur.tirer(photo, plusieurs: false, connus: sujet.connus), .photo)
+    }
+
+    public func enchainer(_ sujet: Sujet) async -> Instantane? {
+        guard let photo = try? await chambre.prendre() else { return nil }
+        let avant = derniere, plusieurs = sujet.cadence == .rafale, connus = sujet.connus
+        let lecture = Task {
+            _ = await avant?.value
+            return await Lecteur.tirer(photo, plusieurs: plusieurs, connus: connus).map { Self.cliche($0, .photo) }
+        }
+        derniere = lecture
+        return Instantane(apercu: Cliche(fichier: photo, lecture: Lecture(nature: .document)), lecture: lecture)
     }
 
     public func lire(_ fichiers: [Data], _ sujet: Sujet, origine: Papier.Origine) async -> [Cliche] {
@@ -69,12 +82,16 @@ public final class AppareilPhoto: Appareil {
 
     private func garder(_ tires: [Tire], _ origine: Papier.Origine) -> [Cliche] {
         pris = tires.compactMap { t in UIImage(data: t.image).map { Tirage($0, mots: t.mots) } }
-        return tires.map { Cliche(fichier: $0.fichier, lecture: $0.lecture, origine: origine, pages: $0.pages, refus: $0.refus) }
+        return tires.map { Self.cliche($0, origine) }
+    }
+
+    private static func cliche(_ t: Tire, _ origine: Papier.Origine) -> Cliche {
+        Cliche(fichier: t.fichier, lecture: t.lecture, lignes: t.lignes, origine: origine, pages: t.pages, refus: t.refus)
     }
 
     public func image(_ sujet: Sujet, _ lumiere: Lumiere, bas: CGFloat) -> AnyView {
         if !pris.isEmpty { return AnyView(TiragesVue(pris, nets: lumiere != .refus)) }
-        return vise ? AnyView(Viseur(appareil: self, net: lumiere == .net, bas: bas)) : AnyView(Color.clear)
+        return vise ? AnyView(Viseur(appareil: self, lumiere: lumiere, bas: bas)) : AnyView(Color.clear)
     }
 }
 
@@ -82,7 +99,7 @@ public final class AppareilPhoto: Appareil {
 
 private struct Viseur: View {
     let appareil: AppareilPhoto
-    let net: Bool
+    let lumiere: Lumiere
     let bas: CGFloat
 
     var body: some View {
@@ -91,8 +108,10 @@ private struct Viseur: View {
                 Apercu(chambre: appareil.chambre)
                 ForEach(Array(appareil.vus.enumerated()), id: \.offset) { _, q in
                     CoinsSuivis(coins: q.coins.map { Self.placer($0, g.size) })
-                        .stroke(net ? Color(red: 0.37, green: 0.92, blue: 0.83) : Color(red: 1, green: 0.89, blue: 0.36), style: StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round))
+                        .stroke(lumiere == .vise ? Color(red: 1, green: 0.89, blue: 0.36) : Color(red: 0.37, green: 0.92, blue: 0.83), style: StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round))
                 }
+                // Le déclic se voit : quand il enchaîne, l'image ne s'arrête pas.
+                Color.white.opacity(lumiere == .eclair ? 0.75 : 0)
             }
         }
         .clipShape(.rect(cornerRadius: 28))

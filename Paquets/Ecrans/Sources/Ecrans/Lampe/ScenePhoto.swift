@@ -4,17 +4,20 @@ import SwiftUI
 /// Prendre un papier en photo, puis voir ce que le robot en a compris.
 struct ScenePhoto: View {
     let espace: Espace
-    private static let bas: CGFloat = 126
 
     var body: some View {
+        let prise = espace.prise, empilee = !prise.pile.isEmpty
         ZStack(alignment: .bottom) {
-            if espace.prise.etape != .coupe {
-                espace.appareil.image(espace.sujet, lumiere, bas: lumiere.prise ? 0 : Self.bas)
+            // Une fois l'appareil refermé, les photos de la pile prennent la place de l'image.
+            if prise.etape != .coupe, prise.ouverte || !empilee {
+                espace.appareil.image(espace.sujet, lumiere, bas: lumiere.prise ? 0 : bas)
                     .accessibilityLabel(lumiere.prise ? "" : Textes.Voix.viseur)
             }
+            if empilee, prise.etape != .coupe { PilePhotos(espace: espace, bas: bas) }
             Group {
-                switch espace.prise.etape {
-                case .vise, .net, .lit: commandes
+                switch prise.etape {
+                case .vise, .net, .prend, .lit: commandes
+                case .enMain: PanneauEnMain(espace: espace)
                 case .lus(let ids): PanneauLus(espace: espace, papiers: ids.compactMap(espace.papier))
                 case .carte(let l, let force): PanneauTicketCarte(espace: espace, lecture: l, force: force)
                 case .doute(let l, let choix): PanneauDoute(espace: espace, lecture: l, choix: choix)
@@ -35,6 +38,7 @@ struct ScenePhoto: View {
     private var lumiere: Lumiere {
         switch espace.prise.etape {
         case .vise, .net, .lit: espace.prise.vus > 0 ? .net : .vise
+        case .prend: .eclair
         case .refus: .refus
         default: .lu
         }
@@ -42,38 +46,65 @@ struct ScenePhoto: View {
 
     // MARK: Le déclencheur
 
+    /// Ce que cachent les boutons.
+    private var bas: CGFloat { espace.cadences.isEmpty ? 126 : 172 }
+
     private var commandes: some View {
-        ZStack {
-            Button { Task { await espace.declencher() } } label: {
-                Text(Textes.Envoi.prendre).font(.system(size: 14.5, weight: .semibold)).foregroundStyle(Color.encre)
-                    .frame(width: 66, height: 66)
-                    .background(.white, in: .circle)
-                    .padding(4.5)
-                    .overlay { Circle().stroke(espace.prise.etape == .vise ? Color.jaune : .menthe, lineWidth: 4.5) }
-                    .padding(4.5)
-                    .contentShape(.circle)
+        VStack(spacing: 4) {
+            if !espace.cadences.isEmpty { BandeCadences(espace: espace).transition(.opacity) }
+            ZStack {
+                if !espace.prise.pile.isEmpty, espace.prise.etape != .lit { leTas }
+                declencheur
+                if !espace.prise.pile.isEmpty, espace.prise.etape != .lit { laFin }
             }
-            .buttonStyle(BoutonRond())
-            .disabled(espace.prise.etape == .lit)
-            .opacity(espace.prise.etape == .lit ? 0.45 : 1)
-            .accessibilityLabel(Textes.Envoi.prendreLong)
-            if peutPlusieurs {
-                Button(Textes.Envoi.plusieurs) { espace.basculerPlusieurs() }
-                    .buttonStyle(BoutonPlusieurs(choisi: espace.prise.plusieurs))
-                    .accessibilityAddTraits(espace.prise.plusieurs ? .isSelected : [])
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
+            .padding(.horizontal, 20)
         }
-        .padding(.horizontal, 20)
         .padding(.bottom, 24)
         .dynamicTypeSize(...(.xxLarge))
     }
 
-    /// Plusieurs papiers d'un coup, s'il en reste au moins deux.
-    private var peutPlusieurs: Bool {
-        if case .papier = espace.prise.but, espace.mois == nil { return true }
-        // Un ticket Z par soir : il y en a toujours plusieurs.
-        return espace.natureVisee == .ticketZ || espace.aPrendreEncore > 1
+    private var declencheur: some View {
+        Button { Task { await espace.declencher() } } label: {
+            Text(Textes.Envoi.prendre).font(.system(size: 14.5, weight: .semibold)).foregroundStyle(Color.encre)
+                .frame(width: 66, height: 66)
+                .background(.white, in: .circle)
+                .padding(4.5)
+                .overlay { Circle().stroke(espace.prise.etape == .vise ? Color.jaune : .menthe, lineWidth: 4.5) }
+                .padding(4.5)
+                .contentShape(.circle)
+        }
+        .buttonStyle(BoutonRond())
+        .disabled([.lit, .prend].contains(espace.prise.etape))
+        .opacity(espace.prise.etape == .lit ? 0.45 : 1)
+        .accessibilityLabel(Textes.Envoi.prendreLong)
+    }
+
+    /// Le tas est dessiné derrière, avec les photos. Ici, son nombre, et le doigt.
+    private var leTas: some View {
+        let n = espace.prise.pile.count
+        return Button { espace.tenirPile() } label: {
+            Text(String(n)).font(.system(size: 13, weight: .bold)).monospacedDigit()
+                .foregroundStyle(Color.encre)
+                .contentTransition(.numericText())
+                .padding(.horizontal, 6)
+                .frame(minWidth: 22, minHeight: 22)
+                .background(Color.jaune, in: .capsule)
+                .frame(width: 62, height: 80, alignment: .topTrailing)
+                .contentShape(.rect)
+        }
+        .buttonStyle(BoutonRond())
+        .accessibilityLabel(Textes.Envoi.prises(n, pages: espace.prise.cadence == .pages))
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .transition(.opacity)
+    }
+
+    private var laFin: some View {
+        Button(espace.prise.cadence == .pages && espace.reste.attend ? Textes.Envoi.cEstTout : Textes.Envoi.terminer) { Task { await espace.terminer() } }
+            .buttonStyle(BoutonFin())
+            .disabled(espace.prise.etape == .prend)
+            .frame(maxWidth: 118, alignment: .trailing)
+            .frame(maxWidth: .infinity, alignment: .trailing)
+            .transition(.opacity)
     }
 }
 
@@ -81,17 +112,76 @@ private struct BoutonRond: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View { configuration.label.enfonce(configuration.isPressed) }
 }
 
-private struct BoutonPlusieurs: ButtonStyle {
-    let choisi: Bool
-
+private struct BoutonFin: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .texte(15, .semibold)
-            .foregroundStyle(choisi ? Color.encre : .ciel)
+            .texte(15, .semibold, .encre)
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
             .padding(.horizontal, 16)
             .frame(minHeight: 44)
-            .background(choisi ? Color.jaune : .voute, in: .capsule)
+            .background(.white, in: .capsule)
             .enfonce(configuration.isPressed)
+    }
+}
+
+/// Une page, plusieurs pages, plusieurs factures : au-dessus du déclencheur, comme dans l'appareil photo de l'iPhone.
+private struct BandeCadences: View {
+    let espace: Espace
+    @Namespace private var ici
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(espace.cadences, id: \.self) { c in
+                let choisie = espace.prise.cadence == c
+                Button { espace.choisir(c) } label: {
+                    Text(nom(c)).texte(14, .semibold, choisie ? .jaune : .ciel)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                        .padding(.horizontal, 11)
+                        .frame(minHeight: 34)
+                        .background { if choisie { Capsule().fill(.white.opacity(0.14)).matchedGeometryEffect(id: 0, in: ici) } }
+                        .padding(.vertical, 4)
+                        .contentShape(.rect)
+                }
+                .buttonStyle(BoutonRond())
+                .accessibilityAddTraits(choisie ? .isSelected : [])
+            }
+        }
+        .padding(.horizontal, 6)
+        .sensoryFeedback(.selection, trigger: espace.prise.cadence)
+    }
+
+    private func nom(_ c: Cadence) -> String {
+        switch c {
+        case .une: espace.natureVisee == .ticketZ ? Textes.Envoi.unTicket : Textes.Envoi.unePage
+        case .pages: Textes.Envoi.plusieursPages
+        case .rafale: Textes.Envoi.plusieurs(espace.natureVisee)
+        }
+    }
+}
+
+// MARK: Pas encore envoyées
+
+/// Il a touché le tas, ou la croix. Rien ne part et rien ne s'efface sans qu'il le dise.
+private struct PanneauEnMain: View {
+    let espace: Espace
+
+    var body: some View {
+        let n = espace.prise.pile.count, pages = espace.prise.cadence == .pages
+        let noms = Textes.Envoi.noms(espace.prise.pile.flatMap(\.cliches).compactMap(\.lecture.fournisseur))
+        PanneauBas {
+            VStack(alignment: .leading, spacing: 4) {
+                TitrePanneau(Textes.Envoi.prises(n, pages: pages))
+                if !noms.isEmpty { Text(Typo.afficher(noms)).texte(15, .regular, .encreDouce) }
+            }
+        } boutons: {
+            CoteACote {
+                Button(Textes.Envoi.encore(pages: pages)) { espace.continuerPile() }.buttonStyle(BoutonSecond())
+                Button(Textes.envoyer) { Task { await espace.terminer() } }.buttonStyle(BoutonPrincipal())
+            }
+            Button(Textes.Envoi.effacer(n)) { espace.effacerPile() }.buttonStyle(BoutonLien())
+        }
     }
 }
 

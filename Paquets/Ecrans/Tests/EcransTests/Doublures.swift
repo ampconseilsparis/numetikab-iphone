@@ -135,6 +135,16 @@ actor SourceDEssai: Source {
         return devant
     }
 
+    /// Une photo de `devant` à chaque fois, dans l'ordre.
+    func enchainer(_ sujet: Sujet) async -> Instantane? {
+        guard !devant.isEmpty else { return nil }
+        let vu = devant.removeFirst(), attend = lent
+        return Instantane(apercu: vu, lecture: Task {
+            if attend { await withCheckedContinuation { retenu = $0 } }
+            return [vu]
+        })
+    }
+
     func lire(_ fichiers: [Data], _ sujet: Sujet, origine: Papier.Origine) async -> [Cliche] { devant }
     func echantillon(_ sujet: Sujet, origine: Papier.Origine) -> [Cliche]? { nil }
     func image(_ sujet: Sujet, _ lumiere: Lumiere, bas: CGFloat) -> AnyView { AnyView(EmptyView()) }

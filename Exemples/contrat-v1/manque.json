@@ -23,7 +23,7 @@
         "id": "banque",
         "nom": "Banque des Lilas",
         "nature": "releve",
-        "ou": "Dans l’application de votre banque, rubrique Documents. Touchez Partager, puis NumetiKab.",
+        "ou": "Ouvrez-le dans l’application de votre banque, rubrique Documents.",
         "paiements": [
           { "id": "releve-12", "jour": "2026-12-31" }
         ]

@@ -14,21 +14,26 @@ struct PageFournisseur: View {
                 Lignes(f.paiements) { p in
                     LignePaiement(espace: espace, fournisseur: f, paiement: p, mois: mois)
                 }
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(f.nature.estFeminin ? Textes.Factures.ouTrouver : Textes.Factures.ouTrouverLe).texte(15.5, .semibold, .encre)
-                    Text(Typo.afficher(f.ou)).texte(15, .regular, .encreDouce).lineSpacing(3)
+                if releve {
+                    if n > 0 { DepuisLaBanque(ou: f.ou) }
+                } else {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(f.nature.estFeminin ? Textes.Factures.ouTrouver : Textes.Factures.ouTrouverLe).texte(15.5, .semibold, .encre)
+                        Text(Typo.afficher(f.ou)).texte(15, .regular, .encreDouce).lineSpacing(3)
+                    }
+                    .padding(.horizontal, 4)
+                    .accessibilityElement(children: .combine)
                 }
-                .padding(.horizontal, 4)
-                .accessibilityElement(children: .combine)
             }
             .bas {
                 if n > 0 {
                     CoteACote {
                         if releve {
-                            Button(Textes.Factures.choisirFichier) { espace.choisir(.fichiers, pour: but(f)) }.buttonStyle(BoutonPrincipal())
+                            Button(Textes.Factures.choisirFichier) { espace.choisir(.fichiers, pour: but(f)) }.buttonStyle(BoutonSecond(large: true))
                             Button(Textes.Factures.uneSeulePhoto) { espace.photographier(but(f)) }.buttonStyle(BoutonSecond())
                         } else {
-                            Button { espace.photographier(but(f)) } label: {
+                            // Les trois à la suite, sans revenir ici entre deux.
+                            Button { espace.photographier(but(f), n > 1 ? .rafale : nil) } label: {
                                 Label { Text(n > 1 ? Textes.Factures.photos(n) : Textes.Factures.photo) } icon: {
                                     Image(systemName: Icone.photo.rawValue).foregroundStyle(Color.jaune)
                                 }
@@ -45,6 +50,39 @@ struct PageFournisseur: View {
     private func but(_ f: Fournisseur) -> Prise.But { .papier(f.manquants.first?.id) }
 }
 
+/// Un relevé vient presque toujours de l'application de la banque : ce qu'il y touchera, avec les mêmes dessins.
+private struct DepuisLaBanque: View {
+    let ou: String
+
+    var body: some View {
+        Carte {
+            VStack(spacing: 17) {
+                Text(Typo.afficher(ou)).texte(15.5, .medium, .encre).lineSpacing(2)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                HStack(alignment: .top, spacing: 0) {
+                    pas(Textes.Factures.leReleve) { Pastille(icone: Icone.fichier.rawValue, cote: 52) }
+                    pas(Textes.Partage.partager) { Pastille(icone: Icone.partager.rawValue, cote: 52) }
+                    pas(Textes.application) { IconeNumetiKab(cote: 52) }
+                }
+                .background(alignment: .top) {
+                    GeometryReader { g in Color(0xDCE3F2).frame(width: g.size.width * 2 / 3, height: 3).offset(x: g.size.width / 6, y: 24.5) }
+                }
+                .dynamicTypeSize(...(.xxxLarge))
+            }
+            .padding(16)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private func pas(_ nom: String, @ViewBuilder _ dessin: () -> some View) -> some View {
+        VStack(spacing: 7) {
+            dessin()
+            Text(nom).texte(14, .semibold, .encreDouce).lineLimit(1).minimumScaleFactor(0.7)
+        }
+        .frame(maxWidth: .infinity)
+    }
+}
+
 private struct LignePaiement: View {
     let espace: Espace
     let fournisseur: Fournisseur
@@ -52,22 +90,23 @@ private struct LignePaiement: View {
     let mois: MoisEnCours
 
     var body: some View {
+        // Le relevé se partage depuis la banque : sa ligne n'a rien à prendre.
+        let partage = fournisseur.nature == .releve && paiement.etat == nil
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline) {
                 Text(titre).texte(16.5, .semibold, .encre)
                 Spacer(minLength: 8)
                 if let m = paiement.montant { Text(m.complet).texte(16.5, .semibold, .encre).monospacedDigit() }
+                if partage { Button(Textes.Factures.pasLa) { espace.montrer(.sansPapier(paiement.id)) }.buttonStyle(BoutonLien()) }
             }
-            .accessibilityElement(children: .combine)
+            .accessibilityElement(children: partage ? .contain : .combine)
             switch paiement.etat {
             case nil:
-                CoteACote {
-                    if fournisseur.nature == .releve {
-                        Button(Textes.Factures.choisirFichier) { espace.choisir(.fichiers, pour: .papier(paiement.id)) }.buttonStyle(BoutonCarte(plein: true))
-                    } else {
+                if !partage {
+                    CoteACote {
                         Button(Textes.Factures.uneSeulePhoto) { espace.photographier(.papier(paiement.id)) }.buttonStyle(BoutonCarte(plein: true))
+                        Button(Textes.Factures.pasLa) { espace.montrer(.sansPapier(paiement.id)) }.buttonStyle(BoutonCarte())
                     }
-                    Button(Textes.Factures.pasLa) { espace.montrer(.sansPapier(paiement.id)) }.buttonStyle(BoutonCarte())
                 }
             case .recu(let papier): fait(.coche, recu(papier), .vertFonce)
             case .attend: fait(.nuage, Textes.Factures.partira(fournisseur.nature), .ambreFonce)
@@ -80,7 +119,7 @@ private struct LignePaiement: View {
             }
         }
         .padding(.horizontal, 16)
-        .padding(.vertical, 13)
+        .padding(.vertical, partage ? 5 : 13)
     }
 
     private var titre: String {

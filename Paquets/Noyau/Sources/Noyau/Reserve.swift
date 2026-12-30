@@ -54,6 +54,36 @@ public struct Reserve: Sendable {
     /// Où est l'original : l'iPhone en dessine la première page.
     public func original(_ id: Envoi.ID) -> URL { dossier.appending(path: id + ".original") }
 
+    // MARK: Des photos prises, et pas encore envoyées
+
+    /// L'application peut se fermer entre deux pages, ou au milieu d'une rafale. Chaque pile a son dossier : l'une n'efface pas l'autre.
+    public func poser(_ photo: Data, _ nom: String, dans pile: UUID) throws {
+        let ou = dossier(pile).appending(path: nom + ".photo")
+        guard !FileManager.default.fileExists(atPath: ou.path(percentEncoded: false)) else { return }
+        try FileManager.default.createDirectory(at: dossier(pile), withIntermediateDirectories: true)
+        try photo.write(to: ou, options: .atomic)
+    }
+
+    public func photo(_ nom: String, dans pile: UUID) -> Data? { try? Data(contentsOf: dossier(pile).appending(path: nom + ".photo")) }
+
+    /// Ce que sont ces photos, dans l'ordre.
+    public func noter(_ contenu: some Encodable, dans pile: UUID) throws {
+        try FileManager.default.createDirectory(at: dossier(pile), withIntermediateDirectories: true)
+        try JSONEncoder().encode(contenu).write(to: fichePile(pile), options: .atomic)
+    }
+
+    public func piles<Contenu: Decodable>(_ type: Contenu.Type) -> [(id: UUID, contenu: Contenu)] {
+        let dossiers = (try? FileManager.default.contentsOfDirectory(at: enMain, includingPropertiesForKeys: nil)) ?? []
+        return dossiers.compactMap { d in
+            guard let id = UUID(uuidString: d.lastPathComponent), let ecrit = try? Data(contentsOf: fichePile(id)),
+                  let contenu = try? JSONDecoder().decode(type, from: ecrit) else { return nil }
+            return (id, contenu)
+        }
+    }
+
+    /// Elles sont parties, ou il n'en veut plus.
+    public func lever(_ pile: UUID) { try? FileManager.default.removeItem(at: dossier(pile)) }
+
     // MARK: Chez qui
 
     /// « Partager » le lit : elle sait ainsi chez qui va un papier, même sans réseau. Vide tant que personne n'est entré sur cet iPhone.
@@ -91,6 +121,9 @@ public struct Reserve: Sendable {
 
     // MARK: Où
 
+    private var enMain: URL { dossier.appending(path: "en-main") }
+    private func dossier(_ pile: UUID) -> URL { enMain.appending(path: pile.uuidString) }
+    private func fichePile(_ pile: UUID) -> URL { dossier(pile).appending(path: "pile.json") }
     private var carnet: URL { dossier.appending(path: "reponses.json") }
     private var propose: URL { dossier.appending(path: "rappel-propose") }
     private var chez: URL { dossier.appending(path: "chez.json") }

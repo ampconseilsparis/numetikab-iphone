@@ -17,7 +17,8 @@ while kill -0 "$essai" 2> /dev/null; do
   if [ -f "$boite/demande" ]; then
     nom=$(cat "$boite/demande")
     python3 -c 'import json, sys; json.dump(json.load(open("Exemples/contrat-v1/avis.json", encoding="utf-8"))[sys.argv[1]], open(sys.argv[2], "w"))' "$nom" "$boite/envoi.json"
-    xcrun simctl push "$iphone" fr.numetikab.client "$boite/envoi.json" && rm "$boite/demande"
+    # Un Mac chargé la laisse parfois sans réponse : au bout de vingt secondes, on recommence.
+    perl -e 'alarm shift; exec @ARGV' 20 xcrun simctl push "$iphone" fr.numetikab.client "$boite/envoi.json" && rm "$boite/demande"
   fi
   sleep 0.2
 done

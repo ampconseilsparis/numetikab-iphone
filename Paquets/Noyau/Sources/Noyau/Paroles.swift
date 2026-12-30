@@ -81,15 +81,55 @@ public enum Paroles {
 
     public enum Viseur: Hashable, Sendable { case vise, net, lit }
 
-    public static func viseur(_ v: Viseur, nature: Nature, combien: Int) -> Parole {
-        switch (v, combien > 1) {
-        case (.vise, true): Parole(t("Posez-les sans les superposer."), .yeux(Regard(4, 4)))
-        case (.net, true): Parole(t("J’en vois \(combien), allez-y !"), .yeux(Regard(4, 4)))
-        case (.vise, false): Parole(t(nature.estFeminin ? "Posez-la bien à plat." : "Posez-le bien à plat."), .yeux(.papier))
-        case (.net, false): Parole(t("C’est net, allez-y !"), .yeux(.papier))
-        case (.lit, _): Parole(t("Je lis…"), .calcul())
+    public static func viseur(_ v: Viseur, nature: Nature) -> Parole {
+        switch v {
+        case .vise: Parole(t(nature.estFeminin ? "Posez-la bien à plat." : "Posez-le bien à plat."), .yeux(.papier))
+        case .net: Parole(t("C’est net, allez-y !"), .yeux(.papier))
+        case .lit: Parole(t("Je lis…"), .calcul())
         }
     }
+
+    // MARK: Plusieurs photos avant d'envoyer
+
+    /// Un papier de plusieurs pages : laquelle montrer, et s'il en manque une.
+    public static func pages(_ reste: Reste, prises n: Int, lit: Bool, floue: Bool) -> Parole {
+        if floue { return Parole(t("Cette page est floue. Reprenez-la."), .desole) }
+        if n == 0 { return Parole(t("La première page d’abord."), .yeux(.papier)) }
+        if lit { return Parole(t("Je lis la page \(n)…"), .lire) }
+        return switch reste {
+        case .page(let k, let sur): Parole(t(k == n + 1 ? "Page \(n) sur \(sur), c’est bon. Montrez-moi la page \(k)." : "Il me manque la page \(k)."), .yeux(.papier))
+        case .autre: Parole(t("Il y a une suite. Montrez-moi la page suivante."), .yeux(.papier))
+        case .total: Parole(t("Je ne vois pas le total. Il y a une autre page ?"), .yeux(.papier))
+        case .rien: Parole(t("Page \(n), c’est bon. La suivante, ou Terminer."), .yeux(.papier))
+        case .complet: Parole(t("Les \(lettres(n)) pages sont là."), .content)
+        }
+    }
+
+    /// « Trois pages, une seule facture. »
+    public static func reunies(_ n: Int, _ nature: Nature) -> Parole {
+        Parole(t("\(lettres(n).majuscule) pages, \(nature.estFeminin ? "une seule" : "un seul") \(Textes.Factures.nom(nature).minuscule)."), .calcul())
+    }
+
+    /// Des papiers à la suite. Il dit le nom et le montant du dernier : le client voit que c'est bien lu, sans s'arrêter.
+    public static func rafale(_ dernier: Lecture?, nature: Nature, prises n: Int, floue: Bool) -> Parole {
+        if floue { return Parole(t(nature.estFeminin ? "Celle-là est floue. Reprenez-la." : "Celui-là est flou. Reprenez-le."), .desole) }
+        if n == 0 { return Parole(t("Une photo par \(nature == .ticketZ ? "ticket" : "facture"). Enchaînez."), .yeux(.papier)) }
+        guard let l = dernier else { return Parole(t("Je lis. Continuez."), .lire) }
+        if l.nature == .ticketCarte { return ticketCarte }
+        let visage = l.montant.map(Visage.somme) ?? .content
+        if l.nature.duMois, let jour = l.jour { return Parole(t("\(Textes.Envoi.quoi(l.nature, l.debut, jour)), c’est pris."), visage) }
+        guard let nom = l.fournisseur else { return Parole(t(nature.estFeminin ? "C’est pris. La suivante ?" : "C’est pris. Le suivant ?"), visage) }
+        return Parole(t(l.montant.map { "\(nom), \($0.complet)." } ?? "\(nom), c’est pris."), visage)
+    }
+    /// Plusieurs papiers côte à côte dans le viseur.
+    public static func vois(_ n: Int) -> Parole { Parole(t("J’en vois \(n), allez-y !"), .yeux(Regard(4, 4))) }
+
+    /// Des photos prises, et pas encore envoyées.
+    public static func enMain(_ n: Int) -> Parole {
+        Parole(t(n > 1 ? "Elles ne sont pas encore parties. Je les envoie ?" : "Elle n’est pas encore partie. Je l’envoie ?"), .yeux(.bas))
+    }
+    public static func jeLesGarde(_ n: Int) -> Parole { Parole(t(n > 1 ? "Je vous les garde pour tout à l’heure." : "Je vous la garde pour tout à l’heure."), .content) }
+    public static let efface = Parole(t("C’est effacé."))
 
     public static func lus(_ papiers: [Papier]) -> Parole {
         guard let p = papiers.first else { return merci }

@@ -67,6 +67,26 @@ struct ReserveTests {
         r.vider()
     }
 
+    /// Deux pages prises, puis l'application se ferme : elles sont encore là. Une autre pile ne les touche pas.
+    @Test func lesPhotosPasEncoreEnvoyees() throws {
+        let r = reserve(), facture = UUID(), rafale = UUID()
+        defer { r.vider() }
+        #expect(r.piles([String].self).isEmpty)
+        for page in ["1", "2"] {
+            try r.poser(Data(page.utf8), page, dans: facture)
+            try r.noter(page == "1" ? ["1"] : ["1", "2"], dans: facture)
+        }
+        try r.poser(Data("ticket".utf8), "1", dans: rafale)
+        try r.noter(["1"], dans: rafale)
+        #expect(Set(r.piles([String].self).map(\.contenu)) == [["1", "2"], ["1"]])
+        #expect(r.photo("1", dans: facture) == Data("1".utf8) && r.photo("1", dans: rafale) == Data("ticket".utf8))
+
+        r.lever(rafale)
+        #expect(r.piles([String].self).map(\.id) == [facture] && r.photo("1", dans: rafale) == nil)
+        // Elles ne se mélangent pas à ce qui attend de partir.
+        #expect(r.papiers().isEmpty)
+    }
+
     @Test func uneFicheAbimeeNEmpecheRien() throws {
         let dossier = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString), r = Reserve(dossier: dossier)
         defer { r.vider() }

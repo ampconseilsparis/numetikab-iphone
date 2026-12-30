@@ -42,6 +42,8 @@ public struct Racine: View {
         .environment(\.pose, espace.fige)
         .gesture(Doigt { p in espace.regarder(p) })
         .sensoryFeedback(.success, trigger: espace.reussites)
+        .sensoryFeedback(.impact(weight: .medium), trigger: espace.declics)
+        .sensoryFeedback(.error, trigger: espace.ratees)
         .preferredColorScheme(.light)
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in tasser(true) }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in tasser(false) }

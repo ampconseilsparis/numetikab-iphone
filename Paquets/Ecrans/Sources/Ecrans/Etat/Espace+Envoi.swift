@@ -62,6 +62,8 @@ extension Espace {
             case .refuse(let raison): parti.refus.append(raison)
             }
         }
+        // La pile vient d'y passer : ses photos n'ont plus à attendre.
+        if prise.etape == .lit, !prise.pile.isEmpty { reserve?.lever(prise.id) }
         withAnimation(mouvement(.glisse)) { recalculer() }
         for id in nouveaux {
             do throws(Envoi.Refus) {
