@@ -198,11 +198,11 @@ private struct SceneFichier: View {
                 PanneauBas {
                     Text(Textes.Bilan.lues(l.cochees)).font(.titre(20.5)).foregroundStyle(Color.encre).monospacedDigit()
                         .accessibilityAddTraits(.isHeader)
-                    CoteACote {
+                    CoteACote(bord: .leading) {
                         legende(.vert, Textes.Bilan.manquaient(nouvelles(l), l.finie ? l.fichier.montant : nil))
                         legende(Color(0x9DB0D8), Textes.Bilan.etaientLa(l.cochees - nouvelles(l)))
-                        Spacer(minLength: 0)
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.top, 4)
                     Trajet(pas: Etape.allCases.map { e in
                         let sous = switch e {

@@ -26,8 +26,13 @@ struct PanneauBas<Contenu: View, Boutons: View>: View {
                     // L'explication n'a plus tenu : la liste se met à défiler, déjà en bas.
                     .defaultScrollAnchor(premier == nil || choix == premier ? .top : .bottom, for: .initialOffset)
                     .scrollBounceBehavior(.basedOnSize)
-                    .overlay(alignment: .bottom) {
-                        LinearGradient(colors: [.white.opacity(0), .white], startPoint: .top, endPoint: .bottom).frame(height: 14).allowsHitTesting(false)
+                    // Ce qui dépasse s'efface, en haut comme en bas.
+                    .mask {
+                        VStack(spacing: 0) {
+                            LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: 14)
+                            Color.black
+                            LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: 14)
+                        }
                     }
             }
             Entier { VStack(spacing: 2) { boutons }.padding(.horizontal, 16).padding(.top, 6).padding(.bottom, 10) }
@@ -72,14 +77,15 @@ struct PanneauBas<Contenu: View, Boutons: View>: View {
 }
 
 /// Une hauteur ronde. Sans elle, ce qui tient tout juste à la mesure ne tient plus au dessin.
+/// Et toute la hauteur qu'il faut : au point près, une phrase de deux lignes serait coupée sur une seule.
 private nonisolated struct Entier: Layout {
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        guard let t = subviews.first?.sizeThatFits(proposal) else { return .zero }
+        guard let t = subviews.first?.sizeThatFits(ProposedViewSize(width: proposal.width, height: nil)) else { return .zero }
         return CGSize(width: t.width, height: t.height.rounded(.up))
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
+        subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(width: bounds.width, height: nil))
     }
 }
 
@@ -102,11 +108,12 @@ struct TitrePanneau: View {
 
 /// Des boutons côte à côte. En très grand texte, l'un sous l'autre.
 struct CoteACote<Boutons: View>: View {
+    var bord = HorizontalAlignment.center
     @ViewBuilder let boutons: Boutons
     @Environment(\.dynamicTypeSize) private var taille
 
     var body: some View {
-        let mise = taille.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
+        let mise = taille.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: bord, spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
         mise { boutons }
     }
 }

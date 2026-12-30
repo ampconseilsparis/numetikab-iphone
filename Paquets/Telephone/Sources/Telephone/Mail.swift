@@ -7,16 +7,16 @@ public enum Mail {
     /// Vrai s'il est parti.
     public static func ecrire(_ c: Courriel) async -> Bool {
         guard MFMailComposeViewController.canSendMail(), let ecran = devant() else { return await autreApplication(c) }
-        let facteur = Facteur()
+        let retour = Retour()
         return await withCheckedContinuation { suite in
-            facteur.suite = suite
+            retour.suite = suite
             let feuille = MFMailComposeViewController()
-            feuille.mailComposeDelegate = facteur
+            feuille.mailComposeDelegate = retour
             if c.a.contains("@") { feuille.setToRecipients([c.a]) }
             feuille.setSubject(c.objet)
             feuille.setMessageBody(c.corps, isHTML: false)
-            // La feuille garde son facteur tant qu'elle est ouverte.
-            objc_setAssociatedObject(feuille, &Facteur.cle, facteur, .OBJC_ASSOCIATION_RETAIN)
+            // La feuille garde son retour tant qu'elle est ouverte.
+            objc_setAssociatedObject(feuille, &Retour.cle, retour, .OBJC_ASSOCIATION_RETAIN)
             ecran.present(feuille, animated: true)
         }
     }
@@ -39,7 +39,8 @@ public enum Mail {
     }
 }
 
-private final class Facteur: NSObject, MFMailComposeViewControllerDelegate {
+/// Envoyé, ou refermé sans l'envoyer.
+private final class Retour: NSObject, MFMailComposeViewControllerDelegate {
     nonisolated(unsafe) static var cle: UInt8 = 0
     var suite: CheckedContinuation<Bool, Never>?
 

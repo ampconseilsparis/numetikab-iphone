@@ -11,8 +11,9 @@ struct PageGeste: View {
             let force = espace.force == id
             Feuille(remonte: force) {
                 EnTetePage(titre: g.genre == .chiffres ? Textes.Bilan.auTrenteEtUn : g.nom) { espace.revenir() }
-                if g.genre != .chiffres { CarteMois(geste: g) }
+                // Avant les mois : sur un petit iPhone, sa dernière ligne passait sous les boutons.
                 if force { Avertissement(alertes: alertes(g)).transition(.offset(y: 12).combined(with: .opacity)) }
+                if g.genre != .chiffres { CarteMois(geste: g) }
                 switch g.etat {
                 case nil:
                     switch g.genre {

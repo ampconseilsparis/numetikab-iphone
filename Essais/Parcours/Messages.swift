@@ -1,6 +1,13 @@
 import Noyau
 import XCTest
 
+/// Ce qu'un message montre, tel qu'il est écrit dans `avis.json`.
+private nonisolated struct Message: Decodable {
+    nonisolated struct Aps: Decodable { var alert: Alerte }
+    nonisolated struct Alerte: Decodable { var title: String }
+    var aps: Aps
+}
+
 /// De vrais messages arrivent dans un iPhone simulé : sur l'écran d'accueil, sur l'écran verrouillé, dans l'application ouverte puis fermée.
 /// `outils/messages.sh` les envoie, tels que le cabinet les écrit dans `Exemples/contrat-v1/avis.json`.
 nonisolated final class Messages: XCTestCase {
@@ -95,15 +102,9 @@ nonisolated final class Messages: XCTestCase {
         try Data(nom.utf8).write(to: demande, options: .atomic)
         for _ in 0..<100 where FileManager.default.fileExists(atPath: demande.path()) { attendre(0.2) }
         XCTAssertFalse(FileManager.default.fileExists(atPath: demande.path()), nom)
-        struct Message: Decodable { var aps: [String: Contenu] }
-        struct Contenu: Decodable {
-            var title: String?
-            init(from d: any Decoder) throws { title = try? d.container(keyedBy: Cle.self).decode(String.self, forKey: .title) }
-            enum Cle: String, CodingKey { case title }
-        }
         let fichier = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../../Exemples/contrat-v1/avis.json").standardizedFileURL
         let messages = try JSONDecoder().decode([String: Message].self, from: Data(contentsOf: fichier))
-        return try XCTUnwrap(messages[nom]?.aps["alert"]?.title)
+        return try XCTUnwrap(messages[nom]).aps.alert.title
     }
 
     @MainActor private func photo(_ nom: String) {

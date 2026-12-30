@@ -5,6 +5,9 @@ set -eu
 application=$1 dossier=$2
 . outils/iphone.sh
 ouvrir_iphone "$3" "$4"
+# Le pliant est fermé : seul son petit écran est allumé.
+ecran_allume=
+[ "$3" = iPhone-Duo ] && ecran_allume=--display=1
 shift 4
 mkdir -p "$dossier"
 xcrun simctl terminate "$iphone" fr.numetikab.client 2> /dev/null || true
@@ -30,7 +33,7 @@ demander() {
 }
 
 photo() {
-  dit=$(xcrun simctl io "$iphone" screenshot "$dossier/$1.png" 2>&1) && return 0
+  dit=$(xcrun simctl io "$iphone" screenshot $ecran_allume "$dossier/$1.png" 2>&1) && return 0
   echo "$dit"
   return 1
 }
