@@ -4,6 +4,8 @@ import SwiftUI
 
 /// La petite fenêtre qui s'ouvre par « Partager », puis NumetiKab. Rien à choisir : le robot prend, ça part, et elle se referme.
 public struct RacinePartage: View {
+    /// Posé avant le premier dessin : la fenêtre s'ouvre sur la nuit, jamais sur du blanc.
+    public static let fond = UIColor(Color.nuit)
     private let colis: Colis
 
     public init(_ colis: Colis) { self.colis = colis }

@@ -9,10 +9,12 @@ import UniformTypeIdentifiers
 final class Arrivee: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
+        view.backgroundColor = RacinePartage.fond
         Polices.installer()
         let colis = Colis(reserve: .commune) { [weak self] in self?.extensionContext?.completeRequest(returningItems: nil) }
         let vue = UIHostingController(rootView: RacinePartage(colis))
         addChild(vue)
+        vue.view.backgroundColor = RacinePartage.fond
         vue.view.frame = view.bounds
         vue.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         view.addSubview(vue.view)
