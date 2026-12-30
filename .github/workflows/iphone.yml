@@ -12,7 +12,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # Les Mac de GitHub sont rares : chaque machine fait tout, du code au film. Il suffit qu’une des deux se libère.
+  # Les Mac de GitHub sont rares : chaque machine fait tout, du code au film. Il suffit qu’une des trois se libère.
   iphone:
     name: Xcode ${{ matrix.xcode }}
     runs-on: ${{ matrix.machine }}
@@ -33,6 +33,12 @@ jobs:
             autre: iphone-se
             type: iPhone-SE-3rd-generation
             texte: large
+          - machine: macos-15-intel
+            xcode: "26.3"
+            ios: "26.0"
+            autre: iphone-se
+            type: iPhone-SE-3rd-generation
+            texte: large
     env:
       DEVELOPER_DIR: /Applications/Xcode_${{ matrix.xcode }}.app/Contents/Developer
       IOS: ${{ matrix.ios }}
@@ -47,7 +53,7 @@ jobs:
         id: compiler
         run: |
           xcodebuild build-for-testing -quiet -project NumetiKab.xcodeproj -scheme NumetiKab \
-            -destination 'generic/platform=iOS Simulator' -derivedDataPath build ARCHS=arm64 CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO SWIFT_SUPPRESS_WARNINGS=NO
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build ARCHS="$(uname -m)" CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO SWIFT_SUPPRESS_WARNINGS=NO
 
       - name: Photographier chaque écran
         run: sh outils/photographier.sh build/Build/Products/Debug-iphonesimulator/NumetiKab.app photos/iphone-17 iPhone-17 large
