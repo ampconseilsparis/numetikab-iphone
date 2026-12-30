@@ -70,6 +70,8 @@ nonisolated final class Partage: Essai {
         XCTAssert(bouton.waitForExistence(timeout: 10), ou.debugDescription)
         bouton.tap()
         let nous = ou.descendants(matching: .any).matching(NSPredicate(format: "label == %@", Textes.application)).firstMatch
+        // La liste met parfois une demi-minute à s'ouvrir sur un Mac chargé.
+        _ = ou.cells.matching(identifier: "shareCell").firstMatch.waitForExistence(timeout: 40)
         for _ in 0..<7 where !(nous.waitForExistence(timeout: 3) && nous.isHittable) { glisser(ou) }
         attendre(0.6)
         photo(nom + "-la-liste-de-l-iphone")
@@ -87,7 +89,7 @@ nonisolated final class Partage: Essai {
 
     /// Les applications sont sur une ligne qui glisse : la nôtre est parfois plus à droite.
     @MainActor private func glisser(_ ou: XCUIApplication) {
-        let voisine = ou.cells.matching(NSPredicate(format: "label IN {'AirDrop', 'Messages', 'Mail', 'Rappels', 'Notes', 'Freeform', 'Journal', 'Livres'}")).firstMatch
+        let voisine = ou.cells.matching(identifier: "shareCell").firstMatch
         XCTAssert(voisine.waitForExistence(timeout: 5), ou.debugDescription)
         let y = voisine.frame.midY, coin = ou.coordinate(withNormalizedOffset: .zero)
         coin.withOffset(CGVector(dx: 330, dy: y)).press(forDuration: 0.05, thenDragTo: coin.withOffset(CGVector(dx: 80, dy: y)))
