@@ -19,16 +19,6 @@ public protocol Appareil: AnyObject {
     func image(_ sujet: Sujet, _ lumiere: Lumiere, bas: CGFloat) -> AnyView
 }
 
-/// Ce qu'il choisit au-dessus du déclencheur.
-public nonisolated enum Cadence: String, Codable, Hashable, Sendable {
-    /// Un papier, une photo.
-    case une
-    /// Un seul papier, sur plusieurs pages.
-    case pages
-    /// Une photo par papier, sans s'arrêter.
-    case rafale
-}
-
 /// Ce que le client photographie.
 public struct Sujet: Hashable, Sendable {
     public enum Quoi: Hashable, Sendable {
@@ -42,9 +32,14 @@ public struct Sujet: Hashable, Sendable {
     public var quoi: Quoi
     /// Les fournisseurs attendus : leur nom se reconnaît mieux quand on le cherche.
     public var connus: [String]
-    public var cadence: Cadence
-    /// Combien de photos sont déjà sur la pile.
-    public var rang: Int
+    /// Combien de papiers sont déjà pris, avant celui-ci.
+    public var papier: Int
+    /// Quelle page de ce papier.
+    public var page: Int
+    /// Il enchaîne les papiers : plusieurs peuvent être posés côte à côte.
+    public var coteACote: Bool
+    /// La photo d'avant se lit encore : on ne sait pas si c'est sa suite, ou un autre papier.
+    public var enLecture: Bool
     /// Combien de fois il a déjà recommencé.
     public var essai: Int
 }

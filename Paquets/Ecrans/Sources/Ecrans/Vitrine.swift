@@ -77,22 +77,14 @@ public enum Vitrine: String, CaseIterable, Sendable {
         case .lue: await prendre(e, .papier(nil))
         case .pages, .reunies:
             // La première dit « Page 1 sur 3 », et le robot demande la suite.
-            await prendre(e, .papier("froid-1"))
-            await net(e)
+            await viser(e, .papier("froid-1"))
+            await declencher(e, self == .pages ? 1 : 3)
             guard self == .reunies else { break }
-            await e.declencher()
-            await net(e)
-            guard let derniere = await a.enchainer(e.sujet) else { return }
-            e.prise.pile.append(Prise.Photo(apercu: derniere.apercu, cliches: await derniere.lecture.value))
             e.prise.etape = .lit
         case .rafale, .enMain, .lus:
+            // Trois factures d'une page, puis une de trois pages.
             await viser(e, .papier(nil))
-            e.choisir(.rafale)
-            for _ in 0..<4 {
-                await net(e)
-                await e.declencher()
-            }
-            await net(e)
+            await declencher(e, self == .rafale ? 4 : 6)
             if self == .enMain { e.tenirPile() }
             if self == .lus { await e.terminer() }
         case .trajet: if let p = e.papiers.first(where: { $0.montant != nil }) { e.eclairer(.papier(p.id)) }
@@ -114,7 +106,7 @@ public enum Vitrine: String, CaseIterable, Sendable {
             await viser(e, .papier(nil))
         case .refuse:
             a.flou = true
-            await prendre(e, .papier(nil))
+            await choisir(e, .papier(nil))
         case .autrement: e.montrer(.autrement(.papier(nil)))
         case .rappel, .rappelBloque:
             if self == .rappelBloque { e.permis = false }
@@ -137,7 +129,7 @@ public enum Vitrine: String, CaseIterable, Sendable {
             if self == .bonne {
                 e.reprendrePhoto()
                 await net(e)
-                await e.declencher()
+                await jusquAuBout(e)
             }
         case .anneeFichier, .fichier:
             guard let g = geste(.fichier) else { return }
@@ -208,7 +200,24 @@ public enum Vitrine: String, CaseIterable, Sendable {
 
     private func prendre(_ e: Espace, _ but: Prise.But) async {
         await viser(e, but)
-        await e.declencher()
+        await jusquAuBout(e)
+    }
+
+    private func declencher(_ e: Espace, _ fois: Int) async {
+        for _ in 0..<fois {
+            await e.declencher()
+            await net(e)
+        }
+    }
+
+    /// Toutes les pages d'un papier, puis « Envoyer ».
+    private func jusquAuBout(_ e: Espace) async {
+        for _ in 0..<5 {
+            await declencher(e, 1)
+            if !e.prise.ouverte || !e.reste.attend { break }
+        }
+        if e.prise.ouverte { await e.terminer() }
+        for _ in 0..<200 where e.prise.etape == .lit { try? await Task.sleep(for: .milliseconds(10)) }
     }
 
     private func choisir(_ e: Espace, _ but: Prise.But) async {
@@ -227,11 +236,6 @@ public enum Vitrine: String, CaseIterable, Sendable {
         for _ in 0..<40 {
             guard let p = e.mois?.aEnvoyer.first?.manquants.first else { break }
             await prendre(e, .papier(p.id))
-            while e.prise.ouverte {
-                await net(e)
-                await e.declencher()
-                await net(e)
-            }
             e.eteindre()
         }
         if let q = e.mois?.question { e.repondre(question: q.choix.first) }

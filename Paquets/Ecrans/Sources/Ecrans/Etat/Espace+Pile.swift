@@ -2,50 +2,73 @@ import Foundation
 import Noyau
 import SwiftUI
 
-/// Plusieurs photos avant d'envoyer : les pages d'une même facture, ou les factures d'une rafale.
+/// Des photos avant d'envoyer : une facture ou dix, d'une page ou de plusieurs.
 extension Espace {
-    // MARK: Choisir
+    // MARK: La prochaine photo
 
-    /// Ce qui se choisit au-dessus du déclencheur. Une fois la première photo prise, plus rien.
-    var cadences: [Cadence] {
-        guard prise.pile.isEmpty, prise.but != .stock else { return [] }
-        var toutes = [Cadence.une]
-        if natureVisee != .ticketZ { toutes.append(.pages) }
-        if peutEnchainer { toutes.append(.rafale) }
-        return toutes.count > 1 ? toutes : []
+    /// Un ticket Z n'a pas de deuxième page.
+    private var peutSuivre: Bool { natureVisee != .ticketZ }
+
+    /// Un relevé est seul dans son mois, un courrier part seul.
+    private var peutChanger: Bool {
+        if case .papier = prise.but { return natureVisee != .releve }
+        return aPrendreEncore > 1
     }
 
-    private var peutEnchainer: Bool {
-        if case .papier = prise.but, mois == nil { return true }
-        // Un ticket Z par soir : il y en a toujours plusieurs. Un relevé, lui, est seul dans son mois.
-        return natureVisee == .ticketZ || (natureVisee != .releve && aPrendreEncore > 1)
+    /// « Page 2 » ou « Autre facture », quand les deux sont possibles.
+    var aChoisir: Bool { !prise.pile.isEmpty && prise.ouverte && peutSuivre && peutChanger }
+
+    /// La prochaine photo est la page suivante du même papier. Le robot le devine, et le client a le dernier mot.
+    var laSuite: Bool {
+        guard !prise.pile.isEmpty, peutSuivre else { return false }
+        return !peutChanger || (prise.suite ?? reste.attend)
     }
 
-    func choisir(_ cadence: Cadence) {
-        guard prise.cadence != cadence, prise.etape == .vise || prise.etape == .net else { return }
+    var enLecture: Bool { prise.pile.last?.cliches.isEmpty == true }
+
+    /// Le numéro de la page qui suit : celui que le papier annonce, sinon une de plus.
+    var pageSuivante: Int {
+        if !enLecture, case .page(let n, _) = reste { return n }
+        return (prise.tas.last?.count ?? 0) + 1
+    }
+
+    /// Il touche « Page 2 » ou « Autre facture ». Rien n'est pris : il a le temps de tourner la feuille.
+    func annoncer(suite: Bool) {
+        guard aChoisir, prise.etape != .prend else { return }
         withAnimation(mouvement(.bref)) {
-            prise.cadence = cadence
+            prise.suite = suite
             viser()
         }
+    }
+
+    /// La prochaine photo, vue de l'appareil.
+    func devant(_ quoi: Sujet.Quoi, connus: [String]) -> Sujet {
+        let suite = laSuite, papiers = prise.papiers
+        return Sujet(
+            quoi: quoi, connus: connus, papier: suite ? papiers - 1 : papiers, page: suite ? pageSuivante : 1,
+            coteACote: !suite && papiers > 0 && peutChanger, enLecture: enLecture, essai: essaiPhoto
+        )
     }
 
     // MARK: Prendre
 
     /// La photo va sur la pile, et l'appareil est déjà prêt pour la suivante. Il ne s'arrête jamais pour lire.
-    func empiler(_ sujet: Sujet) async {
-        let id = prise.id, reprise = prise.refaire > 0
-        prise.sujet = sujet
+    func empiler() async {
+        let id = prise.id, pris = sujet, reprise = prise.refaire > 0
+        let suite = laSuite, choisie = prise.suite != nil || !peutSuivre || !peutChanger
+        prise.sujet = pris
         withAnimation(mouvement(.bref)) { prise.etape = .prend }
-        let instantane = await appareil.enchainer(sujet)
+        let instantane = await appareil.enchainer(pris)
         guard estLa(id) else { return }
         guard let instantane else {
             ratees += 1
             dire(Paroles.refuse(.illisible))
             return viser()
         }
-        let photo = Prise.Photo(apercu: instantane.apercu, reprise: reprise)
+        let photo = Prise.Photo(apercu: instantane.apercu, suite: suite, choisie: choisie, reprise: reprise)
         withAnimation(mouvement(.glisse)) {
             prise.pile.append(photo)
+            prise.suite = nil
             declics += 1
             // Il a pu toucher la croix pendant le déclic : la photo compte quand même.
             if prise.etape == .prend { viser() }
@@ -54,7 +77,7 @@ extension Espace {
             let lus = await instantane.lecture.value
             noter(lus, sur: photo.id)
             lectures[photo.id] = nil
-            if estLa(id) { await finirSiComplet() }
+            if estLa(id) { await direSiTicketCarte() }
             return lus.filter { $0.refus == nil }
         }
     }
@@ -69,72 +92,68 @@ extension Espace {
             if let premier = nets.first {
                 prise.pile[i].cliches = nets
                 prise.pile[i].apercu = premier
+                // Il est allé plus vite que la lecture : ce qui est écrit dessus range la page à sa place.
+                if !prise.pile[i].choisie, i > 0, let avant = prise.pile[i - 1].cliches.last?.lecture {
+                    prise.pile[i].suite = premier.lecture.suit(avant) || (prise.pile[i].suite && !premier.lecture.autreNumero(que: avant))
+                }
             } else {
-                prise.pile.remove(at: i)
+                retirer(i)
                 ratees += 1
             }
         }
         garderPile()
     }
 
-    /// Ce qu'il manque encore au papier, d'après les pages déjà prises.
-    var reste: Reste { Reste(apres: prise.pile.flatMap(\.cliches).map(\.lecture.folio)) }
-
-    /// Les trois pages de « Page 1 sur 3 » sont là : rien à toucher.
-    private func finirSiComplet() async {
-        guard prise.cadence == .pages, reste == .complet, lectures.isEmpty else { return }
-        let id = prise.id, combien = prise.pile.count
-        await patienter(0.9)
-        guard estLa(id), prise.etape == .vise || prise.etape == .net, prise.pile.count == combien else { return }
-        await terminer()
+    /// Elle s'en va, et la prochaine reprend sa place. Si c'était la première page, les suivantes restent ensemble.
+    private func retirer(_ i: Int) {
+        let suite = prise.pile[i].suite, entame = i + 1 < prise.pile.count && prise.pile[i + 1].suite
+        if !suite, entame { prise.pile[i + 1].suite = false }
+        prise.pile.remove(at: i)
+        prise.suite = prise.pile.isEmpty ? nil : suite || entame
     }
 
-    // MARK: « Page 1 sur 3 »
-
-    /// La photo seule qu'il vient de prendre n'est que le début d'un papier : la voici.
-    func premierePage(_ cliches: [Cliche]) -> Cliche? {
-        guard cliches.count == 1, let c = cliches.first, c.refus == nil, c.lecture.nature != .ticketCarte, prise.but != .stock else { return nil }
-        let reste = Reste(apres: [c.lecture.folio])
-        guard reste.attend else { return nil }
+    /// Ce qu'il manque encore au dernier papier, d'après les pages déjà prises.
+    var reste: Reste {
+        guard let tas = prise.tas.last else { return .rien }
+        let pages = Array(tas[0].cliches.suffix(1)) + tas.dropFirst().flatMap(\.cliches)
+        guard let derniere = pages.last?.lecture, derniere.nature != .ticketCarte else { return .rien }
+        let reste = Reste(apres: pages.map(\.lecture.folio))
         // Il manque seulement le mot « Total » : si son paiement se trouve quand même, on ne demande rien.
-        if reste == .total, case .sur = Rapprochement.chercher(c.lecture, dans: mois?.fournisseurs ?? []) { return nil }
-        return c
+        if reste == .total, case .sur = Rapprochement.chercher(derniere, dans: mois?.fournisseurs ?? []) { return .rien }
+        return reste
     }
 
-    func continuer(_ page: Cliche) {
-        withAnimation(mouvement(.glisse)) {
-            prise.cadence = .pages
-            prise.pile = [Prise.Photo(apercu: page, cliches: [page])]
-            declics += 1
-            viser()
-        }
-        garderPile()
+    /// Le ticket du terminal de carte, tout seul : on le dit tout de suite, pas après « Envoyer ».
+    private func direSiTicketCarte() async {
+        guard prise.pile.count == 1, prise.pile[0].cliches.first?.lecture.nature == .ticketCarte, prise.etape == .vise || prise.etape == .net else { return }
+        await terminer()
     }
 
     // MARK: Terminer
 
-    /// « Terminer », ou la dernière page annoncée vient d'arriver : tout part d'un coup.
+    /// « Envoyer » : tout part d'un coup.
     func terminer() async {
         guard !prise.pile.isEmpty, !trie else { return }
         trie = true
         defer { trie = false }
         taches[.viseur]?.cancel()
         appareil.fermer()
-        let id = prise.id, but = prise.but, cadence = prise.cadence, chez = societe?.id
-        let photos = prise.pile.map { (cliches: $0.cliches, lecture: lectures[$0.id]) }
+        let id = prise.id, but = prise.but, chez = societe?.id
+        var photos = prise.pile
         prise.sujet = sujet
         passer(.lit)
-        var cliches: [Cliche] = []
-        for p in photos {
-            // Les dernières se lisent encore.
-            let lus = if let lecture = p.lecture { await lecture.value } else { p.cliches }
-            cliches.append(contentsOf: lus)
+        // Les dernières se lisent encore.
+        for i in photos.indices {
+            if let lecture = lectures[photos[i].id] { photos[i].cliches = await lecture.value }
         }
-        guard !cliches.isEmpty else {
+        // En se lisant, elles ont pu se regrouper.
+        if prise.id == id { photos = prise.pile }
+        let pages = Self.separer(photos)
+        guard !pages.isEmpty else {
             if estLa(id) { viser() }
             return
         }
-        let papiers = await reunir(cliches, cadence)
+        let papiers = await reunir(pages)
         if estLa(id) { return await recevoir(papiers) }
         // Il a refermé avant la fin : tout part quand même, sans rien lui demander. Une autre société est ouverte : ses photos l'attendent chez la sienne.
         guard societe?.id == chez else { return }
@@ -146,16 +165,28 @@ extension Espace {
         reserve?.lever(id)
     }
 
-    /// Les pages d'un même papier se retrouvent. En rafale, ce sont elles qui le disent.
-    func reunir(_ cliches: [Cliche], _ cadence: Cadence) async -> [Cliche] {
+    /// Les pages de chaque papier, comme il les a prises.
+    private static func separer(_ photos: [Prise.Photo]) -> [[Cliche]] {
         var papiers: [[Cliche]] = []
-        for c in cliches {
-            if let avant = papiers.last?.last, cadence == .pages || c.lecture.suit(avant.lecture) {
-                papiers[papiers.count - 1].append(c)
-            } else {
-                papiers.append([c])
+        for photo in photos {
+            for (i, c) in photo.cliches.enumerated() {
+                if i == 0, photo.suite, !papiers.isEmpty { papiers[papiers.count - 1].append(c) } else { papiers.append([c]) }
             }
         }
+        return papiers
+    }
+
+    /// Des photos choisies dans l'iPhone : ce sont elles qui disent lesquelles vont ensemble.
+    static func regrouper(_ cliches: [Cliche]) -> [[Cliche]] {
+        var papiers: [[Cliche]] = []
+        for c in cliches {
+            if let avant = papiers.last?.last, c.lecture.suit(avant.lecture) { papiers[papiers.count - 1].append(c) } else { papiers.append([c]) }
+        }
+        return papiers
+    }
+
+    /// Un seul fichier par papier, avec toutes ses pages.
+    func reunir(_ papiers: [[Cliche]]) async -> [Cliche] {
         let connus = sujet.connus
         var reunis: [Cliche] = []
         for pages in papiers { reunis.append(await Assemblage.reunir(pages, connus: connus)) }
@@ -171,7 +202,7 @@ extension Espace {
     func quitter() {
         guard lampe == .prise, !prise.pile.isEmpty else { return eteindre() }
         if prise.ouverte { return tenirPile() }
-        let combien = prise.etape == .enMain ? prise.pile.count : 0
+        let combien = prise.etape == .enMain ? prise.papiers : 0
         eteindre()
         if combien > 0 { dire(Paroles.jeLesGarde(combien)) }
     }
@@ -185,6 +216,16 @@ extension Espace {
 
     func continuerPile() { withAnimation(mouvement(.glisse)) { viser() } }
 
+    /// La dernière seulement : il s'est trompé de page, ou de papier.
+    func effacerDerniere() {
+        guard prise.pile.count > 1 else { return effacerPile() }
+        withAnimation(mouvement(.glisse)) {
+            prise.pile.removeLast()
+            prise.suite = nil
+        }
+        garderPile()
+    }
+
     func effacerPile() {
         reserve?.lever(prise.id)
         eteindre()
@@ -192,16 +233,16 @@ extension Espace {
         dire(Paroles.efface)
     }
 
-    /// Sur l'iPhone, au cas où l'application se ferme avant « Terminer ».
+    /// Sur l'iPhone, au cas où l'application se ferme avant « Envoyer ».
     private func garderPile() {
         guard let reserve else { return }
         let pile = prise.id
-        var gardee = PileGardee(societe: societe?.id, but: prise.but, cadence: prise.cadence)
+        var gardee = PileGardee(societe: societe?.id, but: prise.but, parJour: prise.parJour)
         for photo in prise.pile {
             for (i, c) in photo.cliches.enumerated() {
                 let nom = "\(photo.id)-\(i)"
                 guard (try? reserve.poser(c.fichier, nom, dans: pile)) != nil else { continue }
-                gardee.photos.append(PileGardee.Photo(nom: nom, lecture: c.lecture, lignes: c.lignes))
+                gardee.photos.append(PileGardee.Photo(nom: nom, lecture: c.lecture, lignes: c.lignes, suite: i == 0 && photo.suite))
             }
         }
         if gardee.photos.isEmpty { reserve.lever(pile) } else { try? reserve.noter(gardee, dans: pile) }
@@ -217,11 +258,11 @@ extension Espace {
         }
         guard let reserve, let (id, gardee) = reserve.piles(PileGardee.self).first(where: { $0.contenu.societe == societe?.id }) else { return false }
         let connus = mois?.fournisseurs.map(\.nom) ?? []
-        var reprise = Prise(id: id, but: gardee.but, cadence: gardee.cadence)
+        var reprise = Prise(id: id, but: gardee.but, parJour: gardee.parJour)
         reprise.pile = gardee.photos.compactMap { p in
             guard let fichier = reserve.photo(p.nom, dans: id) else { return nil }
             let c = Cliche(fichier: fichier, lecture: p.lignes.isEmpty ? p.lecture : Lecture(lignes: p.lignes, connus: connus), lignes: p.lignes)
-            return Prise.Photo(apercu: c, cliches: [c])
+            return Prise.Photo(apercu: c, cliches: [c], suite: p.suite, choisie: true)
         }
         guard !reprise.pile.isEmpty else { return false }
         reprise.etape = .enMain
@@ -239,10 +280,11 @@ private nonisolated struct PileGardee: Codable {
         var nom: String
         var lecture: Lecture
         var lignes: [String]
+        var suite: Bool
     }
 
     var societe: Societe.ID?
     var but: Prise.But
-    var cadence: Cadence
+    var parJour: Bool
     var photos: [Photo] = []
 }

@@ -6,20 +6,18 @@ import SwiftUI
 extension Espace {
     // MARK: Prendre en photo
 
-    /// `cadence` : ce que le bouton vient de dire, « Les 3 photos ». Il peut toujours en changer sous la lampe.
-    func photographier(_ but: Prise.But, _ cadence: Cadence? = nil) {
+    /// `parJour` : il vient de dire qu'il a un ticket Z par soir.
+    func photographier(_ but: Prise.But, parJour: Bool = false) {
         // Des photos prises et jamais envoyées passent d'abord.
         if reprendrePile() { return }
         commencer(but)
-        if let cadence { prise.cadence = cadence }
+        prise.parJour = parJour
         eclairer(.prise)
         viser()
     }
 
     private func commencer(_ but: Prise.But) {
         prise = Prise(but: but)
-        // Un relevé en papier tient rarement sur une page.
-        if natureVisee == .releve { prise.cadence = .pages }
         enMain = nil
         neufs = 0
         // Plusieurs factures pour un même geste : dans la démonstration, la suivante est une autre.
@@ -86,20 +84,19 @@ extension Espace {
         case .courrier: quoi = .courrier
         case .stock: quoi = .stock
         }
-        return Sujet(quoi: quoi, connus: connus, cadence: prise.cadence, rang: prise.pile.count, essai: essaiPhoto)
+        return devant(quoi, connus: connus)
     }
 
     func declencher() async {
         guard prise.etape == .net || prise.etape == .vise else { return }
         taches[.viseur]?.cancel()
+        // Le stock est un chiffre à lire, pas un papier à envoyer.
+        guard prise.but == .stock else { return await empiler() }
         let id = prise.id, pris = sujet
-        guard prise.cadence == .une else { return await empiler(pris) }
         prise.sujet = pris
         withAnimation(mouvement(.bref)) { prise.etape = .lit }
         let cliches = await appareil.prendre(pris)
         guard estLa(id) else { return }
-        // « Page 1 sur 3 » : le papier continue, on prend la suite avant de l'envoyer.
-        if let page = premierePage(cliches) { return continuer(page) }
         await recevoir(cliches)
     }
 
@@ -130,7 +127,7 @@ extension Espace {
         var cliches = await appareil.lire(fichiers, sujet, origine: origine)
         // Deux photos d'une même facture n'en font qu'une.
         if origine == .photo, cliches.count > 1 {
-            cliches = await reunir(cliches.filter { $0.refus == nil }, .rafale) + cliches.filter { $0.refus != nil }
+            cliches = await reunir(Self.regrouper(cliches.filter { $0.refus == nil })) + cliches.filter { $0.refus != nil }
         }
         guard estLa(id) else { return }
         await recevoirChoix(cliches)
@@ -146,7 +143,6 @@ extension Espace {
     func lire(_ combien: Int) {
         if lampe != .prise {
             prise.vus = combien
-            prise.cadence = combien > 1 ? .rafale : .une
             eclairer(.prise)
         }
         prise.sujet = sujet
@@ -220,7 +216,7 @@ extension Espace {
             passer(.autreMois(c.lecture, choix.first { $0 == ligneTouchee } ?? choix[0]))
         case .partiel(let p):
             // « Je n'ai que ceux de chaque jour » : il l'a déjà dit, on ne le lui redemande pas.
-            if prise.cadence == .rafale { return await deposer([Piece(c, paiement: p)]) }
+            if prise.parJour { return await deposer([Piece(c, paiement: p)]) }
             enMain = c
             passer(.partiel(c.lecture, p))
         case .inconnu:
@@ -280,13 +276,12 @@ extension Espace {
 
     /// « Photo suivante » : le papier suivant de la liste, la facture suivante du même geste, ou le ticket du soir suivant.
     func suivante() {
-        let geste = gesteVise?.id, essai = essaiPhoto, morceau = enMorceaux, cadence = prise.cadence
+        let geste = gesteVise?.id, essai = essaiPhoto, morceau = enMorceaux, parJour = prise.parJour
         if morceau != nil, prise.origine == .fichier { return autreFichier() }
         let ligne = morceau.flatMap { m in mois?.fournisseurs.flatMap(\.paiements).first { $0.etat == .recu(papier: m.id) }?.id }
         withAnimation(mouvement(.glisse)) {
             commencer(geste.map { Prise.But.geste($0) } ?? .papier(ligne))
-            // Il enchaînait : il continue.
-            if cadence == .rafale { prise.cadence = .rafale }
+            prise.parJour = parJour || morceau != nil
         }
         if geste != nil { essaiPhoto = max(essaiPhoto, essai + 1) }
         viser()
@@ -299,6 +294,7 @@ extension Espace {
         withAnimation(mouvement(.glisse)) {
             prise.refaire = 0
             prise.pile = []
+            prise.suite = nil
             viser()
         }
     }
@@ -346,7 +342,7 @@ extension Espace {
         switch motif {
         case .dejaEnvoyee: return await retrouver(paiement, f)
         case .ouTrouver: return await montrerOu(f, p)
-        case .tousLesJours: return photographier(.papier(paiement), .rafale)
+        case .tousLesJours: return photographier(.papier(paiement), parJour: true)
         default: break
         }
         withAnimation(mouvement(.glisse)) {

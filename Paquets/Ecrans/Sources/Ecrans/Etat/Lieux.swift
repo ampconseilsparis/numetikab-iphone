@@ -96,6 +96,10 @@ struct Prise: Hashable {
         var apercu: Cliche
         /// Le papier, ou les papiers côte à côte. Vide tant qu'elle se lit.
         var cliches: [Cliche] = []
+        /// La page suivante du même papier. Sinon, un autre papier commence.
+        var suite = false
+        /// Il l'a dit lui-même : ce qui est écrit dessus n'y change rien.
+        var choisie = false
         /// Il en remplace une floue.
         var reprise = false
     }
@@ -103,9 +107,12 @@ struct Prise: Hashable {
     /// Une nouvelle prise remplace la précédente : ce qui arrive pour l'ancienne ne s'affiche plus.
     var id = UUID()
     var but: But
-    var cadence = Cadence.une
-    /// Les pages d'un même papier, ou les papiers d'une rafale. Tout part à la fin.
+    /// Toutes les photos, dans l'ordre. Tout part à la fin.
     var pile: [Photo] = []
+    /// Ce qu'il a touché pour la prochaine photo : « Page 2 », ou « Autre facture ». Vide : le robot le devine.
+    var suite: Bool?
+    /// Il l'a dit : il a un ticket Z par soir, pas un pour le mois.
+    var parJour = false
     var etape = Etape.vise
     /// Combien de papiers sont nets dans le viseur.
     var vus = 0
@@ -118,4 +125,14 @@ struct Prise: Hashable {
 
     /// L'appareil est ouvert, il attend le déclencheur.
     var ouverte: Bool { [.vise, .net, .prend].contains(etape) }
+
+    /// Les photos, papier par papier.
+    var tas: [[Photo]] {
+        pile.reduce(into: [[Photo]]()) { tas, photo in
+            if photo.suite, !tas.isEmpty { tas[tas.count - 1].append(photo) } else { tas.append([photo]) }
+        }
+    }
+
+    /// Combien de papiers : deux posés côte à côte font une seule photo.
+    var papiers: Int { tas.reduce(0) { $0 + max(1, $1[0].cliches.count) } }
 }

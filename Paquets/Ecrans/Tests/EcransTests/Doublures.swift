@@ -110,6 +110,8 @@ actor SourceDEssai: Source {
 @MainActor final class AppareilDEssai: Appareil {
     var devant: [Cliche] = []
     var lent = false
+    /// Tout ce qui est devant tient sur une seule photo.
+    var ensemble = false
     private var retenu: CheckedContinuation<Void, Never>?
 
     var enLecture: Bool { retenu != nil }
@@ -117,6 +119,13 @@ actor SourceDEssai: Source {
     func rendre() {
         retenu?.resume()
         retenu = nil
+    }
+
+    /// Garde cette lecture de côté, pour en retenir une autre.
+    func retenir() -> () -> Void {
+        let celle = retenu
+        retenu = nil
+        return { celle?.resume() }
     }
 
     func ouvrir() async -> Bool { true }
@@ -138,10 +147,10 @@ actor SourceDEssai: Source {
     /// Une photo de `devant` à chaque fois, dans l'ordre.
     func enchainer(_ sujet: Sujet) async -> Instantane? {
         guard !devant.isEmpty else { return nil }
-        let vu = devant.removeFirst(), attend = lent
-        return Instantane(apercu: vu, lecture: Task {
+        let vus = ensemble ? devant : [devant.removeFirst()], attend = lent
+        return Instantane(apercu: vus[0], lecture: Task {
             if attend { await withCheckedContinuation { retenu = $0 } }
-            return [vu]
+            return vus
         })
     }
 

@@ -99,7 +99,7 @@ extension Espace {
         if case .lus(let ids) = prise.etape, prise.refaire > 0 { return Paroles.presque(ids.count) }
         switch prise.etape {
         case .vise, .net, .prend, .lit: return paroleDuViseur
-        case .enMain: return Paroles.enMain(prise.pile.count)
+        case .enMain: return Paroles.enMain(prise.papiers)
         case .lus(let ids):
             let lus = ids.compactMap(papier)
             if lus.count == 1, !aSaPlace(lus[0]) { return Paroles.papier(lus[0]) }
@@ -118,18 +118,17 @@ extension Espace {
     }
 
     private var paroleDuViseur: Parole {
-        let nature = natureVisee, pile = prise.pile, floue = prise.refaire > 0
-        if prise.etape == .lit { return prise.cadence == .pages && pile.count > 1 ? Paroles.reunies(pile.count, nature) : Paroles.viseur(.lit, nature: nature) }
+        let nature = natureVisee, floue = prise.refaire > 0, tas = prise.tas, pages = tas.last?.count ?? 0
+        if prise.etape == .lit { return tas.count == 1 && pages > 1 ? Paroles.reunies(pages, nature) : Paroles.viseur(.lit, nature: nature) }
         if prise.etape == .net {
             if prise.vus > 1 { return Paroles.vois(prise.vus) }
             // Une fois la première prise, il dit plutôt ce qu'il vient de lire.
-            if pile.isEmpty, !floue { return Paroles.viseur(.net, nature: nature) }
+            if tas.isEmpty, !floue { return Paroles.viseur(.net, nature: nature) }
         }
-        return switch prise.cadence {
-        case .une: Paroles.viseur(.vise, nature: nature)
-        case .pages: Paroles.pages(reste, prises: pile.count, lit: pile.last?.cliches.isEmpty == true, floue: floue)
-        case .rafale: Paroles.rafale(pile.last?.cliches.last?.lecture, nature: nature, prises: pile.count, floue: floue)
-        }
+        if tas.isEmpty, !floue { return Paroles.viseur(.vise, nature: nature) }
+        if let suite = prise.suite, !floue { return Paroles.montrez(page: suite ? pageSuivante : nil) }
+        if floue ? laSuite : (pages > 1 || reste.attend) { return Paroles.pages(reste, prises: pages, lit: enLecture, floue: floue) }
+        return Paroles.rafale(prise.pile.last?.cliches.last?.lecture, nature: nature, floue: floue)
     }
 
     private func parole(recu nature: Nature) -> Parole {

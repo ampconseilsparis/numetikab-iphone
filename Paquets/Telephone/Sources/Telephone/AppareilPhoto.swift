@@ -31,7 +31,7 @@ public final class AppareilPhoto: Appareil {
     public func fermer() { Task { await chambre.fermer() } }
 
     public func voir(_ sujet: Sujet) -> AsyncStream<Int> {
-        let images = chambre.regarder(plusieurs: sujet.cadence == .rafale)
+        let images = chambre.regarder(plusieurs: sujet.coteACote)
         let (flux, sortie) = AsyncStream.makeStream(of: Int.self)
         let tache = Task {
             var calme = 0, dit = -1
@@ -61,7 +61,7 @@ public final class AppareilPhoto: Appareil {
 
     public func enchainer(_ sujet: Sujet) async -> Instantane? {
         guard let photo = try? await chambre.prendre() else { return nil }
-        let avant = derniere, plusieurs = sujet.cadence == .rafale, connus = sujet.connus
+        let avant = derniere, plusieurs = sujet.coteACote, connus = sujet.connus
         let lecture = Task {
             _ = await avant?.value
             return await Lecteur.tirer(photo, plusieurs: plusieurs, connus: connus).map { Self.cliche($0, .photo) }

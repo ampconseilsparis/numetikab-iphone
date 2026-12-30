@@ -1,7 +1,7 @@
 import Noyau
 import XCTest
 
-/// Un client entre, envoie trois factures à la suite, une autre de trois pages, en fait retrouver une, donne son relevé et son ticket Z, puis demande ses quittances. GitHub le filme à chaque envoi.
+/// Un client entre, envoie d'un coup quatre factures, dont une de trois pages, en fait retrouver une, donne son relevé et son ticket Z, puis demande ses quittances. GitHub le filme à chaque envoi.
 nonisolated final class Parcours: Essai {
     @MainActor func testDuPremierEcranAuxQuittances() {
         continueAfterFailure = false
@@ -13,30 +13,15 @@ nonisolated final class Parcours: Essai {
         toucher(Textes.Acces.entrer(.visage))
         attendre(2.6)
 
-        // Trois factures à la suite : trois photos, et tout part d'un coup.
-        toucher("Primeurs Lacroix")
-        attendre(1.6)
-        toucher(Textes.Factures.photos(3))
+        // Trois factures d'une page, puis une de trois pages : le robot demande la suite, et quatre factures partent d'un coup.
+        toucher(Textes.Factures.photo)
         attendre(2)
-        for _ in 0..<3 {
+        for _ in 0..<6 {
             toucher(Textes.Envoi.prendreLong)
-            attendre(1.9)
+            attendre(2.4)
         }
-        toucher(Textes.Envoi.terminer)
-        attendre(4.4)
-        toucher(Textes.Envoi.terminer)
-        attendre(1.6)
-
-        // Une facture de trois pages : le robot demande la suite, puis il termine tout seul.
-        toucher("Froid Express")
-        attendre(1.6)
-        toucher(Textes.Factures.uneSeulePhoto)
-        attendre(2)
-        for _ in 0..<3 {
-            toucher(Textes.Envoi.prendreLong)
-            attendre(2.6)
-        }
-        attendre(3)
+        toucher(Textes.Envoi.envoyerLong(4, .facture))
+        attendre(4.6)
         toucher(Textes.Envoi.terminer)
         attendre(1.6)
 
@@ -79,6 +64,8 @@ nonisolated final class Parcours: Essai {
     @MainActor private func photographier() {
         attendre(2)
         toucher(Textes.Envoi.prendreLong)
+        attendre(2.4)
+        toucher(Textes.Envoi.envoyerLong(1, .facture))
         attendre(4.4)
         toucher(Textes.Envoi.terminer)
         attendre(1.4)

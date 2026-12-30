@@ -36,8 +36,18 @@ struct GestesTests {
 
     private func photo(_ but: Prise.But, _ devant: [Cliche], _ e: Espace) async {
         appareil.devant = devant
+        // Plusieurs papiers posés côte à côte : une seule photo.
+        appareil.ensemble = true
         e.photographier(but)
         await e.declencher()
+        await envoyer(e)
+        appareil.ensemble = false
+    }
+
+    private func envoyer(_ e: Espace) async {
+        await attendre { e.lectures.isEmpty }
+        if e.prise.ouverte { await e.terminer() }
+        await attendre { e.prise.etape != .lit }
     }
 
     private func attendre(_ fini: () -> Bool) async {
@@ -104,6 +114,9 @@ struct GestesTests {
         let deposes = await source.deposes
         #expect(deposes.isEmpty)
         #expect(e.lampe == nil && e.mois?.reste == 7)
+        // Elle n'est pas perdue non plus : elle revient quand il rouvre l'appareil.
+        await attendre { e.lectures.isEmpty }
+        #expect(e.prise.pile.count == 1)
     }
 
     @Test func lesReponsesPartentDansLOrdre() async {
@@ -212,9 +225,9 @@ struct GestesTests {
         let e = await ouvrir()
         let novembre = Lecture(nature: .releve, fournisseur: "Banque des Lilas", debut: Jour(annee: 2026, mois: 11, jour: 1), jour: Jour(annee: 2026, mois: 11, jour: 30))
         e.photographier(.papier("releve-12"))
-        // Un relevé en papier tient rarement sur une page : il termine quand il veut.
-        #expect(e.prise.cadence == .pages && e.cadences == [.une, .pages])
         await enchainer([Cliche(fichier: Data("novembre".utf8), lecture: novembre)], e)
+        // Un relevé est seul dans son mois : après la première page, il n'y a que la suivante, ou « Envoyer ».
+        #expect(!e.aChoisir && e.laSuite && e.pageSuivante == 2)
         await e.terminer()
         #expect(e.prise.etape == .autreMois(novembre, "releve-12") && e.mois?.reste == 7)
         await e.trancher("releve-12")
@@ -232,6 +245,7 @@ struct GestesTests {
         appareil.devant = [soir(6)]
         e.suivante()
         await e.declencher()
+        await envoyer(e)
         let deposes = await source.deposes.map(\.paiement)
         #expect(deposes == ["caisse-12", "caisse-12"] && e.mois?.reste == 6 && e.neufs == 0)
     }
@@ -239,8 +253,9 @@ struct GestesTests {
     @Test func seulementUnTicketParJour() async throws {
         let e = await ouvrir()
         await e.expliquer("caisse-12", .tousLesJours)
-        #expect(e.lampe == .prise && e.prise.cadence == .rafale && e.cadences == [.une, .rafale] && e.mois?.reste == 7)
+        #expect(e.lampe == .prise && e.prise.parJour && e.mois?.reste == 7)
         await enchainer([soir(5), soir(6), soir(7)], e)
+        #expect(!e.aChoisir && e.prise.papiers == 3)
         await e.terminer()
         guard case .lus(let ids) = e.prise.etape else { throw Inattendu(e) }
         #expect(ids.count == 3 && e.neufs == 1 && e.mois?.reste == 6)
@@ -275,21 +290,75 @@ struct GestesTests {
         await attendre { e.lectures.isEmpty }
     }
 
-    /// Il en prend une. Elle dit « Page 1 sur 3 » : le robot demande les autres, puis envoie une seule facture.
+    /// Il en prend une. Elle dit « Page 1 sur 3 » : le robot demande les autres, puis une seule facture part.
     @Test func troisPagesUneSeuleFacture() async throws {
         let e = await ouvrir()
-        await photo(.papier(nil), [try page(1, e)], e)
-        #expect(e.prise.cadence == .pages && e.prise.pile.count == 1 && e.reste == .page(2, sur: 3))
-        let avant = await source.deposes.count
-        #expect(avant == 0 && e.cadences.isEmpty)
-
+        e.photographier(.papier(nil))
+        await enchainer([try page(1, e)], e)
+        #expect(e.reste == .page(2, sur: 3) && e.aChoisir && e.laSuite && e.pageSuivante == 2)
         await enchainer([try page(2, e), try page(3, e)], e)
-        await attendre { !e.prise.ouverte && e.prise.etape != .lit }
+        // Elle est entière : la prochaine photo sera une autre facture.
+        #expect(e.reste == .complet && !e.laSuite && e.prise.papiers == 1)
+        await e.terminer()
         guard case .lus(let ids) = e.prise.etape else { throw Inattendu(e) }
         let deposes = await source.deposes, seul = try #require(deposes.first)
         #expect(ids.count == 1 && deposes.count == 1 && seul.paiement == "froid-1" && e.mois?.reste == 6)
         #expect(seul.lecture.montant == Montant(centimes: 28_417) && seul.lecture.fournisseur == "Froid Express")
         #expect(PDFDocument(data: seul.fichier)?.pageCount == 3)
+    }
+
+    /// Une facture d'une page, une de trois, une autre d'une page : trois factures, sans rien toucher d'autre que le déclencheur.
+    @Test func plusieursFacturesDePlusieursPages() async throws {
+        let e = await ouvrir()
+        e.photographier(.papier(nil))
+        for papier in [try facture("primeurs-1", e), try page(1, e), try page(2, e), try page(3, e), try facture("primeurs-2", e)] { await enchainer([papier], e) }
+        #expect(e.prise.tas.map(\.count) == [1, 3, 1] && e.prise.papiers == 3)
+        await e.terminer()
+        let deposes = await source.deposes
+        #expect(deposes.map(\.paiement) == ["primeurs-1", "froid-1", "primeurs-2"] && e.mois?.reste == 4)
+        #expect(PDFDocument(data: deposes[1].fichier)?.pageCount == 3)
+    }
+
+    /// Rien n'est écrit sur la feuille : il touche « Page 2 », et le robot le suit.
+    @Test func ilDitQueCEstLaPageDeux() async throws {
+        let e = await ouvrir()
+        e.photographier(.papier(nil))
+        await enchainer([try facture("froid-1", e)], e)
+        #expect(!e.laSuite)
+        e.annoncer(suite: true)
+        #expect(e.laSuite && e.parole == Paroles.montrez(page: 2))
+        var dos = try page(2, e)
+        dos.lecture = Lecture(nature: .facture)
+        await enchainer([dos], e)
+        #expect(e.prise.tas.map(\.count) == [2] && !e.laSuite)
+        // Et l'inverse : la page 1 en annonce trois, mais il n'a que celle-là.
+        await enchainer([try page(1, e)], e)
+        #expect(e.laSuite)
+        e.annoncer(suite: false)
+        await enchainer([try facture("primeurs-1", e)], e)
+        #expect(e.prise.tas.map(\.count) == [2, 1, 1])
+        e.tenirPile()
+        e.effacerDerniere()
+        #expect(e.prise.tas.map(\.count) == [2, 1] && e.parole == Paroles.enMain(2))
+    }
+
+    /// Il va plus vite que la lecture : la page 2 retrouve sa facture toute seule.
+    @Test func plusViteQueLaLecture() async throws {
+        let e = await ouvrir()
+        e.photographier(.papier(nil))
+        appareil.lent = true
+        appareil.devant = [try page(1, e), try page(2, e)]
+        await e.declencher()
+        await attendre { appareil.enLecture }
+        let retenue = appareil.retenir()
+        await e.declencher()
+        await attendre { appareil.enLecture }
+        #expect(e.prise.papiers == 2)
+        retenue()
+        await attendre { e.lectures.count == 1 }
+        appareil.rendre()
+        await attendre { e.lectures.isEmpty }
+        #expect(e.prise.tas.map(\.count) == [2] && e.pageSuivante == 3)
     }
 
     /// Prises dans le désordre, dont une deux fois : le cabinet les reçoit dans l'ordre.
@@ -304,8 +373,6 @@ struct GestesTests {
     @Test func uneRafalePartDUnCoup() async throws {
         let e = await ouvrir()
         e.photographier(.papier(nil))
-        #expect(e.cadences == [.une, .pages, .rafale])
-        e.choisir(.rafale)
         await enchainer([try facture("primeurs-1", e), try facture("primeurs-2", e), try facture("froid-1", e)], e)
         let avant = await source.deposes.count
         #expect(avant == 0 && e.prise.pile.count == 3 && e.declics == 3 && e.mois?.reste == 7)
@@ -319,7 +386,7 @@ struct GestesTests {
     /// Une floue au milieu : on le dit tout de suite, et les autres ne l'attendent pas.
     @Test func uneFloueDansLaRafale() async throws {
         let e = await ouvrir()
-        e.photographier(.papier(nil), .rafale)
+        e.photographier(.papier(nil))
         var floue = try facture("primeurs-1", e)
         floue.refus = .illisible
         await enchainer([floue, try facture("froid-1", e)], e)
@@ -332,7 +399,7 @@ struct GestesTests {
     /// Il touche « Terminer » alors que la dernière se lit encore, puis il ferme : tout part quand même.
     @Test func terminerPuisFermer() async throws {
         let e = await ouvrir()
-        e.photographier(.papier(nil), .rafale)
+        e.photographier(.papier(nil))
         appareil.lent = true
         appareil.devant = [try facture("froid-1", e)]
         await e.declencher()
@@ -349,7 +416,7 @@ struct GestesTests {
     /// La croix ne jette rien. Et si l'application se ferme là, les photos sont encore là en la rouvrant.
     @Test func laCroixGardeLesPhotos() async throws {
         let e = await ouvrir()
-        e.photographier(.papier(nil), .rafale)
+        e.photographier(.papier(nil))
         await enchainer([try facture("froid-1", e), try facture("primeurs-1", e)], e)
         e.quitter()
         #expect(e.lampe == .prise && e.prise.etape == .enMain && e.parole == Paroles.enMain(2))
@@ -367,7 +434,7 @@ struct GestesTests {
 
     @Test func effacerLesPhotos() async throws {
         let e = await ouvrir()
-        e.photographier(.papier(nil), .rafale)
+        e.photographier(.papier(nil))
         await enchainer([try facture("froid-1", e)], e)
         e.tenirPile()
         e.effacerPile()

@@ -2,24 +2,60 @@ import ImageIO
 import Noyau
 import SwiftUI
 
-/// Les photos déjà prises. Tant qu'il photographie, un petit tas à gauche du déclencheur. Ensuite, elles s'ouvrent en éventail sous la lampe.
+/// Les photos déjà prises. Tant qu'il photographie, un petit tas par papier à gauche du déclencheur. Ensuite, elles s'ouvrent en éventail sous la lampe.
 struct PilePhotos: View {
     let espace: Espace
     /// Ce que cachent les boutons, sous le papier qu'il vise.
     let bas: CGFloat
 
     var body: some View {
-        let pile = espace.prise.pile, vise = espace.prise.ouverte
+        let tas = espace.prise.tas, vise = espace.prise.ouverte
         GeometryReader { g in
-            ForEach(Array(pile.enumerated()), id: \.element.id) { i, photo in
-                Posee(photo: photo, place: vise ? .tas(i, sur: pile.count, g.size) : .eventail(i, sur: pile.count, g.size), depart: .lampe(g.size, bas: bas))
+            ForEach(Posable.toutes(tas)) { f in
+                Posee(photo: f.photo, place: vise ? .tas(f, g.size) : .eventail(f, g.size), depart: .lampe(g.size, bas: bas))
                     // En éventail, la première page est devant : c'est elle qui porte le nom.
-                    .zIndex(Double(vise ? i : -i))
+                    .zIndex(Double(vise ? f.ordre : -f.ordre))
                     .transition(.asymmetric(insertion: .identity, removal: .opacity))
+            }
+            // Combien de pages dans celui-là. Une seule facture ouverte en éventail se compte d'un coup d'œil.
+            ForEach(Posable.toutes(tas).filter { $0.page == 0 && $0.pages > 1 && (vise || $0.sur > 1) }) { f in
+                let place = vise ? Place.tas(f, g.size) : .eventail(f, g.size)
+                Text(vise ? String(f.pages) : Textes.Envoi.pages(f.pages)).font(.system(size: 12.5, weight: .bold)).monospacedDigit()
+                    .foregroundStyle(Color.encre)
+                    .contentTransition(.numericText())
+                    .padding(.horizontal, 7)
+                    .frame(minWidth: 22, minHeight: 22)
+                    .background(Color.jaune, in: .capsule)
+                    .position(place.coin)
+                    .opacity((vise ? f.papier >= f.sur - 3 : f.papier < 5) ? 1 : 0)
+                    .zIndex(1_000)
+                    .transition(.opacity)
             }
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+    }
+}
+
+/// Une photo, et sa place : quelle page, de quel papier.
+private struct Posable: Identifiable {
+    var photo: Prise.Photo
+    var papier: Int
+    /// Combien de papiers en tout.
+    var sur: Int
+    var page: Int
+    var pages: Int
+    var ordre: Int
+    var id: UUID { photo.id }
+
+    static func toutes(_ tas: [[Prise.Photo]]) -> [Posable] {
+        var feuilles: [Posable] = []
+        for (i, papier) in tas.enumerated() {
+            for (j, photo) in papier.enumerated() {
+                feuilles.append(Posable(photo: photo, papier: i, sur: tas.count, page: j, pages: papier.count, ordre: feuilles.count))
+            }
+        }
+        return feuilles
     }
 }
 
@@ -36,18 +72,33 @@ private struct Place {
         return Place(centre: CGPoint(x: s.width / 2, y: 27 + PapierEclaire.hauteur(.net) * echelle / 2), echelle: echelle)
     }
 
-    /// Trois feuilles dépassent, les autres sont dessous.
-    static func tas(_ i: Int, sur n: Int, _ s: CGSize) -> Place {
-        Place(centre: CGPoint(x: 50, y: s.height - 66), echelle: 0.22, angle: [0, 5, -5][i % 3], visible: i >= n - 3)
+    /// Les trois derniers papiers, chacun son tas. Trois feuilles dépassent, les autres sont dessous.
+    static func tas(_ f: Posable, _ s: CGSize) -> Place {
+        let rang = max(0, f.papier - max(0, f.sur - 3))
+        return Place(
+            centre: CGPoint(x: 41 + CGFloat(rang) * 37, y: s.height - 66), echelle: 0.2, angle: [0, 6, -6][f.page % 3],
+            visible: f.papier >= f.sur - 3 && f.page >= f.pages - 3
+        )
     }
 
-    /// Comme un jeu de cartes qu'on ouvre. Au-delà de cinq, les autres sont dessous.
-    static func eventail(_ i: Int, sur n: Int, _ s: CGSize) -> Place {
-        let vues = min(n, 5), grand = FeuilletVue.grand
+    /// Comme un jeu de cartes qu'on ouvre : une carte par papier, ses pages dépassent derrière. Au-delà de cinq, les autres sont dessous.
+    static func eventail(_ f: Posable, _ s: CGSize) -> Place {
+        // Un seul papier : ce sont ses pages qui s'ouvrent.
+        let seul = f.sur == 1, i = seul ? f.page : f.papier, vues = min(seul ? f.pages : f.sur, 5), grand = FeuilletVue.grand
         let echelle = min(vues == 1 ? 0.85 : 0.76, max(0.42, (s.height - 315) / (grand.height * 1.12)))
         let t = vues == 1 ? 0 : CGFloat(min(i, vues - 1)) / CGFloat(vues - 1) * 2 - 1
         let ecart = min(s.width / 2 - grand.width * echelle / 2 - 14, CGFloat(vues - 1) * 36)
-        return Place(centre: CGPoint(x: s.width / 2 + t * ecart, y: 36 + grand.height * echelle / 2 + t * t * 12), echelle: echelle, angle: Double(t) * (vues == 2 ? 5 : 10), visible: i < vues)
+        let dessous = seul ? 0 : CGFloat(min(f.page, 2))
+        return Place(
+            centre: CGPoint(x: s.width / 2 + t * ecart + dessous * 4, y: 36 + grand.height * echelle / 2 + t * t * 12 - dessous * 5), echelle: echelle,
+            angle: Double(t) * (vues == 2 ? 5 : 10) + Double(dessous) * 1.5, visible: i < vues && (seul || f.page < 3)
+        )
+    }
+
+    /// Son coin en haut à droite.
+    var coin: CGPoint {
+        let grand = FeuilletVue.grand, x = grand.width * echelle / 2 - 6, y = 6 - grand.height * echelle / 2, a = CGFloat(angle) * .pi / 180
+        return CGPoint(x: centre.x + x * cos(a) - y * sin(a), y: centre.y + x * sin(a) + y * cos(a))
     }
 }
 

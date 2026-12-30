@@ -94,26 +94,27 @@ public enum Paroles {
     /// Un papier de plusieurs pages : laquelle montrer, et s'il en manque une.
     public static func pages(_ reste: Reste, prises n: Int, lit: Bool, floue: Bool) -> Parole {
         if floue { return Parole(t("Cette page est floue. Reprenez-la."), .desole) }
-        if n == 0 { return Parole(t("La première page d’abord."), .yeux(.papier)) }
         if lit { return Parole(t("Je lis la page \(n)…"), .lire) }
         return switch reste {
         case .page(let k, let sur): Parole(t(k == n + 1 ? "Page \(n) sur \(sur), c’est bon. Montrez-moi la page \(k)." : "Il me manque la page \(k)."), .yeux(.papier))
         case .autre: Parole(t("Il y a une suite. Montrez-moi la page suivante."), .yeux(.papier))
         case .total: Parole(t("Je ne vois pas le total. Il y a une autre page ?"), .yeux(.papier))
-        case .rien: Parole(t("Page \(n), c’est bon. La suivante, ou Terminer."), .yeux(.papier))
+        case .rien: Parole(t("Page \(n), c’est bon. Une autre page ?"), .yeux(.papier))
         case .complet: Parole(t("Les \(lettres(n)) pages sont là."), .content)
         }
     }
 
+    /// Il a touché « Page 2 », ou « Autre facture » : rien n'est encore pris.
+    public static func montrez(page: Int?) -> Parole { Parole(t(page.map { "Montrez-moi la page \($0)." } ?? "Montrez-moi l’autre facture."), .yeux(.papier)) }
+
     /// « Trois pages, une seule facture. »
     public static func reunies(_ n: Int, _ nature: Nature) -> Parole {
-        Parole(t("\(lettres(n).majuscule) pages, \(nature.estFeminin ? "une seule" : "un seul") \(Textes.Factures.nom(nature).minuscule)."), .calcul())
+        Parole(t("\(lettres(n).majuscule) pages, \(nature.estFeminin ? "une seule" : "un seul") \(Textes.Factures.nom(nature).minuscule)."), .content)
     }
 
     /// Des papiers à la suite. Il dit le nom et le montant du dernier : le client voit que c'est bien lu, sans s'arrêter.
-    public static func rafale(_ dernier: Lecture?, nature: Nature, prises n: Int, floue: Bool) -> Parole {
+    public static func rafale(_ dernier: Lecture?, nature: Nature, floue: Bool) -> Parole {
         if floue { return Parole(t(nature.estFeminin ? "Celle-là est floue. Reprenez-la." : "Celui-là est flou. Reprenez-le."), .desole) }
-        if n == 0 { return Parole(t("Une photo par \(nature == .ticketZ ? "ticket" : "facture"). Enchaînez."), .yeux(.papier)) }
         guard let l = dernier else { return Parole(t("Je lis. Continuez."), .lire) }
         if l.nature == .ticketCarte { return ticketCarte }
         let visage = l.montant.map(Visage.somme) ?? .content

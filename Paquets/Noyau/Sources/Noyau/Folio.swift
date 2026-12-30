@@ -58,9 +58,15 @@ extension Lecture {
 
     /// Cette page suit-elle l'autre, sur le même papier ?
     public func suit(_ avant: Lecture) -> Bool {
-        if let a = avant.numero, let b = numero, a != b { return false }
+        if autreNumero(que: avant) { return false }
         if let a = avant.folio.numero, let b = folio.numero { return b == a + 1 && folio.sur == avant.folio.sur }
         return avant.folio.suite || (avant.folio.sansTotal && numero != nil && numero == avant.numero)
+    }
+
+    /// Deux numéros de facture différents : ce n'est pas le même papier.
+    public func autreNumero(que avant: Lecture) -> Bool {
+        guard let a = avant.numero, let b = numero else { return false }
+        return a != b
     }
 }
 

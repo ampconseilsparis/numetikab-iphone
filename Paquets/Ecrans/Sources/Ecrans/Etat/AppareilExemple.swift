@@ -44,7 +44,7 @@ public final class AppareilExemple: Appareil {
 
     public func voir(_ sujet: Sujet) -> AsyncStream<Int> {
         // Quand il enchaîne, le papier suivant est déjà dans sa main.
-        let delai = vite ? 0 : sujet.rang > 0 ? 0.6 : 1.0
+        let delai = vite ? 0 : sujet.papier > 0 || sujet.page > 1 ? 0.6 : 1.0
         return AsyncStream { sortie in
             let tache = Task {
                 sortie.yield(0)
@@ -59,8 +59,6 @@ public final class AppareilExemple: Appareil {
     public func prendre(_ sujet: Sujet) async -> [Cliche] {
         let l = devant(sujet)
         pris = feuillet(sujet)
-        // Un ticket de carte ne part pas au cabinet, une première page attend les autres : le temps de lire se passe ici.
-        if !vite, l.nature == .ticketCarte || l.folio.suite { try? await Task.sleep(for: .seconds(1.1)) }
         return [Cliche(lecture: l, refus: flou ? .illisible : nil)]
     }
 
@@ -78,44 +76,48 @@ public final class AppareilExemple: Appareil {
 
     public func echantillon(_ sujet: Sujet, origine: Papier.Origine) -> [Cliche]? {
         // Un fichier a toutes ses pages.
-        var entier = sujet
-        entier.cadence = .rafale
-        pris = feuillet(entier)
-        return [Cliche(lecture: devant(entier), origine: origine)]
+        let lecture = entier(sujet).lecture
+        if case .courrier = sujet.quoi { pris = feuillet(sujet) } else { pris = Feuillet(lecture) }
+        return [Cliche(lecture: lecture, origine: origine, refus: flou ? .illisible : nil)]
     }
 
     public func image(_ sujet: Sujet, _ lumiere: Lumiere, bas: CGFloat) -> AnyView {
         AnyView(ZStack {
-            PapierEnPlace(feuillet: (lumiere.prise ? pris : nil) ?? feuillet(sujet), lumiere: lumiere, bas: bas)
-                // Pris, il s'envole vers la pile. Le suivant arrive d'en haut.
-                .id(sujet.rang)
-                .transition(.asymmetric(insertion: .offset(y: -80).combined(with: .opacity), removal: .identity))
+            // Tant que la photo se lit, on ne sait pas encore ce qu'il montrera après.
+            if lumiere.prise || !sujet.enLecture {
+                PapierEnPlace(feuillet: (lumiere.prise ? pris : nil) ?? feuillet(sujet), lumiere: lumiere, bas: bas)
+                    // Pris, il s'envole vers la pile. Le suivant arrive d'en haut.
+                    .id([sujet.papier, sujet.page])
+                    .transition(.asymmetric(insertion: .offset(y: -80).combined(with: .opacity), removal: .identity))
+            }
         })
     }
 
-    /// Le papier posé devant l'appareil. Quand il enchaîne, le suivant prend sa place.
+    /// La page posée devant l'appareil.
     private func devant(_ sujet: Sujet) -> Lecture {
-        let l = entier(sujet)
-        var feuilles: Int?
-        if case .papiers(let ids) = sujet.quoi, let premier = ids.first { feuilles = pile.pages[premier] }
-        guard sujet.cadence == .pages || (sujet.cadence == .une && feuilles != nil) else { return l }
-        // Le total est sur la dernière.
-        let sur = feuilles ?? (l.nature == .releve ? 2 : 3), numero = sujet.rang % sur + 1
+        let (l, paiement) = entier(sujet)
+        let feuilles = paiement.flatMap { pile.pages[$0] } ?? (l.nature == .releve ? 2 : 1), sur = max(feuilles, sujet.page)
+        guard sur > 1 else { return l }
         var page = l
-        page.folio = Folio(numero: numero, sur: sur, suite: numero < sur, sansTotal: numero < sur)
+        // Le total est sur la dernière.
+        page.folio = Folio(numero: sujet.page, sur: sur, suite: sujet.page < sur, sansTotal: sujet.page < sur)
         return page
     }
 
-    private func entier(_ sujet: Sujet) -> Lecture {
-        let rang = sujet.cadence == .rafale ? sujet.rang : 0
+    /// Le papier entier, et le paiement auquel il va.
+    private func entier(_ sujet: Sujet) -> (lecture: Lecture, paiement: Paiement.ID?) {
         switch sujet.quoi {
         case .papiers(let ids):
-            let la = ids.compactMap { pile.papiers[$0] }, factures = la.filter { $0.montant != nil }
-            if sujet.cadence == .rafale, !factures.isEmpty { return trompe(factures[rang % factures.count]) }
-            return trompe(la.first ?? pile.factureRetrouvee)
-        case .geste: return duGeste(sujet, rang)
-        case .courrier: return Lecture(nature: .courrier, fournisseur: pile.courrier.expediteur, jour: pile.courrier.jour, montant: pile.courrier.montant)
-        case .stock: return Lecture(nature: .ticket, fournisseur: Textes.Bilan.stock, montant: pile.stock)
+            let la = ids.filter { pile.papiers[$0] != nil }
+            guard let touche = la.first, let premier = pile.papiers[touche] else { return (pile.factureRetrouvee, nil) }
+            // D'abord celui qu'il a touché. Ensuite, les factures de la liste.
+            let autres = la.dropFirst().filter { pile.papiers[$0]?.montant != nil }
+            guard sujet.papier > 0, !premier.nature.duMois, !autres.isEmpty else { return (trompe(premier), touche) }
+            let id = autres[(sujet.papier - 1) % autres.count]
+            return (trompe(pile.papiers[id] ?? premier), id)
+        case .geste: return (duGeste(sujet), nil)
+        case .courrier: return (Lecture(nature: .courrier, fournisseur: pile.courrier.expediteur, jour: pile.courrier.jour, montant: pile.courrier.montant), nil)
+        case .stock: return (Lecture(nature: .ticket, fournisseur: Textes.Bilan.stock, montant: pile.stock), nil)
         }
     }
 
@@ -135,8 +137,8 @@ public final class AppareilExemple: Appareil {
     }
 
     /// Chez ce fournisseur, le client sort d'abord le ticket de carte. Chez les autres, une facture par mois.
-    private func duGeste(_ sujet: Sujet, _ rang: Int) -> Lecture {
-        let n = sujet.essai + rang
+    private func duGeste(_ sujet: Sujet) -> Lecture {
+        let n = sujet.essai + sujet.papier
         if let chez = pile.ticketCarte.fournisseur, sujet.connus.contains(chez) { return n == 0 ? pile.ticketCarte : pile.factureRetrouvee }
         let montant = Montant(centimes: 21_460 + n * 1_735)
         return Lecture(

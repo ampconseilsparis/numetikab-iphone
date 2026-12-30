@@ -33,7 +33,7 @@ struct PageFournisseur: View {
                             Button(Textes.Factures.uneSeulePhoto) { espace.photographier(but(f)) }.buttonStyle(BoutonSecond())
                         } else {
                             // Les trois à la suite, sans revenir ici entre deux.
-                            Button { espace.photographier(but(f), n > 1 ? .rafale : nil) } label: {
+                            Button { espace.photographier(but(f)) } label: {
                                 Label { Text(n > 1 ? Textes.Factures.photos(n) : Textes.Factures.photo) } icon: {
                                     Image(systemName: Icone.photo.rawValue).foregroundStyle(Color.jaune)
                                 }

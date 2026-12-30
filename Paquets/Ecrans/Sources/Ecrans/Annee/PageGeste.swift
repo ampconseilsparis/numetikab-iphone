@@ -103,7 +103,7 @@ private struct Boutons: View {
     private func ecrire() { Task { await espace.ecrire(geste) } }
     private func outre() { Task { await espace.passerOutre(geste) } }
     private func choisir() { espace.choisir(.fichiers, pour: .geste(geste.id)) }
-    private func photographier() { espace.photographier(.geste(geste.id), !geste.suffitDUn && geste.aTrouver > 1 ? .rafale : nil) }
+    private func photographier() { espace.photographier(.geste(geste.id)) }
 
     /// Le papier est là, finalement : le fichier d'un fournisseur, ou une photo.
     private func reprendre() {

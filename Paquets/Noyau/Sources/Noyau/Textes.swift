@@ -328,17 +328,21 @@ public enum Textes {
         public static let appareil = "Appareil photo"
         public static let prendre = "Prendre"
         public static let prendreLong = "Prendre la photo"
-        // Une photo, ou plusieurs avant d'envoyer.
-        public static let unePage = "Une page"
-        public static let plusieursPages = "Plusieurs pages"
-        public static let unTicket = "Un ticket"
-        public static func plusieurs(_ n: Nature) -> String { n == .ticketZ ? "Plusieurs tickets" : "Plusieurs factures" }
-        /// Il manque une page, et il s'en passe.
-        public static let cEstTout = t("C’est tout")
-        /// « 3 pages prises », « 1 photo prise »
-        public static func prises(_ n: Int, pages: Bool) -> String { pages ? Textes.nombre(n, "page prise", "pages prises") : Textes.nombre(n, "photo prise", "photos prises") }
-        public static func encore(pages: Bool) -> String { pages ? "Encore une page" : "Encore une photo" }
-        public static func effacer(_ n: Int) -> String { n > 1 ? "Les effacer" : t("L’effacer") }
+        // La prochaine photo : la suite du même papier, ou un autre.
+        public static func page(_ n: Int) -> String { t("Page \(n)") }
+        public static let autreFacture = "Autre facture"
+        public static func pages(_ n: Int) -> String { Textes.nombre(n, "page", "pages") }
+        /// Sous « Envoyer » : « 3 factures »
+        public static func combien(_ n: Int, _ nature: Nature) -> String { nature == .ticketZ ? Textes.nombre(n, "ticket", "tickets") : Textes.nombre(n, "facture", "factures") }
+        public static func envoyerLong(_ n: Int, _ nature: Nature) -> String { n > 1 ? t("Envoyer les \(combien(n, nature))") : "Envoyer maintenant" }
+        /// « 3 pages prises », « 4 photos prises », « 2 factures, 4 pages »
+        public static func prises(_ papiers: Int, photos: Int) -> String {
+            if papiers == photos { return Textes.nombre(photos, "photo prise", "photos prises") }
+            return papiers == 1 ? Textes.nombre(photos, "page prise", "pages prises") : Textes.nombre(papiers, "facture", "factures") + ", " + pages(photos)
+        }
+        public static let encore = "Encore une photo"
+        public static let effacerDerniere = "Effacer la dernière"
+        public static func effacer(_ n: Int) -> String { n > 1 ? "Tout effacer" : t("L’effacer") }
         /// En bas d'une page : « Page 1 sur 3 », et ce qui continue sur la suivante.
         public static func page(_ n: Int, sur: Int) -> String { t("Page \(n) sur \(sur)") }
         public static let aReporter = "À reporter"
