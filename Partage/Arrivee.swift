@@ -29,7 +29,12 @@ final class Arrivee: UIViewController {
     /// Les fichiers partagés, dans l'ordre où ils ont été choisis. Ils se lisent un par un.
     private func documents() -> [@MainActor () async -> Colis.Document?] {
         let pieces = (extensionContext?.inputItems ?? []).compactMap { ($0 as? NSExtensionItem)?.attachments }.flatMap { $0 }
-        return pieces.compactMap { p in p.genre.map { genre in { await p.document(genre) } } }
+        var suite: [@MainActor () async -> Colis.Document?] = []
+        for p in pieces {
+            guard let genre = p.genre else { continue }
+            suite.append { await p.document(genre) }
+        }
+        return suite
     }
 
     private static func reseau() async -> Bool {
