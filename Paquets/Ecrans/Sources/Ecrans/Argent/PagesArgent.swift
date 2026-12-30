@@ -245,6 +245,6 @@ struct SceneFacture: View {
 
 extension Feuillet {
     init(_ f: FactureFaite, de societe: String) {
-        self.init(titre: societe, sous: Textes.Argent.pour(f.client.nom), pied: [Ligne(nom: Textes.Argent.horsTaxe, valeur: f.horsTaxe.complet), Ligne(nom: Textes.Argent.tauxTVA, valeur: f.tva.complet), Ligne(nom: Textes.Envoi.total, valeur: f.montant.complet)])
+        self.init(titre: societe, sous: Textes.Argent.pour(f.client.nom), pied: [Ligne(nom: Textes.Argent.horsTaxe, valeur: f.horsTaxe.complet), Ligne(nom: Textes.Argent.tauxTVA, valeur: f.tva.complet), Ligne(nom: Textes.Argent.totalAPayer, valeur: f.montant.complet)])
     }
 }

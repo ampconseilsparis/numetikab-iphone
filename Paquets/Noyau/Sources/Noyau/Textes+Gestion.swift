@@ -135,6 +135,7 @@ extension Textes {
         }
         public static let modifier = "Modifier"
         public static let horsTaxe = "Hors taxe"
+        public static let totalAPayer = "Total à payer"
 
         // Payé avec votre argent
         public static let avance = "J’ai avancé"
