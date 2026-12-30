@@ -128,7 +128,7 @@ private struct PanneauBonne: View {
     let lecture: Lecture
 
     var body: some View {
-        let g = espace.gesteVise.flatMap { $0.suffitDUn ? nil : $0 }, encore = espace.aPrendreEncore
+        let g = espace.gesteVise.flatMap { $0.suffitDUn ? nil : $0 }, encore = g == nil ? 0 : espace.aPrendreEncore
         let complete = g == nil && lecture.absentes.isEmpty
         PanneauBas {
             VStack(alignment: .leading, spacing: 4) {
