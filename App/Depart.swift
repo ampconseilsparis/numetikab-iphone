@@ -5,6 +5,17 @@ import Telephone
 /// Ce que l'application branche en s'ouvrant : pour l'instant, la société d'exemple.
 enum Depart {
     static func espace() -> Espace {
+        #if targetEnvironment(simulator)
+        return simule()
+        #else
+        // Sur un vrai iPhone : son appareil photo, son visage, ses messages. La société est inventée, et aucun mail ne part.
+        var services = iphone
+        services.ecrire = Services.demonstration.ecrire
+        return Exemple.espace(appareil: AppareilPhoto(), porte: .confirmer, services: services)
+        #endif
+    }
+
+    private static func simule() -> Espace {
         #if DEBUG
         // Le vrai appareil photo, sur un vrai iPhone, avec la société d'exemple.
         if CommandLine.arguments.contains("-appareil") { return Exemple.espace(appareil: AppareilPhoto(), porte: .confirmer, services: iphone) }
