@@ -13,7 +13,7 @@ struct PapierAEnvoyer: Transferable {
     }
 
     /// La page, aux dimensions d'une feuille A4.
-    private func page() -> Data {
+    @MainActor private func page() -> Data {
         let a4 = CGRect(x: 0, y: 0, width: 595, height: 842), sortie = NSMutableData()
         let dessin = ImageRenderer(content: FeuilletVue(feuillet: feuillet).scaleEffect(2.6).frame(width: a4.width, height: a4.height).background(.white))
         dessin.render { _, tracer in

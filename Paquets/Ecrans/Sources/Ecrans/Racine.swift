@@ -17,6 +17,7 @@ public struct Racine: View {
     public init(_ espace: Espace) {
         self.espace = espace
         Badge.peindre()
+        assert(Icone.inconnues.isEmpty, "\(Icone.inconnues)")
     }
 
     public var body: some View {
@@ -44,8 +45,8 @@ public struct Racine: View {
         .gesture(Doigt { p in espace.regarder(p) })
         .sensoryFeedback(.success, trigger: espace.reussites)
         .preferredColorScheme(.light)
-        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in clavier(true) }
-        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in clavier(false) }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in tasser(true) }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in tasser(false) }
         .task { await espace.vivre() }
         .task(id: espace.etat) { await espace.reessayer() }
         .onChange(of: phase) { changerPhase() }
@@ -61,7 +62,7 @@ public struct Racine: View {
         return lampe == .prise ? espace.prise.etape != .coupe : true
     }
 
-    private func clavier(_ oui: Bool) { withAnimation(espace.mouvement(.bref)) { clavier = oui } }
+    private func tasser(_ oui: Bool) { withAnimation(espace.mouvement(.bref)) { clavier = oui } }
 
     private func changerPhase() {
         switch phase {

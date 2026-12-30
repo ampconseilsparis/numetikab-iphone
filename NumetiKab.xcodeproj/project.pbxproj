@@ -15,6 +15,8 @@
 		0A0000000000000000000175 /* Noyau in Frameworks */ = {isa = PBXBuildFile; productRef = 0A0000000000000000000075 /* Noyau */; };
 		0A0000000000000000000176 /* Ecrans in Frameworks */ = {isa = PBXBuildFile; productRef = 0A0000000000000000000076 /* Ecrans */; };
 		0A0000000000000000000177 /* Telephone in Frameworks */ = {isa = PBXBuildFile; productRef = 0A0000000000000000000077 /* Telephone */; };
+		0A0000000000000000000178 /* Demonstration in Frameworks */ = {isa = PBXBuildFile; productRef = 0A0000000000000000000078 /* Demonstration */; };
+		0A0000000000000000000179 /* Noyau in Frameworks */ = {isa = PBXBuildFile; productRef = 0A0000000000000000000079 /* Noyau */; };
 		0A0000000000000000000140 /* Exemples in Resources */ = {isa = PBXBuildFile; fileRef = 0A0000000000000000000040 /* Exemples */; };
 		0A0000000000000000000121 /* Partage.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 0A0000000000000000000021 /* Partage.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
@@ -74,6 +76,11 @@
 			path = Essais/Parcours;
 			sourceTree = "<group>";
 		};
+		0A0000000000000000000046 /* Commun */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Commun;
+			sourceTree = "<group>";
+		};
 		0A0000000000000000000043 /* Reglages */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = Reglages;
@@ -101,6 +108,7 @@
 				0A0000000000000000000175 /* Noyau in Frameworks */,
 				0A0000000000000000000176 /* Ecrans in Frameworks */,
 				0A0000000000000000000177 /* Telephone in Frameworks */,
+				0A0000000000000000000178 /* Demonstration in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -108,6 +116,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				0A0000000000000000000179 /* Noyau in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -118,6 +127,7 @@
 			isa = PBXGroup;
 			children = (
 				0A0000000000000000000012 /* App */,
+				0A0000000000000000000046 /* Commun */,
 				0A0000000000000000000022 /* Partage */,
 				0A0000000000000000000040 /* Exemples */,
 				0A0000000000000000000032 /* Parcours */,
@@ -155,6 +165,7 @@
 			);
 			fileSystemSynchronizedGroups = (
 				0A0000000000000000000012 /* App */,
+				0A0000000000000000000046 /* Commun */,
 			);
 			name = NumetiKab;
 			packageProductDependencies = (
@@ -182,12 +193,14 @@
 			);
 			fileSystemSynchronizedGroups = (
 				0A0000000000000000000022 /* Partage */,
+				0A0000000000000000000046 /* Commun */,
 			);
 			name = Partage;
 			packageProductDependencies = (
 				0A0000000000000000000075 /* Noyau */,
 				0A0000000000000000000076 /* Ecrans */,
 				0A0000000000000000000077 /* Telephone */,
+				0A0000000000000000000078 /* Demonstration */,
 			);
 			productName = Partage;
 			productReference = 0A0000000000000000000021 /* Partage.appex */;
@@ -211,6 +224,7 @@
 			);
 			name = Parcours;
 			packageProductDependencies = (
+				0A0000000000000000000079 /* Noyau */,
 			);
 			productName = Parcours;
 			productReference = 0A0000000000000000000031 /* Parcours.xctest */;
@@ -600,6 +614,14 @@
 		0A0000000000000000000077 /* Telephone */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = Telephone;
+		};
+		0A0000000000000000000078 /* Demonstration */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = Demonstration;
+		};
+		0A0000000000000000000079 /* Noyau */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = Noyau;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

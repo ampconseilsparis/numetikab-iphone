@@ -54,7 +54,7 @@ public final class AppareilExemple: Appareil {
         return devant(sujet).map { Cliche(lecture: $0, refus: flou ? .illisible : nil) }
     }
 
-    public func lire(_ fichiers: [Data], origine: Papier.Origine) async -> [Cliche] { [] }
+    public func lire(_ fichiers: [Data], _ sujet: Sujet, origine: Papier.Origine) async -> [Cliche] { echantillon(sujet, origine: origine) ?? [] }
 
     public func echantillon(_ sujet: Sujet, origine: Papier.Origine) -> [Cliche]? {
         pris = feuillets(sujet)

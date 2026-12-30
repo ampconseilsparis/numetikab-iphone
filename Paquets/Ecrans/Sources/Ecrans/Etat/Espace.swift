@@ -65,8 +65,8 @@ public final class Espace {
     var revient = false
     /// Ce que le client répond à « je ne l'ai pas », tant qu'il hésite.
     var motif: Motif?
-    /// L'application est ouverte depuis une autre, par « Partager ».
-    var partage: Partage?
+    /// Ouverte depuis une autre application, par « Partager » : ce geste y ramène.
+    @ObservationIgnored var quitter: (() -> Void)?
     /// Chaque réussite se sent dans la main.
     var reussites = 0
     var essaiPhoto = 0
@@ -87,21 +87,15 @@ public final class Espace {
 
     enum Tache: Hashable { case mot, regard, viseur, suivi(Papier.ID), fiche }
 
-    /// Comment quitter la petite fenêtre de partage.
-    struct Partage {
-        var revenir: () -> Void
-        var ouvrir: () -> Void
-    }
-
     public init(
-        source: any Source, appareil: any Appareil, services: Services, porte: Porte = .mail, fige: Bool = false,
+        source: any Source, appareil: any Appareil, services: Services, porte: Porte = .mail, revient: Bool = false, fige: Bool = false,
         horloge: @escaping () -> Moment = { .maintenant }
     ) {
-        revient = porte == .confirmer
         self.source = source
         self.appareil = appareil
         self.services = services
         self.porte = porte
+        self.revient = revient
         self.fige = fige
         self.horloge = horloge
     }
@@ -110,6 +104,7 @@ public final class Espace {
 
     /// Tant que l'application est là : charger si la personne est connue, puis écouter le cabinet.
     func vivre() async {
+        guard !fige else { return }
         if etat != .pret, porte == .ouverte || porte == .confirmer { await charger() }
         await ecouter()
     }
@@ -225,7 +220,7 @@ public final class Espace {
 
     /// Referme la lampe et ramène la feuille.
     func eteindre() {
-        if let partage { return partage.revenir() }
+        if let quitter { return quitter() }
         taches[.viseur]?.cancel()
         if lampe == .prise { appareil.fermer() }
         withAnimation(mouvement(.glisse)) { lampe = nil }

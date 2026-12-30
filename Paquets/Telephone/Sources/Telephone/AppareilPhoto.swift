@@ -1,0 +1,150 @@
+import AVFoundation
+import Ecrans
+import Noyau
+import Observation
+import SwiftUI
+
+/// Le vrai appareil photo : il voit le papier, le prend, le redresse et le lit.
+@Observable
+public final class AppareilPhoto: Appareil {
+    @ObservationIgnored fileprivate let chambre = Chambre()
+    /// Les papiers dans le viseur, en ce moment.
+    fileprivate var vus: [Quadrilatere] = []
+    /// Ceux qui viennent d'être pris ou choisis, remis droits. Vide tant que l'on vise.
+    private var pris: [Tirage] = []
+
+    public init() {}
+
+    public func ouvrir() async -> Bool {
+        pris = []
+        vus = []
+        guard await AVCaptureDevice.requestAccess(for: .video) else { return false }
+        return await chambre.ouvrir()
+    }
+
+    public func fermer() { Task { await chambre.fermer() } }
+
+    public func voir(_ sujet: Sujet) -> AsyncStream<Int> {
+        let images = chambre.regarder(plusieurs: sujet.plusieurs)
+        let (flux, sortie) = AsyncStream.makeStream(of: Int.self)
+        let tache = Task {
+            var calme = 0, dit = -1
+            for await papiers in images {
+                let immobile = !papiers.isEmpty && papiers.count == vus.count && zip(papiers, vus).allSatisfy { $0.proche(de: $1) }
+                calme = immobile ? calme + 1 : 0
+                withAnimation(.linear(duration: 0.12)) { vus = papiers }
+                // Trois images de suite au même endroit : c'est net.
+                let nets = calme >= 3 ? papiers.count : 0
+                if nets != dit {
+                    dit = nets
+                    sortie.yield(nets)
+                }
+            }
+            sortie.finish()
+        }
+        sortie.onTermination = { _ in tache.cancel() }
+        return flux
+    }
+
+    public func prendre(_ sujet: Sujet) async -> [Cliche] {
+        guard let photo = try? await chambre.prendre() else { return [Cliche(lecture: Lecture(nature: .facture), refus: .illisible)] }
+        // La dernière image reste sous la lampe pendant la lecture.
+        await chambre.fermer()
+        return garder(await Lecteur.tirer(photo, plusieurs: sujet.plusieurs, connus: sujet.connus), .photo)
+    }
+
+    public func lire(_ fichiers: [Data], _ sujet: Sujet, origine: Papier.Origine) async -> [Cliche] {
+        var lus: [Tire] = []
+        for f in fichiers { lus.append(await Lecteur.lire(f, connus: sujet.connus)) }
+        return garder(lus, origine)
+    }
+
+    public func echantillon(_ sujet: Sujet, origine: Papier.Origine) -> [Cliche]? { nil }
+
+    private func garder(_ tires: [Tire], _ origine: Papier.Origine) -> [Cliche] {
+        pris = tires.compactMap { t in UIImage(data: t.image).map { Tirage($0, mots: t.mots) } }
+        return tires.map { Cliche(fichier: $0.fichier, lecture: $0.lecture, origine: origine, pages: $0.pages, refus: $0.refus) }
+    }
+
+    public func image(_ sujet: Sujet, vus: Int, lu: Bool, bas: CGFloat) -> AnyView {
+        pris.isEmpty ? AnyView(Viseur(appareil: self, net: vus > 0, bas: bas)) : AnyView(TiragesVue(pris))
+    }
+}
+
+// MARK: Ce qui se voit
+
+private struct Viseur: View {
+    let appareil: AppareilPhoto
+    let net: Bool
+    let bas: CGFloat
+
+    var body: some View {
+        GeometryReader { g in
+            ZStack {
+                Apercu(session: appareil.chambre.session)
+                ForEach(Array(appareil.vus.enumerated()), id: \.offset) { _, q in
+                    CoinsSuivis(coins: q.coins.map { Self.placer($0, g.size) })
+                        .stroke(net ? Color(red: 0.37, green: 0.92, blue: 0.83) : Color(red: 1, green: 0.89, blue: 0.36), style: StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round))
+                }
+            }
+        }
+        .clipShape(.rect(cornerRadius: 28))
+        .padding(.horizontal, 14)
+        .padding(.top, 16)
+        .padding(.bottom, bas)
+    }
+
+    /// L'aperçu remplit son cadre et déborde sur les côtés : trois de large pour quatre de haut.
+    private static func placer(_ p: CGPoint, _ taille: CGSize) -> CGPoint {
+        let echelle = max(taille.width / 3, taille.height / 4), large = 3 * echelle, haut = 4 * echelle
+        return CGPoint(x: p.x * large - (large - taille.width) / 2, y: p.y * haut - (haut - taille.height) / 2)
+    }
+}
+
+/// Les quatre angles du papier, tels qu'il est posé.
+private nonisolated struct CoinsSuivis: Shape {
+    var coins: [CGPoint]
+
+    var animatableData: AnimatablePair<AnimatablePair<CGPoint.AnimatableData, CGPoint.AnimatableData>, AnimatablePair<CGPoint.AnimatableData, CGPoint.AnimatableData>> {
+        get { AnimatablePair(AnimatablePair(coins[0].animatableData, coins[1].animatableData), AnimatablePair(coins[2].animatableData, coins[3].animatableData)) }
+        set {
+            coins[0].animatableData = newValue.first.first
+            coins[1].animatableData = newValue.first.second
+            coins[2].animatableData = newValue.second.first
+            coins[3].animatableData = newValue.second.second
+        }
+    }
+
+    func path(in rect: CGRect) -> Path {
+        Path { p in
+            for i in 0..<4 {
+                let ici = coins[i]
+                let vers = { (autre: CGPoint) in CGPoint(x: ici.x + (autre.x - ici.x) * 0.16, y: ici.y + (autre.y - ici.y) * 0.16) }
+                p.move(to: vers(coins[(i + 3) % 4]))
+                p.addLine(to: ici)
+                p.addLine(to: vers(coins[(i + 1) % 4]))
+            }
+        }
+    }
+}
+
+private struct Apercu: UIViewRepresentable {
+    let session: AVCaptureSession
+
+    final class Vue: UIView {
+        override class var layerClass: AnyClass { AVCaptureVideoPreviewLayer.self }
+        var apercu: AVCaptureVideoPreviewLayer? { layer as? AVCaptureVideoPreviewLayer }
+    }
+
+    func makeUIView(context: Context) -> Vue {
+        let v = Vue()
+        v.backgroundColor = .black
+        v.apercu?.session = session
+        v.apercu?.videoGravity = .resizeAspectFill
+        return v
+    }
+
+    func updateUIView(_ v: Vue, context: Context) {
+        if let lien = v.apercu?.connection, lien.isVideoRotationAngleSupported(90) { lien.videoRotationAngle = 90 }
+    }
+}

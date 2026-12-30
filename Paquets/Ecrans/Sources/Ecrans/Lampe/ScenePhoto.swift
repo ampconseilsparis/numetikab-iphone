@@ -10,12 +10,12 @@ struct ScenePhoto: View {
         let lu = !vise
         ZStack(alignment: .bottom) {
             if espace.prise.etape != .coupe {
-                espace.appareil.image(espace.sujet, vus: espace.prise.vus, lu: lu, bas: lu || espace.partage != nil ? 0 : Self.bas)
+                espace.appareil.image(espace.sujet, vus: espace.prise.vus, lu: lu, bas: lu || espace.quitter != nil ? 0 : Self.bas)
                     .accessibilityLabel(lu ? "" : Textes.Voix.viseur)
             }
             Group {
                 switch espace.prise.etape {
-                case .vise, .net, .lit: if espace.partage == nil { commandes }
+                case .vise, .net, .lit: if espace.quitter == nil { commandes }
                 case .lus(let ids): PanneauLus(espace: espace, papiers: ids.compactMap(espace.papier))
                 case .carte(let l, let force): PanneauTicketCarte(espace: espace, lecture: l, force: force)
                 case .doute(let l, let choix): PanneauDoute(espace: espace, lecture: l, choix: choix)
@@ -107,11 +107,8 @@ private struct PanneauLus: View {
                 Trajet(papiers, aujourdhui: espace.aujourdhui).padding(.top, 12)
             }
         } boutons: {
-            if let partage = espace.partage {
-                CoteACote {
-                    Button(Textes.Partage.ouvrir) { partage.ouvrir() }.buttonStyle(BoutonSecond())
-                    Button(Textes.Partage.revenir) { partage.revenir() }.buttonStyle(BoutonPrincipal())
-                }
+            if let quitter = espace.quitter {
+                Button(Textes.Envoi.terminer, action: quitter).buttonStyle(BoutonPrincipal())
             } else if (espace.mois?.reste ?? 0) > 0 {
                 CoteACote {
                     Button(Textes.Envoi.terminer) { espace.eteindre() }.buttonStyle(BoutonSecond())

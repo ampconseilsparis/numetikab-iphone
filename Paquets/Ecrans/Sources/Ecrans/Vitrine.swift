@@ -29,7 +29,6 @@ public enum Vitrine: String, CaseIterable, Sendable {
 
     /// Fait les mêmes gestes que le client, jusqu'à l'écran demandé.
     public func montrer(_ e: Espace, _ a: AppareilExemple) async {
-        e.revient = false
         if porte == .ouverte || porte == .confirmer { await e.charger() }
         let geste = { (g: Geste.Genre) in e.bilan?.gestes.first { $0.genre == g } }
 
@@ -75,7 +74,7 @@ public enum Vitrine: String, CaseIterable, Sendable {
             a.flou = true
             await prendre(e, .papier(nil))
         case .autrement: e.montrer(.autrement(.papier(nil)))
-        case .partage: await e.partager([], revenir: {}, ouvrir: {})
+        case .partage: await e.partager([]) {}
         case .rappel: e.montrer(.rappel)
 
         case .annee: e.ouvrir(.annee)

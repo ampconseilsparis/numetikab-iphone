@@ -1,0 +1,171 @@
+import AVFoundation
+import Synchronization
+import Vision
+
+/// Les quatre coins d'un papier, entre 0 et 1, depuis le haut à gauche de l'image.
+nonisolated struct Quadrilatere: Hashable, Sendable {
+    var hautGauche: CGPoint
+    var hautDroite: CGPoint
+    var basDroite: CGPoint
+    var basGauche: CGPoint
+
+    /// Vision compte depuis le bas.
+    init(_ o: VNRectangleObservation) {
+        let r = { (p: CGPoint) in CGPoint(x: p.x, y: 1 - p.y) }
+        hautGauche = r(o.topLeft)
+        hautDroite = r(o.topRight)
+        basDroite = r(o.bottomRight)
+        basGauche = r(o.bottomLeft)
+    }
+
+    var coins: [CGPoint] { [hautGauche, hautDroite, basDroite, basGauche] }
+
+    /// La part de l'image qu'il occupe.
+    var aire: CGFloat {
+        let c = coins
+        return abs(c.indices.reduce(0) { s, i in s + c[i].x * c[(i + 1) % 4].y - c[(i + 1) % 4].x * c[i].y }) / 2
+    }
+
+    /// Presque au même endroit : la main ne bouge plus.
+    func proche(de autre: Quadrilatere) -> Bool {
+        zip(coins, autre.coins).allSatisfy { hypot($0.x - $1.x, $0.y - $1.y) < 0.025 }
+    }
+
+    /// Les papiers d'une image, de haut en bas puis de gauche à droite.
+    static func chercher(_ lecteur: VNImageRequestHandler, plusieurs: Bool) -> [Quadrilatere] {
+        guard plusieurs else {
+            let demande = VNDetectDocumentSegmentationRequest()
+            try? lecteur.perform([demande])
+            return (demande.results ?? []).prefix(1).map(Quadrilatere.init).filter { $0.aire > 0.08 }
+        }
+        let demande = VNDetectRectanglesRequest()
+        demande.maximumObservations = 4
+        demande.minimumConfidence = 0.6
+        demande.minimumAspectRatio = 0.2
+        demande.minimumSize = 0.15
+        try? lecteur.perform([demande])
+        return (demande.results ?? []).map(Quadrilatere.init).sorted { a, b in
+            abs(a.hautGauche.y - b.hautGauche.y) > 0.15 ? a.hautGauche.y < b.hautGauche.y : a.hautGauche.x < b.hautGauche.x
+        }
+    }
+}
+
+/// L'appareil photo de l'iPhone. Il travaille sur sa propre file : l'écran ne l'attend jamais.
+actor Chambre {
+    private nonisolated let file = DispatchSerialQueue(label: "fr.numetikab.appareil")
+    nonisolated var unownedExecutor: UnownedSerialExecutor { file.asUnownedSerialExecutor() }
+
+    /// L'aperçu de l'écran s'y branche. Tout le reste passe par la file.
+    nonisolated(unsafe) let session = AVCaptureSession()
+    private let photo = AVCapturePhotoOutput()
+    private nonisolated let guetteur = Guetteur()
+    private var prete = false
+    private var declic: Declic?
+
+    enum Panne: Error { case pasDePhoto }
+
+    func ouvrir() -> Bool {
+        if !prete { prete = preparer() }
+        guard prete else { return false }
+        if !session.isRunning { session.startRunning() }
+        return true
+    }
+
+    func fermer() {
+        if session.isRunning { session.stopRunning() }
+    }
+
+    private func preparer() -> Bool {
+        session.beginConfiguration()
+        defer { session.commitConfiguration() }
+        session.sessionPreset = .photo
+        guard let oeil = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back),
+              let entree = try? AVCaptureDeviceInput(device: oeil), session.canAddInput(entree), session.canAddOutput(photo)
+        else { return false }
+        session.addInput(entree)
+        session.addOutput(photo)
+
+        let flux = AVCaptureVideoDataOutput()
+        flux.alwaysDiscardsLateVideoFrames = true
+        flux.setSampleBufferDelegate(guetteur, queue: guetteur.file)
+        if session.canAddOutput(flux) { session.addOutput(flux) }
+        // L'application se tient toujours droite.
+        for lien in session.connections where lien.isVideoRotationAngleSupported(90) { lien.videoRotationAngle = 90 }
+
+        // Un papier se photographie de près.
+        if (try? oeil.lockForConfiguration()) != nil {
+            if oeil.isAutoFocusRangeRestrictionSupported { oeil.autoFocusRangeRestriction = .near }
+            if oeil.isFocusModeSupported(.continuousAutoFocus) { oeil.focusMode = .continuousAutoFocus }
+            oeil.unlockForConfiguration()
+        }
+        return true
+    }
+
+    /// Les papiers dans le viseur, une dizaine de fois par seconde.
+    nonisolated func regarder(plusieurs: Bool) -> AsyncStream<[Quadrilatere]> { guetteur.regarder(plusieurs: plusieurs) }
+
+    func prendre() async throws -> Data {
+        guard session.isRunning else { throw Panne.pasDePhoto }
+        defer { declic = nil }
+        return try await withCheckedThrowingContinuation { suite in
+            let d = Declic(suite)
+            declic = d
+            photo.capturePhoto(with: AVCapturePhotoSettings(format: [AVVideoCodecKey: AVVideoCodecType.jpeg]), delegate: d)
+        }
+    }
+}
+
+/// Attend une photo, et la rend une seule fois.
+private nonisolated final class Declic: NSObject, AVCapturePhotoCaptureDelegate {
+    private let suite: Mutex<CheckedContinuation<Data, any Error>?>
+    init(_ suite: CheckedContinuation<Data, any Error>) { self.suite = Mutex(suite) }
+
+    func photoOutput(_ output: AVCapturePhotoOutput, didFinishProcessingPhoto photo: AVCapturePhoto, error: (any Error)?) {
+        rendre(photo.fileDataRepresentation().map(Result.success) ?? .failure(error ?? Chambre.Panne.pasDePhoto))
+    }
+
+    /// La prise a pu s'arrêter avant qu'une photo n'existe.
+    func photoOutput(_ output: AVCapturePhotoOutput, didFinishCaptureFor resolvedSettings: AVCaptureResolvedPhotoSettings, error: (any Error)?) {
+        rendre(.failure(error ?? Chambre.Panne.pasDePhoto))
+    }
+
+    private func rendre(_ r: Result<Data, any Error>) {
+        suite.withLock { s in
+            s?.resume(with: r)
+            s = nil
+        }
+    }
+}
+
+/// Regarde passer les images et y cherche des papiers.
+private nonisolated final class Guetteur: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, Sendable {
+    let file = DispatchQueue(label: "fr.numetikab.regard", qos: .userInitiated)
+
+    private struct Etat {
+        var plusieurs = false
+        var dernier = 0.0
+        var sortie: AsyncStream<[Quadrilatere]>.Continuation?
+    }
+    private let etat = Mutex(Etat())
+
+    func regarder(plusieurs: Bool) -> AsyncStream<[Quadrilatere]> {
+        let (flux, sortie) = AsyncStream.makeStream(of: [Quadrilatere].self, bufferingPolicy: .bufferingNewest(1))
+        etat.withLock { e in
+            e.sortie?.finish()
+            e.sortie = sortie
+            e.plusieurs = plusieurs
+        }
+        return flux
+    }
+
+    func captureOutput(_ output: AVCaptureOutput, didOutput tampon: CMSampleBuffer, from connection: AVCaptureConnection) {
+        let heure = tampon.presentationTimeStamp.seconds
+        let (sortie, plusieurs) = etat.withLock { e -> (AsyncStream<[Quadrilatere]>.Continuation?, Bool) in
+            guard abs(heure - e.dernier) > 0.1 else { return (nil, false) }
+            e.dernier = heure
+            return (e.sortie, e.plusieurs)
+        }
+        guard let sortie, let image = tampon.imageBuffer else { return }
+        sortie.yield(Quadrilatere.chercher(VNImageRequestHandler(cvPixelBuffer: image, orientation: .up), plusieurs: plusieurs))
+    }
+}

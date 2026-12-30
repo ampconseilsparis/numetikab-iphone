@@ -10,7 +10,7 @@ public protocol Appareil: AnyObject {
     func voir(_ sujet: Sujet) -> AsyncStream<Int>
     func prendre(_ sujet: Sujet) async -> [Cliche]
     /// Lit des fichiers choisis dans les photos ou dans Fichiers.
-    func lire(_ fichiers: [Data], origine: Papier.Origine) async -> [Cliche]
+    func lire(_ fichiers: [Data], _ sujet: Sujet, origine: Papier.Origine) async -> [Cliche]
     /// Dans la démonstration, le fichier est déjà choisi. Vide avec le vrai appareil : l'iPhone ouvre sa liste.
     func echantillon(_ sujet: Sujet, origine: Papier.Origine) -> [Cliche]?
     /// Ce qui se voit sous la lampe, sur toute la place offerte. `bas` : la hauteur que cachent les boutons.
@@ -28,6 +28,8 @@ public struct Sujet: Hashable, Sendable {
     }
 
     public var quoi: Quoi
+    /// Les fournisseurs attendus : leur nom se reconnaît mieux quand on le cherche.
+    public var connus: [String]
     public var plusieurs: Bool
     /// Combien de fois il a déjà recommencé.
     public var essai: Int

@@ -267,3 +267,51 @@ struct PapiersEclaires: View {
             }
     }
 }
+
+// MARK: Un vrai papier
+
+/// Un papier photographié, remis droit, et la place des mots que le robot a compris.
+public struct Tirage {
+    let image: UIImage
+    let mots: [CGRect]
+
+    public init(_ image: UIImage, mots: [CGRect]) {
+        self.image = image
+        self.mots = mots
+    }
+}
+
+/// Les vrais papiers sous la lampe : les mêmes coins et le même surligneur que dans la démonstration.
+public struct TiragesVue: View {
+    private let tirages: [Tirage]
+    public init(_ tirages: [Tirage]) { self.tirages = tirages }
+
+    public var body: some View {
+        let petit = tirages.count > 1
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 14), count: petit ? 2 : 1), spacing: 12) {
+            ForEach(Array(tirages.enumerated()), id: \.offset) { _, t in
+                Image(uiImage: t.image).resizable().scaledToFit()
+                    .overlay {
+                        GeometryReader { g in
+                            ForEach(Array(t.mots.enumerated()), id: \.offset) { _, m in
+                                RoundedRectangle(cornerRadius: 3).fill(Color.surligne)
+                                    .frame(width: m.width * g.size.width + 6, height: m.height * g.size.height + 3)
+                                    .offset(x: m.minX * g.size.width - 3, y: m.minY * g.size.height - 1.5)
+                            }
+                        }
+                        // Le surligneur teinte le papier sans cacher l'encre.
+                        .blendMode(.multiply)
+                    }
+                    .clipShape(.rect(cornerRadius: 3))
+                    .shadow(color: .black.opacity(0.42), radius: 16, y: 12)
+                    .frame(maxWidth: petit ? 120 : 220, maxHeight: petit ? 124 : 250)
+                    .padding(petit ? 8 : 18)
+                    .overlay { Coins(long: petit ? 24 : 38, rayon: petit ? 11 : 17).stroke(Color.menthe, style: StrokeStyle(lineWidth: petit ? 4 : 5, lineCap: .round)) }
+            }
+        }
+        .fixedSize(horizontal: true, vertical: false)
+        .padding(.top, 24)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .accessibilityHidden(true)
+    }
+}

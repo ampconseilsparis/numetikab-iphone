@@ -37,23 +37,20 @@ private struct PanneauPasEntre: View {
         PanneauBas {
             Text(Textes.Partage.pasEntre).texte(15.5, .regular, .encreDouce).lineSpacing(2)
         } boutons: {
-            CoteACote {
-                Button(Textes.fermer) { espace.partage?.revenir() }.buttonStyle(BoutonSecond())
-                Button(Textes.Partage.ouvrir) { espace.partage?.ouvrir() }.buttonStyle(BoutonPrincipal())
-            }
+            Button(Textes.fermer) { espace.quitter?() }.buttonStyle(BoutonPrincipal())
         }
     }
 }
 
 extension Espace {
     /// Un document partagé depuis une autre application : il est lu et rangé tout de suite.
-    public func partager(_ fichiers: [Data], revenir: @escaping () -> Void, ouvrir: @escaping () -> Void) async {
-        partage = Partage(revenir: revenir, ouvrir: ouvrir)
+    public func partager(_ fichiers: [Data], quitter: @escaping () -> Void) async {
+        self.quitter = quitter
         guard porte == .ouverte else { return }
         prise = Prise(but: .papier(nil), etape: .lit)
         lampe = .prise
         if etat != .pret { await charger() }
-        let cliches = fichiers.isEmpty ? appareil.echantillon(sujet, origine: .partage) ?? [] : await appareil.lire(fichiers, origine: .partage)
+        let cliches = fichiers.isEmpty ? appareil.echantillon(sujet, origine: .partage) ?? [] : await appareil.lire(fichiers, sujet, origine: .partage)
         await recevoir(cliches)
     }
 }

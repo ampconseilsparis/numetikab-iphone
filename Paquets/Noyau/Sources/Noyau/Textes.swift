@@ -620,8 +620,6 @@ public enum Textes {
     // MARK: Envoyer à NumetiKab, depuis une autre application
 
     public enum Partage {
-        public static let revenir = "Revenir à mes mails"
-        public static let ouvrir = "Ouvrir NumetiKab"
         public static func ligne(_ nature: Nature, _ jour: Jour) -> String { t("\(Factures.nom(nature)) du \(jour.long)") }
         public static let pasEntre = t("Ouvrez d’abord NumetiKab, le temps de votre premier code.")
     }

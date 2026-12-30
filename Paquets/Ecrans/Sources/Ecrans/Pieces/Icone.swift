@@ -1,6 +1,6 @@
 import UIKit
 
-/// Les dessins de l'iPhone dont l'application se sert. Un nom qui n'existe pas ne montrerait rien : `verifier()` le dit.
+/// Les dessins de l'iPhone dont l'application se sert. Un nom qui n'existe pas ne montrerait rien : `inconnues` le dit.
 enum Icone: String, CaseIterable {
     case fermer = "xmark"
     case personne = "person.crop.circle"
@@ -35,5 +35,5 @@ enum Icone: String, CaseIterable {
     case courrier = "doc.text.viewfinder"
 
     /// Celles que cet iPhone ne connaît pas.
-    static func verifier() -> [String] { allCases.map(\.rawValue).filter { UIImage(systemName: $0) == nil } }
+    static var inconnues: [String] { allCases.map(\.rawValue).filter { UIImage(systemName: $0) == nil } }
 }

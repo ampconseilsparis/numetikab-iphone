@@ -95,7 +95,7 @@ extension Espace {
 
     private var paroleDeLaPrise: Parole {
         let nature = natureVisee, combien = prise.plusieurs ? max(2, prise.vus) : 1
-        if partage != nil {
+        if quitter != nil {
             switch prise.etape {
             case .vise, .net, .lit: return Paroles.partageArrive
             case .lus(let ids):

@@ -52,7 +52,7 @@ extension Espace {
         case .courrier: .courrier
         case .stock: .stock
         }
-        return Sujet(quoi: quoi, plusieurs: prise.plusieurs, essai: essaiPhoto)
+        return Sujet(quoi: quoi, connus: mois?.fournisseurs.map(\.nom) ?? [], plusieurs: prise.plusieurs, essai: essaiPhoto)
     }
 
     func declencher() async {
@@ -77,7 +77,7 @@ extension Espace {
     /// Les fichiers que l'iPhone vient de rendre.
     func recevoirFichiers(_ fichiers: [Data], origine: Papier.Origine) async {
         guard !fichiers.isEmpty else { return }
-        await recevoirChoix(appareil.lire(fichiers, origine: origine))
+        await recevoirChoix(appareil.lire(fichiers, sujet, origine: origine))
     }
 
     private func recevoirChoix(_ cliches: [Cliche]) async {
