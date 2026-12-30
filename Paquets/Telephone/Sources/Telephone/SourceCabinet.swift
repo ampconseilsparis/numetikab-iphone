@@ -176,8 +176,9 @@ public actor SourceCabinet: Source {
 
     public func deposer(_ envoi: Envoi.ID, _ depot: Depot) async throws -> Recu {
         // Un papier pris hier part sans que son visage soit redemandé.
-        let s: Societe.ID? = if let sienne = depot.societe { sienne } else { try await ici() }
-        guard let s else { throw AccesFerme() }
+        var ou = depot.societe
+        if ou == nil { ou = try await ici() }
+        guard let s = ou else { throw AccesFerme() }
         let (type, corps) = try Self.formulaire(Contrat.ecrire(depot), envoi, depot.fichier)
         let d = try await appeler("POST", "societes/\(s)/papiers", corps: corps, type: type, avec: .envoyer)
         return switch depot.genre {
@@ -201,8 +202,9 @@ public actor SourceCabinet: Source {
     }
 
     public func repondre(_ r: Reponse) async throws {
-        let s: Societe.ID? = if let sienne = r.societe { sienne } else { try await ici() }
-        guard let s else { throw AccesFerme() }
+        var ou = r.societe
+        if ou == nil { ou = try await ici() }
+        guard let s = ou else { throw AccesFerme() }
         _ = try await appeler("POST", "societes/\(s)/reponses", r)
     }
 

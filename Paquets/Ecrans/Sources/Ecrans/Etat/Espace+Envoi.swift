@@ -167,7 +167,7 @@ extension Espace {
 
     /// Tous ses papiers, tels que le cabinet les voit maintenant. Celui qui vient de partir n'y est pas encore : il garde sa place.
     func recevoir(_ liste: [Papier]) {
-        liste.forEach(changer)
+        for p in liste { changer(p) }
         let connus = Set(liste.map(\.id)), partent = papiers.filter { !connus.contains($0.id) }
         withAnimation(mouvement(.route)) { papiers = partent + liste }
     }
