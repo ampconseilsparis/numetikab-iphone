@@ -42,7 +42,7 @@ struct VisageTests {
     }
 
     @Test func seulsLesVisagesDuTravailBougent() {
-        #expect([Visage.lire, .page, .mail, .calcul()].allSatisfy(\.bouge))
-        #expect([Visage.yeux(), .content, .desole, .date(4), .calcul("12 €")].allSatisfy { !$0.bouge })
+        let bougent = [Visage.lire, .page, .mail, .calcul()].filter(\.bouge), fixes = [Visage.yeux(), .content, .desole, .date(4), .calcul("12 €")].filter(\.bouge)
+        #expect(bougent.count == 4 && fixes.isEmpty)
     }
 }
