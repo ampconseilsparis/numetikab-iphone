@@ -99,20 +99,21 @@ extension Animation {
 
 // MARK: Les boutons
 
-/// Le bouton principal : un seul par écran.
+/// Le bouton principal : un seul par écran. Clair quand il est posé sur la nuit.
 struct BoutonPrincipal: ButtonStyle {
     var hauteur: CGFloat = 58
+    var clair = false
     @Environment(\.isEnabled) private var actif
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .texte(17, .semibold)
             .multilineTextAlignment(.center)
-            .foregroundStyle(.white)
+            .foregroundStyle(clair ? Color.encre : .white)
             .padding(.horizontal, 14)
             .padding(.vertical, 8)
             .frame(maxWidth: .infinity, minHeight: hauteur)
-            .background(Color.marine.opacity(actif ? 1 : 0.35), in: .rect(cornerRadius: 19))
+            .background((clair ? Color.white : .marine).opacity(actif ? 1 : 0.35), in: .rect(cornerRadius: 19))
             .contentShape(.rect(cornerRadius: 19))
             .enfonce(configuration.isPressed)
     }

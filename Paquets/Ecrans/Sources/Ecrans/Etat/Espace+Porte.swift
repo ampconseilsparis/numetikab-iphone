@@ -1,0 +1,128 @@
+import Foundation
+import Noyau
+import SwiftUI
+
+/// Entrer, et fermer son accès.
+extension Espace {
+    var mailValable: Bool {
+        let bouts = mail.trimmingCharacters(in: .whitespaces).split(separator: "@", omittingEmptySubsequences: false)
+        return bouts.count == 2 && !bouts[0].isEmpty && bouts[1].contains(".") && !bouts[1].hasPrefix(".") && !bouts[1].hasSuffix(".")
+    }
+
+    func recevoirCode() async {
+        guard mailValable, !occupe else { return }
+        occupe = true
+        defer { occupe = false }
+        let adresse = mail.trimmingCharacters(in: .whitespaces)
+        do {
+            try await source.envoyerCode(adresse)
+            refus = nil
+            code = ""
+            withAnimation(mouvement(.glisse)) { porte = .code(adresse) }
+        } catch {
+            refus = .horsLigne
+            dire(Paroles.sansReseau(0))
+        }
+    }
+
+    /// Le sixième chiffre envoie tout seul.
+    func essayerCode() async {
+        guard case .code(let adresse) = porte, code.count == 6, !occupe else { return }
+        occupe = true
+        defer { occupe = false }
+        do throws(Refus) {
+            try await source.entrer(adresse, code: code)
+            refus = nil
+            reussites += 1
+            await charger()
+            withAnimation(mouvement(.glisse)) { porte = .confirmer }
+        } catch {
+            code = ""
+            withAnimation(mouvement(.glisse)) { refus = error }
+        }
+    }
+
+    func renvoyerCode(_ adresse: String) async {
+        occupe = true
+        defer { occupe = false }
+        code = ""
+        do {
+            try await source.envoyerCode(adresse)
+            withAnimation(mouvement(.glisse)) { refus = nil }
+        } catch {
+            dire(Paroles.sansReseau(0))
+        }
+    }
+
+    func changerAdresse() {
+        code = ""
+        refus = nil
+        withAnimation(mouvement(.glisse)) { porte = .mail }
+    }
+
+    public func entrer() async {
+        guard await services.reconnaitre() else { return }
+        if etat != .pret { await charger() }
+        reussites += 1
+        revient = false
+        withAnimation(mouvement(.glisse)) { porte = .ouverte }
+        dire(Paroles.entre(prenom))
+    }
+
+    /// L'application est restée longtemps de côté : elle redemande qui est là.
+    func verrouiller() {
+        guard porte == .ouverte else { return }
+        taches[.viseur]?.cancel()
+        appareil.fermer()
+        revient = true
+        lampe = nil
+        panneau = nil
+        porte = .confirmer
+    }
+
+    func fermerAcces(partout: Bool) async {
+        occupe = true
+        defer { occupe = false }
+        do {
+            try await source.fermerAcces(partout: partout)
+            withAnimation(mouvement(.glisse)) {
+                oublier()
+                // Fermé seulement ici, l'accès se rouvre avec l'adresse mail.
+                porte = partout ? .fermee : .mail
+            }
+            dire(Paroles.ferme())
+        } catch {
+            dire(Paroles.sansReseau(0))
+        }
+    }
+
+    /// Plus rien des comptes ne reste dans l'application.
+    private func oublier() {
+        for t in taches.values { t.cancel() }
+        taches = [:]
+        fermePar = cabinet
+        etat = .ouvre
+        accueil = nil
+        societe = nil
+        mois = nil
+        bilan = nil
+        papiers = []
+        documents = .aucun
+        messages = []
+        idees = []
+        chemins = [:]
+        onglet = .factures
+        volet = .aEnvoyer
+        panneau = nil
+        lampe = nil
+        file = FileEnvoi()
+        attente = [:]
+        retrouves = [:]
+        stock = nil
+        caisse = nil
+        recherche = ""
+        question = ""
+        mail = ""
+        code = ""
+    }
+}

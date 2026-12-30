@@ -1,0 +1,106 @@
+import Noyau
+import SwiftUI
+
+/// Les papiers de la société : ceux qu'on demande tout le temps, puis les autres, par rayon.
+struct RubriqueDocuments: View {
+    let espace: Espace
+
+    var body: some View {
+        let d = espace.documents, prets = d.documents.filter(\.pret)
+        Feuille {
+            if !espace.voitTout {
+                CarteVide(titre: Textes.Papiers.reserve, texte: Textes.Papiers.reserveSous)
+            } else if d.documents.isEmpty {
+                CarteVide(titre: Textes.Papiers.videTitre, texte: Textes.Papiers.vide(espace.collaborateur))
+            } else {
+                if !prets.isEmpty {
+                    TitreGroupe(Textes.Papiers.prets).padding(.bottom, -5)
+                    Lignes(prets) { LigneDocument(espace: espace, document: $0, pret: true) }
+                }
+                if !d.rayons.isEmpty {
+                    TitreGroupe(Textes.Papiers.vos).padding(.top, 2).padding(.bottom, -5)
+                    Lignes(d.rayons) { r in LigneRayon(rayon: r) { espace.ouvrir(.rayon(r.id)) } }
+                }
+            }
+        }
+        .bas {
+            Button { espace.photographier(.courrier) } label: {
+                Label { Text(Textes.Papiers.courrier) } icon: { Image(systemName: Icone.photo.rawValue).foregroundStyle(Color.jaune) }
+            }
+            .buttonStyle(BoutonPrincipal())
+        }
+    }
+}
+
+private struct LigneRayon: View {
+    let rayon: Rayon
+    let ouvrir: () -> Void
+
+    var body: some View {
+        Button(action: ouvrir) {
+            HStack(spacing: 12) {
+                NomEtSous(nom: rayon.nom, sous: rayon.sous)
+                Spacer(minLength: 8)
+                Chevron()
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
+            .frame(minHeight: 58)
+        }
+        .buttonStyle(BoutonLigne())
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
+    }
+}
+
+/// Un document : on touche la ligne pour le lire, la flèche pour l'envoyer.
+private struct LigneDocument: View {
+    let espace: Espace
+    let document: DocumentClient
+    var pret = false
+
+    var body: some View {
+        HStack(spacing: 0) {
+            Button { espace.eclairer(.document(document.id)) } label: {
+                HStack(spacing: 12) {
+                    if pret { PointVert() }
+                    NomEtSous(nom: document.nom, sous: document.sous)
+                    Spacer(minLength: 0)
+                }
+                .padding(.leading, pret ? 12 : 16)
+                .padding(.vertical, 8)
+                .frame(minHeight: 58)
+            }
+            .buttonStyle(BoutonLigne())
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isButton)
+            ShareLink(item: PapierAEnvoyer(Feuillet(document)), preview: SharePreview(document.nom)) {
+                Image(systemName: Icone.partager.rawValue).font(.system(size: 18, weight: .medium)).foregroundStyle(Color.lien)
+                    .frame(width: 56, height: 58)
+                    .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Textes.Papiers.partager(document.nom))
+        }
+    }
+}
+
+struct PageRayon: View {
+    let espace: Espace
+    let id: Rayon.ID
+
+    var body: some View {
+        let d = espace.documents
+        if let r = d.rayons.first(where: { $0.id == id }) {
+            let la = d.documents.filter { $0.rayon == id }
+            Feuille {
+                EnTetePage(titre: r.nom) { espace.revenir() }
+                if la.isEmpty {
+                    Text(Textes.Papiers.rayonVide).texte(15, .regular, .gris).padding(.leading, 4)
+                } else {
+                    Lignes(la) { LigneDocument(espace: espace, document: $0) }
+                }
+            }
+        }
+    }
+}

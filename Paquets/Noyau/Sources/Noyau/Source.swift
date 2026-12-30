@@ -3,6 +3,8 @@ import Foundation
 /// D'où viennent les données : le serveur du cabinet, ou la société d'exemple.
 public protocol Source: Sendable {
     func accueil() async throws -> Accueil
+    /// La même personne peut avoir plusieurs sociétés : tout ce qui suit parle de celle-ci.
+    func choisir(_ societe: Societe.ID) async
     func manque() async throws -> Manque
     func papiers() async throws -> [Papier]
     func documents() async throws -> Documents
@@ -12,10 +14,14 @@ public protocol Source: Sendable {
     func deposer(_ depot: Depot) async throws -> Papier
     /// La suite de son trajet, jusqu'au paiement retrouvé.
     func suivre(_ papier: Papier.ID) async -> AsyncStream<Papier>
+    /// Ce qui change chez le cabinet pendant que l'application est ouverte : une réponse arrivée, une liste refaite.
+    func nouvelles() async -> AsyncStream<Manque>
     /// « Je l'ai déjà envoyée » : le cabinet cherche dans tout ce qu'il a reçu.
     func chercher(_ paiement: Paiement.ID) async throws -> Recherche
     func expliquer(_ paiement: Paiement.ID, _ motif: Motif) async throws
-    func repondre(_ question: Question.ID, _ choix: String) async throws
+    /// « Changer » : le client reprend sa réponse.
+    func revenir(_ paiement: Paiement.ID) async throws
+    func repondre(_ question: Question.ID, _ choix: String?) async throws
     func confier(_ proposition: Proposition.ID, _ oui: Bool) async throws
 
     /// Un geste de l'année : le mail est parti, le fichier est là, ou le client continue sans.

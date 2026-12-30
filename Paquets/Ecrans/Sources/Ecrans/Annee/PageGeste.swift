@@ -1,0 +1,314 @@
+import Noyau
+import SwiftUI
+
+/// Un geste, et toute l'année de ce fournisseur est réglée.
+struct PageGeste: View {
+    let espace: Espace
+    let id: Geste.ID
+
+    var body: some View {
+        if let g = espace.geste(id) {
+            let force = espace.force == id
+            Feuille {
+                EnTetePage(titre: g.genre == .chiffres ? Textes.Bilan.auTrenteEtUn : g.nom) { espace.revenir() }
+                if g.genre != .chiffres { CarteMois(geste: g) }
+                switch g.etat {
+                case nil:
+                    switch g.genre {
+                    case .mail: MailPret(courriel: espace.courriel(g), adresse: espace.societe?.adressePapiers ?? "")
+                    case .fichier: Etapes(etapes: g.etapes ?? [])
+                    case .chiffres: DeuxChiffres(espace: espace)
+                    }
+                case .demande:
+                    CarteMot(titre: Textes.Bilan.parti(g.destinataire ?? g.nom), texte: g.demandeLe.map { Textes.Bilan.attente($0, aujourdhui: espace.aujourdhui) } ?? Textes.Bilan.toutSeul)
+                case .force:
+                    CarteMot(titre: Textes.Bilan.sans(g.piece), texte: Textes.Bilan.sansSuite(g.piece))
+                case .recu:
+                    CarteMot(titre: Textes.Bilan.etat(g, aujourdhui: espace.aujourdhui), texte: g.ensuite ?? Textes.Bilan.pretBientot)
+                }
+                if force { Avertissement(alertes: alertes(g)).transition(.offset(y: 12).combined(with: .opacity)) }
+            }
+            .bas { Boutons(espace: espace, geste: g, force: force) }
+        }
+    }
+
+    private func alertes(_ g: Geste) -> [Alerte] {
+        guard g.genre == .chiffres else { return PasserOutre.sansFacture(g.montant, piece: g.piece, collaborateur: espace.collaborateur) }
+        return PasserOutre.chiffres(stock: espace.stock == espace.bilan?.stockPrecedent, caisse: espace.caisse == espace.bilan?.caissePrecedente, collaborateur: espace.collaborateur)
+    }
+}
+
+// MARK: Les boutons
+
+private struct Boutons: View {
+    let espace: Espace
+    let geste: Geste
+    let force: Bool
+
+    var body: some View {
+        VStack(spacing: force ? 9 : 2) {
+            switch geste.etat {
+            case nil:
+                switch geste.genre {
+                case .mail: aFaire(Textes.Bilan.envoyerMail, Textes.Bilan.jaDeja(geste.piece), principal: ecrire, second: photographier)
+                case .fichier: aFaire(Textes.Bilan.choisir, Textes.Bilan.ecrire, principal: choisir, second: ecrire)
+                case .chiffres: chiffres
+                }
+            case .demande:
+                if force {
+                    Button(Textes.Bilan.reecrire, action: ecrire).buttonStyle(BoutonPrincipal())
+                    Button(Textes.Bilan.jeSaisRien, action: outre).buttonStyle(BoutonSecond(large: true))
+                } else {
+                    Button(Textes.Bilan.jaRecu(geste.piece), action: reprendre).buttonStyle(BoutonPrincipal())
+                    Button(Textes.Bilan.plusRien, action: outre).buttonStyle(BoutonLien())
+                }
+            case .force:
+                Button(geste.genre == .chiffres ? Textes.Bilan.donner : Textes.Bilan.jaRetrouve(geste.piece), action: reprendre).buttonStyle(BoutonPrincipal())
+            case .recu: EmptyView()
+            }
+        }
+    }
+
+    @ViewBuilder private func aFaire(_ nom: String, _ autre: String, principal: @escaping () -> Void, second: @escaping () -> Void) -> some View {
+        if force {
+            Button(nom, action: principal).buttonStyle(BoutonPrincipal())
+            Button(Textes.Bilan.jeSais, action: outre).buttonStyle(BoutonSecond(large: true))
+        } else {
+            CoteACote {
+                Button(autre, action: second).buttonStyle(BoutonSecond())
+                Button(nom, action: principal).buttonStyle(BoutonPrincipal())
+            }
+            Button(Textes.Bilan.continuerSans, action: outre).buttonStyle(BoutonLien())
+        }
+    }
+
+    @ViewBuilder private var chiffres: some View {
+        if force {
+            Button(Textes.Bilan.donner) { espace.redonnerChiffres() }.buttonStyle(BoutonPrincipal())
+            Button(Textes.Bilan.garderAnDernier, action: outre).buttonStyle(BoutonSecond(large: true))
+        } else {
+            Button(Textes.Bilan.valider) { Task { await espace.donnerChiffres(geste) } }.buttonStyle(BoutonPrincipal())
+            Button(Textes.Bilan.jeNeSaisPas) { espace.reprendreAnDernier(geste) }.buttonStyle(BoutonLien())
+        }
+    }
+
+    private func ecrire() { Task { await espace.ecrire(geste) } }
+    private func outre() { Task { await espace.passerOutre(geste) } }
+    private func choisir() { espace.choisir(.fichiers, pour: .geste(geste.id)) }
+    private func photographier() { espace.photographier(.geste(geste.id)) }
+
+    /// Le papier est là, finalement : le fichier d'un fournisseur, ou une photo.
+    private func reprendre() {
+        switch geste.genre {
+        case .fichier: choisir()
+        case .mail: photographier()
+        case .chiffres: espace.redonnerChiffres(geste)
+        }
+    }
+}
+
+// MARK: Les mois
+
+/// Un rond par facture qui manque, au-dessus de son mois.
+private struct CarteMois: View {
+    let geste: Geste
+
+    var body: some View {
+        let haut = min(3, geste.parMois.max() ?? 1)
+        Carte {
+            VStack(spacing: 11) {
+                DeuxBouts {
+                    Text(Textes.Bilan.combien(geste)).texte(16.5, .semibold, .encre)
+                } droite: {
+                    Text(geste.montant.rond).texte(16.5, .semibold, .encre).monospacedDigit()
+                }
+                HStack(spacing: 0) {
+                    ForEach(Array(geste.parMois.enumerated()), id: \.offset) { i, n in
+                        VStack(spacing: 4) {
+                            ZStack(alignment: .bottom) {
+                                Color.clear.frame(height: CGFloat(haut) * 13 - 4)
+                                VStack(spacing: 4) {
+                                    if n == 0 || geste.etat == .recu {
+                                        Circle().fill(geste.etat == .recu ? Color.vert : Color(0xC9F0EA)).frame(width: 5, height: 5).frame(height: 9)
+                                    } else {
+                                        ForEach(0..<min(n, 3), id: \.self) { _ in Circle().strokeBorder(Color(0x7F91BC), lineWidth: 2).frame(width: 9, height: 9) }
+                                    }
+                                }
+                            }
+                            Text(Textes.Bilan.lettres[i % 12]).font(.system(size: 12)).foregroundStyle(Color.gris)
+                        }
+                        .frame(maxWidth: .infinity)
+                    }
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 13)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Textes.Bilan.parMois(geste) + ", " + geste.montant.rond)
+    }
+}
+
+struct CarteMot: View {
+    let titre: String
+    let texte: String
+
+    var body: some View {
+        Carte {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(titre).texte(16.5, .semibold, .encre)
+                Text(texte).texte(15, .regular, .encreDouce).lineSpacing(3)
+            }
+            .padding(16)
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+// MARK: Le mail
+
+private struct MailPret: View {
+    let courriel: Courriel
+    let adresse: String
+
+    var body: some View {
+        Carte {
+            VStack(alignment: .leading, spacing: 0) {
+                entete(Textes.Bilan.a, courriel.a)
+                Trait()
+                entete(Textes.Bilan.objet, courriel.objet)
+                Trait()
+                Text(corps).texte(15.5, .regular, .encreDouce).lineSpacing(3)
+                    .padding(.top, 13)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(.horizontal, 16)
+            .padding(.top, 4)
+            .padding(.bottom, 16)
+        }
+        Text(Textes.Bilan.toutSeul).texte(14.5, .regular, .gris).padding(.leading, 4)
+    }
+
+    private func entete(_ nom: String, _ valeur: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Text(nom).texte(15, .regular, .gris).frame(minWidth: 46, alignment: .leading)
+            Text(valeur).texte(15, .semibold, .encre)
+            Spacer(minLength: 0)
+        }
+        .padding(.vertical, 8)
+        .frame(minHeight: 41)
+        .accessibilityElement(children: .combine)
+    }
+
+    /// L'adresse de réponse est surlignée : c'est elle qui fait tout arriver tout seul.
+    private var corps: AttributedString {
+        var t = AttributedString(courriel.corps)
+        if let ou = t.range(of: adresse), !adresse.isEmpty {
+            t[ou].backgroundColor = .surligne
+            t[ou].foregroundColor = .encre
+            t[ou].inlinePresentationIntent = .stronglyEmphasized
+        }
+        return t
+    }
+}
+
+// MARK: Le fichier
+
+private struct Etapes: View {
+    let etapes: [String]
+
+    var body: some View {
+        Carte {
+            VStack(alignment: .leading, spacing: 13) {
+                ForEach(Array(etapes.enumerated()), id: \.offset) { i, e in
+                    HStack(alignment: .firstTextBaseline, spacing: 13) {
+                        Text(String(i + 1)).texte(14, .semibold, .lien)
+                            .frame(minWidth: 28, minHeight: 28)
+                            .background(Color.bleuPale, in: .circle)
+                        Text(e).texte(15.5, .regular, .encre).lineSpacing(2)
+                        Spacer(minLength: 0)
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+            }
+            .padding(16)
+        }
+    }
+}
+
+// MARK: Le stock et la caisse
+
+private struct DeuxChiffres: View {
+    @Bindable var espace: Espace
+    @FocusState private var champ: ChampChiffre?
+
+    var body: some View {
+        Group {
+            CarteChiffre(qui: .stock, nom: Textes.Bilan.stock, sous: Textes.Bilan.stockSous, avant: espace.bilan?.stockPrecedent, valeur: $espace.stock, champ: $champ)
+            CarteChiffre(qui: .caisse, nom: Textes.Bilan.caisse, sous: Textes.Bilan.caisseSous, avant: espace.bilan?.caissePrecedente, valeur: $espace.caisse, champ: $champ)
+            Button { espace.photographier(.stock) } label: { Label(Textes.Bilan.photoStock, systemImage: Icone.photo.rawValue) }
+                .buttonStyle(BoutonLien())
+                .frame(maxWidth: .infinity)
+        }
+        .onChange(of: champ) { if let champ { espace.champ = champ } }
+        .onChange(of: espace.champ) { champ = espace.champ }
+    }
+}
+
+private struct CarteChiffre: View {
+    let qui: ChampChiffre
+    let nom: String
+    let sous: String
+    let avant: Montant?
+    @Binding var valeur: Montant?
+    let champ: FocusState<ChampChiffre?>.Binding
+    @State private var texte = ""
+
+    var body: some View {
+        Carte {
+            VStack(alignment: .leading, spacing: 0) {
+                Text(nom).texte(16.5, .semibold, .encre)
+                Text(sous).texte(14.5, .regular, .encreDouce).padding(.top, 2)
+                HStack(spacing: 8) {
+                    TextField(nom, text: $texte, prompt: Text(verbatim: ""))
+                        .font(.titre(23)).foregroundStyle(Color.encre)
+                        .keyboardType(.decimalPad)
+                        .focused(champ, equals: qui)
+                        .accessibilityLabel(Textes.Bilan.enEuros(nom))
+                    Text(Textes.euros).font(.titre(20)).foregroundStyle(Color.gris).accessibilityHidden(true)
+                }
+                .padding(.horizontal, 16)
+                .frame(minHeight: 58)
+                .background(Color.fond, in: .rect(cornerRadius: 14))
+                .overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(champ.wrappedValue == qui ? Color.violetFonce : .bordure, lineWidth: 1.5) }
+                .contentShape(.rect)
+                .onTapGesture { champ.wrappedValue = qui }
+                .padding(.top, 11)
+                if let avant {
+                    Text(valeur == avant ? Textes.Bilan.repris : Textes.Bilan.anDernier(avant)).texte(14, .regular, .gris).padding(.top, 8)
+                }
+            }
+            .padding(16)
+        }
+        .onAppear { if let valeur { texte = Self.ecrire(valeur) } }
+        .onChange(of: valeur) { if Montant(lu: texte) != valeur { texte = valeur.map(Self.ecrire) ?? "" } }
+        .onChange(of: texte) {
+            let propre = Self.ranger(texte)
+            if propre != texte { texte = propre }
+            valeur = Montant(lu: propre)
+        }
+    }
+
+    private static func ecrire(_ m: Montant) -> String {
+        m.centimes.isMultiple(of: 100) ? Montant.milliers(m.centimes / 100) : String(m.complet.dropLast(2))
+    }
+
+    /// « 2340 » devient « 2 340 » pendant qu'on l'écrit, et les centimes s'arrêtent à deux.
+    private static func ranger(_ t: String) -> String {
+        let bouts = t.split(maxSplits: 1, omittingEmptySubsequences: false) { $0 == "," || $0 == "." }
+        let entier = (bouts.first ?? "").filter { ("0"..."9").contains($0) }.prefix(8)
+        guard let n = Int(entier) else { return "" }
+        let centimes = bouts.count > 1 ? "," + bouts[1].filter { ("0"..."9").contains($0) }.prefix(2) : ""
+        return Montant.milliers(n) + centimes
+    }
+}

@@ -30,6 +30,9 @@ public enum PasserOutre {
         ]
     }
 
+    /// Un relevé qui ne viendra pas : une seule phrase, elle dit tout.
+    public static func sansReleve(_ texte: String) -> Alerte { Alerte(genre: .perte, texte: texte) }
+
     /// Reprendre les chiffres de l'an dernier : le stock d'abord, c'est lui qui change le bénéfice.
     public static func chiffres(stock: Bool, caisse: Bool, collaborateur: String) -> [Alerte] {
         (stock ? [Alerte(genre: .perte, texte: Textes.Alertes.stock(collaborateur))] : [])

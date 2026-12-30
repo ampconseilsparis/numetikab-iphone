@@ -5,5 +5,6 @@
     { "id": "pizza-soleil", "nom": "Pizza Soleil", "adresse_papiers": "pizza-soleil@numetikab.fr", "droits": "tout" }
   ],
   "verifie": "2027-01-13T06:00",
-  "rappel": "lundi"
+  "rappel": "lundi",
+  "ouvert_le": "2027-01-04"
 }

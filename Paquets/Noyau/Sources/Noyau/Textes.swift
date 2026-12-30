@@ -27,6 +27,7 @@ public enum Textes {
     public static let continuer = "Continuer"
     public static let envoyer = "Envoyer"
     public static let reessayer = "Réessayer"
+    public static let effacer = "Effacer"
     public static let euros = "€"
     public static func bonjour(_ prenom: String) -> String { t("Bonjour \(prenom)") }
     public static func initiale(_ nom: String) -> String { String(nom.prefix(1)).uppercased() }
@@ -52,7 +53,15 @@ public enum Textes {
         public static func depuis(_ annee: Int) -> String { t("Avec le cabinet depuis \(annee)") }
         public static func suivie(par prenom: String) -> String { t("\(prenom) suit vos comptes") }
         public static func ouvert(par cabinet: String) -> String { t("Accès ouvert par \(cabinet)") }
-        public static let entrer = "Entrer avec Face ID"
+        /// Comment cet iPhone reconnaît la personne : tous n'ont pas Face ID.
+        public enum Moyen: Hashable, Sendable { case visage, doigt, code }
+        public static func entrer(_ m: Moyen) -> String {
+            switch m {
+            case .visage: "Entrer avec Face ID"
+            case .doigt: "Entrer avec Touch ID"
+            case .code: "Entrer"
+            }
+        }
         public static let raison = t("Pour ouvrir vos comptes.")
         public static let ferme = "Accès fermé"
         public static func rouvrir(_ cabinet: String) -> String { t("Pour le rouvrir, écrivez à \(cabinet).") }
@@ -76,6 +85,11 @@ public enum Textes {
         public static func avancee(recus: Int, attendus: Int, sansVous: Int, expliques: Int) -> String {
             let fin = expliques > 0 ? Textes.nombre(expliques, "expliqué", "expliqués") : "dont \(sansVous) sans vous"
             return t("\(recus) papiers reçus sur \(attendus), \(fin)")
+        }
+
+        /// Ce que donneront le mois prochain les fournisseurs confiés à l'application.
+        public static func promesse(mois: Int, _ n: Int, sur attendus: Int) -> String {
+            t("En \(Jour.nom(duMois: mois)), \(n) papiers sur \(attendus) viendront sans vous")
         }
 
         /// Sous le nom du fournisseur : « 3 factures », « Facture du 12 décembre ».
@@ -110,6 +124,19 @@ public enum Textes {
         public static let pasLa = "Je ne l’ai pas"
         public static func recue(_ nature: Nature, _ quand: String) -> String { t("\(nature.estFeminin ? "Reçue" : "Reçu") \(quand)") }
         public static func retrouvee(_ nature: Nature, _ ou: String) -> String { t("\(nature.estFeminin ? "Retrouvée" : "Retrouvé") \(ou)") }
+
+        /// Au-dessus des papiers d'un même jour, ou d'un même mois : « Aujourd'hui », « Décembre 2026 ».
+        public static func groupe(_ jour: Jour, aujourdhui auj: Jour) -> String {
+            switch auj.depuis(jour) {
+            case ...0: return aujourdhui
+            case 1: return hier
+            default:
+                let mois = Jour.nom(duMois: jour.mois)
+                return mois.prefix(1).uppercased() + mois.dropFirst() + (jour.annee == auj.annee ? "" : t(" \(jour.annee)"))
+            }
+        }
+        /// « Votre photo, 4 déc. »
+        public static func sousPapier(_ p: Papier) -> String { t("\(Envoi.origine(p.origine)), \(p.jour.court)") }
 
         public static let sansVous = "Arrivés sans vous"
         public static func sansVousNombre(_ n: Int) -> String { Textes.papiers(n) }
@@ -199,7 +226,7 @@ public enum Textes {
             case .ouTrouver: t("Je vous montre où, étape par étape, sur le site de votre banque.")
             case .pasEncoreSorti: t("Je vous le redemande dans quelques jours.")
             case .compteFerme: t("\(c) le note. Il faudra le courrier de clôture de la banque.")
-            case .sansReleve: t("Attention, sans relevé, une erreur sur votre compte peut passer inaperçue. \(c) regarde avec vous.")
+            case .sansReleve: t("Sans relevé, une erreur sur votre compte peut passer inaperçue. \(c) regarde avec vous.")
             }
         }
 
@@ -213,6 +240,15 @@ public enum Textes {
             case .ouTrouver: "Me montrer"
             case .pasEncoreSorti: "D’accord"
             }
+        }
+
+        /// Le mail au fournisseur, pour un papier perdu.
+        public static func objetDouble(_ jour: Jour?, societe: String) -> String {
+            jour.map { t("Double de votre facture du \($0.complet) pour \(societe)") } ?? t("Double d’une facture pour \(societe)")
+        }
+        public static func corpsDouble(_ jour: Jour?, _ montant: Montant?, reponse: String, signature: String) -> String {
+            let laquelle = [jour.map { "du \($0.complet)" }, montant.map { "de \($0.complet)" }].compactMap { $0 }.joined(separator: ", ")
+            return [Bilan.bonjourMail, t("Pouvez-vous m’envoyer le double de votre facture \(laquelle) ?"), t("\(Bilan.repondreA) \(reponse)"), signature].joined(separator: "\n\n")
         }
 
         /// Ce qui reste écrit sur la ligne ensuite.
@@ -266,6 +302,24 @@ public enum Textes {
         public static let enCours = "en cours"
         public static let ensuite = "ensuite"
         public static func quand(_ m: Moment, aujourdhui: Jour) -> String { Textes.quand(m, aujourdhui: aujourdhui, court: true) }
+        public static func du(_ nature: Nature, _ jour: Jour) -> String { t("\(Factures.nom(nature)) du \(jour.long)") }
+        public static func releve(_ mois: Int) -> String { t("Relevé \(Factures.de(mois))") }
+        public static let premier = "1er"
+        public static let totalCourt = "Total"
+        public static let aPayer = "À payer"
+        public static let montant = "Montant"
+        /// Sous « Rapprochée », tant que ce n'est pas payé.
+        public static func prevu(_ jour: Jour) -> String { t("le \(jour.court)") }
+        public static func achats(_ annee: Int) -> String { t("Achats \(annee)") }
+        /// « Reçues, rangées » : quand on parle de plusieurs factures.
+        public static func etapeFactures(_ e: Etape) -> String {
+            switch e {
+            case .recue: "Reçues"
+            case .rangee: "Rangées"
+            case .saisie: "Saisies"
+            case .rapprochee: "Rapprochées"
+            }
+        }
         public static func trajet(_ e: Etape, sur n: Int) -> String { t("Étape \(e.rawValue) sur \(n)") }
 
         public static let comptee = "Comptée en"
@@ -296,6 +350,10 @@ public enum Textes {
 
         // Un doute
         public static let laquelle = t("C’est laquelle ?")
+        /// Sous un paiement possible : « Payé le 4 décembre, par carte ».
+        public static func paye(_ p: Paiement) -> String {
+            [p.jour.map { "Payé le \($0.long)" }, p.moyen].compactMap { $0 }.joined(separator: ", ")
+        }
         public static let aucune = "Aucune des deux"
         public static let aucuneListe = "Rien de tout ça"
         public static let garder = "L’envoyer quand même"
@@ -334,6 +392,11 @@ public enum Textes {
         public static let reprendre = "Reprendre"
         public static let jeNaiQueCa = "Je n’ai que ça"
         public static let jeSais = "Je sais, je n’ai que ça"
+        /// Ce qui est imprimé sur le ticket dessiné.
+        public static let banque = "CARTE BANCAIRE"
+        public static let montant = "MONTANT"
+        public static let client = "TICKET CLIENT"
+        public static let conserver = "À CONSERVER"
         public static let complet = "Tout y est"
         public static let completSous = t("Je la range et je la saisis.")
 
@@ -524,7 +587,11 @@ public enum Textes {
         public static let maintenant = "Demander"
         public static func parti(_ c: String) -> String { t("\(c) a votre question.") }
         public static let ici = t("La réponse arrivera ici.")
+        /// Une question sur un papier : le client n'a plus qu'à la finir.
+        public static func aPropos(_ nom: String) -> String { t("À propos de « \(nom) » : ") }
         public static func photo(_ c: Courrier) -> String { t("Photo d’un courrier. \(c.expediteur), \(c.objet), \(c.sujet)\(c.montant.map { ", " + $0.rond } ?? "")") }
+        /// Sous le nom de celui qui écrit : « Rappel de paiement du 6 janvier ».
+        public static func courrierDu(_ c: Courrier) -> String { t("\(c.objet) du \(c.jour.long)") }
         public static func videTitre(_ c: String) -> String { t("\(c) vous répond ici") }
         public static let vide = t("Posez votre question comme vous la diriez.")
     }

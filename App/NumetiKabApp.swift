@@ -1,11 +1,23 @@
 import Ecrans
+import Noyau
 import SwiftUI
+import Telephone
 
 @main
 struct NumetiKabApp: App {
-    init() { Polices.installer() }
+    @State private var espace: Espace
+    @State private var reseau = Reseau()
+
+    init() {
+        Polices.installer()
+        _espace = State(initialValue: Depart.espace())
+    }
 
     var body: some Scene {
-        WindowGroup { Essai() }
+        WindowGroup {
+            Racine(espace)
+                .task { await reseau.guetter() }
+                .onChange(of: reseau.present) { espace.changerReseau(reseau.present) }
+        }
     }
 }

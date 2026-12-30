@@ -9,11 +9,12 @@ struct SourceExempleTests {
 
     @Test func toutLeMoisSeRegle() async throws {
         let source = try SourceExemple(dossier: Self.dossier, lenteur: 0), scenario = try Scenario(dossier: Self.dossier)
-        var mois = try #require(try await source.manque().mois)
+        let manque = await source.manque()
+        var mois = try #require(manque.mois)
         for p in scenario.papiers {
             // Chaque papier inventé retrouve son paiement tout seul.
             #expect(Rapprochement.chercher(p.lecture, dans: mois.fournisseurs) == .sur(p.paiement))
-            let recu = try await source.deposer(Depot(lecture: p.lecture, paiement: p.paiement))
+            let recu = await source.deposer(Depot(lecture: p.lecture, paiement: p.paiement))
             #expect(recu.etape == .rangee)
             mois.noter(.recu(papier: recu.id), pour: p.paiement)
             var dernier: Papier?

@@ -71,6 +71,46 @@ extension MoisEnCours {
     }
 }
 
+extension MoisEnCours {
+    /// Les papiers qui viendront sans le client le mois prochain, avec ce qu'il vient de confier à l'application.
+    public var sansVousBientot: Int { min(attendus, sansVous + propositions.filter(\.acceptee).reduce(0) { $0 + $1.parMois }) }
+    /// Ce qu'il prend lui-même aujourd'hui, et ce qu'il lui restera à prendre.
+    public var aPrendre: Int { attendus - sansVous }
+    public var encoreAPrendre: Int { attendus - sansVousBientot }
+}
+
+/// La rampe sous la tête du robot : une diode par papier attendu.
+public struct Rampe: Hashable, Sendable {
+    public enum Diode: Hashable, Sendable { case pleine, neuve, expliquee, vide }
+    public let diodes: [Diode]
+    public let legende: String
+
+    /// Au-delà, une diode vaut plusieurs papiers.
+    public static let places = 40
+
+    /// `neufs` : ceux qui viennent d'arriver, ils brillent.
+    public init(_ m: MoisEnCours, neufs: Int = 0) {
+        diodes = Self.ranger(pleins: m.recus, neufs: neufs, expliques: m.expliques, sur: m.attendus)
+        legende = Textes.Factures.avancee(recus: m.recus, attendus: m.attendus, sansVous: m.sansVous, expliques: m.expliques)
+    }
+
+    /// Le mois prochain, si ces fournisseurs passent par l'application.
+    public init(promesse m: MoisEnCours, mois: Int) {
+        diodes = Self.ranger(pleins: m.sansVousBientot, neufs: m.sansVousBientot - m.sansVous, expliques: 0, sur: m.attendus)
+        legende = Textes.Factures.promesse(mois: mois, m.sansVousBientot, sur: m.attendus)
+    }
+
+    /// Un mois incomplet garde toujours au moins une diode vide, même quand une diode vaut plusieurs papiers.
+    static func ranger(pleins: Int, neufs: Int, expliques: Int, sur attendus: Int) -> [Diode] {
+        guard attendus > 0 else { return [] }
+        let n = min(attendus, places), part = { (x: Int) in attendus <= places ? x : x * n / attendus }
+        let la = min(n, part(pleins)), neuves = min(la, attendus <= places ? neufs : neufs > 0 ? max(1, part(neufs)) : 0)
+        let dites = pleins + expliques >= attendus ? n - la : min(n - la, part(expliques))
+        return Array(repeating: .pleine, count: la - neuves) + Array(repeating: .neuve, count: neuves)
+            + Array(repeating: .expliquee, count: dites) + Array(repeating: .vide, count: n - la - dites)
+    }
+}
+
 extension BilanEnCours {
     private func estRegle(_ g: Geste) -> Bool { g.etat == .recu || g.etat == .force }
 

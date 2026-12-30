@@ -1,0 +1,76 @@
+name: Écrans
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ecrans-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+
+jobs:
+  construire:
+    name: L’application
+    runs-on: macos-26
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Compiler pour l’iPhone simulé
+        run: |
+          xcodebuild build -quiet -project NumetiKab.xcodeproj -scheme NumetiKab -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build ARCHS=arm64 CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO
+          tar -cf application.tar -C build/Build/Products/Debug-iphonesimulator NumetiKab.app
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: application
+          path: application.tar
+          retention-days: 3
+
+  photographier:
+    name: Photos, ${{ matrix.nom }}
+    needs: construire
+    runs-on: macos-26
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - nom: iphone-17
+            type: iPhone-17
+            texte: large
+          - nom: iphone-se
+            type: iPhone-SE-3rd-generation
+            texte: large
+          - nom: grand-texte
+            type: iPhone-17
+            texte: accessibility-large
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: application
+      - name: Photographier
+        env:
+          NOM: ${{ matrix.nom }}
+          TYPE: com.apple.CoreSimulator.SimDeviceType.${{ matrix.type }}
+          TEXTE: ${{ matrix.texte }}
+        run: |
+          tar -xf application.tar
+          sh outils/photographier.sh NumetiKab.app "photos/$NOM" "$TYPE" "$TEXTE"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: photos-${{ matrix.nom }}
+          path: photos
+          retention-days: 7

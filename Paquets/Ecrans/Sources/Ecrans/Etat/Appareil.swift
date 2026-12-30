@@ -1,0 +1,86 @@
+import Noyau
+import SwiftUI
+
+/// L'appareil photo : le vrai, ou celui de la démonstration, qui dessine ses papiers.
+public protocol Appareil: AnyObject {
+    /// Faux si l'iPhone le refuse.
+    func ouvrir() async -> Bool
+    func fermer()
+    /// Combien de papiers sont nets dans le viseur, à chaque changement.
+    func voir(_ sujet: Sujet) -> AsyncStream<Int>
+    func prendre(_ sujet: Sujet) async -> [Cliche]
+    /// Lit des fichiers choisis dans les photos ou dans Fichiers.
+    func lire(_ fichiers: [Data], origine: Papier.Origine) async -> [Cliche]
+    /// Dans la démonstration, le fichier est déjà choisi. Vide avec le vrai appareil : l'iPhone ouvre sa liste.
+    func echantillon(_ sujet: Sujet, origine: Papier.Origine) -> [Cliche]?
+    /// Ce qui se voit sous la lampe, sur toute la place offerte. `bas` : la hauteur que cachent les boutons.
+    func image(_ sujet: Sujet, vus: Int, lu: Bool, bas: CGFloat) -> AnyView
+}
+
+/// Ce que le client photographie.
+public struct Sujet: Hashable, Sendable {
+    public enum Quoi: Hashable, Sendable {
+        /// Les paiements qui attendent, dans l'ordre de la liste. Le premier est celui qu'il a touché.
+        case papiers([Paiement.ID])
+        case geste(Geste.ID)
+        case courrier
+        case stock
+    }
+
+    public var quoi: Quoi
+    public var plusieurs: Bool
+    /// Combien de fois il a déjà recommencé.
+    public var essai: Int
+}
+
+/// Un papier pris ou choisi : l'original, et ce que le téléphone y a lu.
+public struct Cliche: Hashable, Sendable {
+    public var fichier: Data
+    public var lecture: Lecture
+    public var origine: Papier.Origine
+    public var pages: Int
+    /// Illisible, trop lourd : on le dit tout de suite, sans attendre le cabinet.
+    public var refus: Envoi.Refus?
+
+    public init(fichier: Data = Data(), lecture: Lecture, origine: Papier.Origine = .photo, pages: Int = 1, refus: Envoi.Refus? = nil) {
+        self.fichier = fichier
+        self.lecture = lecture
+        self.origine = origine
+        self.pages = pages
+        self.refus = refus
+    }
+}
+
+/// Un mail écrit d'avance : le client le relit et l'envoie depuis sa boîte.
+public struct Courriel: Hashable, Sendable {
+    public var a: String
+    public var objet: String
+    public var corps: String
+}
+
+/// Ce que l'application demande à l'iPhone, en dehors de ses écrans.
+public struct Services {
+    /// Ce que sait faire cet iPhone : le visage, le doigt, ou seulement son code.
+    public var moyen: Textes.Acces.Moyen
+    /// Reconnaît la personne. Faux si elle renonce.
+    public var reconnaitre: () async -> Bool
+    /// Ouvre le mail tout prêt. Vrai s'il est parti.
+    public var ecrire: (Courriel) async -> Bool
+    /// Pose le rappel de la semaine, avec le nombre de papiers qui manquent.
+    public var rappeler: (Rappel, Int) async -> Void
+    public var copier: (String) -> Void
+
+    public init(
+        moyen: Textes.Acces.Moyen = .visage, reconnaitre: @escaping () async -> Bool, ecrire: @escaping (Courriel) async -> Bool,
+        rappeler: @escaping (Rappel, Int) async -> Void, copier: @escaping (String) -> Void
+    ) {
+        self.moyen = moyen
+        self.reconnaitre = reconnaitre
+        self.ecrire = ecrire
+        self.rappeler = rappeler
+        self.copier = copier
+    }
+
+    /// Tout va toujours bien : pour la démonstration.
+    public static let demonstration = Services(reconnaitre: { true }, ecrire: { _ in true }, rappeler: { _, _ in }, copier: { _ in })
+}

@@ -1,0 +1,269 @@
+import Noyau
+import SwiftUI
+
+/// Ce qui est posé sous la lampe du robot, et le panneau qui en parle.
+struct SousLaLampe: View {
+    let espace: Espace
+    let lampe: Lampe
+
+    var body: some View {
+        switch lampe {
+        case .prise: ScenePhoto(espace: espace)
+        case .papier(let id):
+            if let p = espace.papier(id) { ScenePapier(espace: espace, papier: p) }
+        case .document(let id):
+            if let d = espace.documents.documents.first(where: { $0.id == id }) { SceneDocument(espace: espace, document: d) }
+        case .courrier(let id):
+            if let c = espace.messages.first(where: { $0.id == id })?.courrier { SceneCourrier(espace: espace, courrier: c) }
+        case .fichier: SceneFichier(espace: espace)
+        }
+    }
+}
+
+/// Le papier en haut, le panneau en bas. Quand le panneau est grand, il passe devant le papier.
+struct Scene<Haut: View, Panneau: View>: View {
+    @ViewBuilder let haut: Haut
+    @ViewBuilder let panneau: Panneau
+
+    var body: some View {
+        ZStack(alignment: .bottom) {
+            haut.padding(.top, 27).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            panneau
+        }
+    }
+}
+
+/// Le nom, le montant, et une phrase dessous.
+struct TitreLu: View {
+    let nom: String
+    var montant: String?
+    let sous: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            DeuxBouts {
+                Text(nom).font(.titre(20.5)).foregroundStyle(Color.encre)
+            } droite: {
+                if let montant { Text(montant).font(.titre(20.5)).foregroundStyle(Color.encre).monospacedDigit() }
+            }
+            Text(sous).texte(15, .regular, .encreDouce).contentTransition(.opacity)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// Une ligne de détail : « Comptée en », « Marchandises ».
+struct LigneDetail: View {
+    let nom: String
+    let valeur: String
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Trait()
+            DeuxBouts {
+                Text(nom).texte(15, .regular, .encreDouce)
+            } droite: {
+                Text(valeur).texte(15, .semibold, .encre).multilineTextAlignment(.trailing)
+            }
+            .padding(.vertical, 9)
+            .frame(minHeight: 42)
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+extension Trajet {
+    /// Où en sont ces papiers : le plus en retard donne le rythme.
+    init(_ papiers: [Papier], aujourdhui: Jour) {
+        let n = papiers.map(\.etape.rawValue).min() ?? 1, dernier = papiers.first { $0.etape.rawValue == n }
+        let nature: Nature = papiers.contains { !$0.nature.estFeminin } ? .ticket : .facture
+        self.init(pas: Etape.allCases.map { e in
+            let i = e.rawValue - 1
+            var sous = i == n ? Textes.Envoi.enCours : Textes.Envoi.ensuite
+            if let d = dernier {
+                if d.suivi.indices.contains(i) {
+                    sous = d.suivi[i].lieu ?? d.suivi[i].quand.map { Textes.Envoi.quand($0, aujourdhui: aujourdhui) } ?? ""
+                } else if e == .rapprochee, let prevu = d.prevuLe {
+                    sous = Textes.Envoi.prevu(prevu)
+                }
+            }
+            return Pas(id: i, nom: Textes.Envoi.etape(e, nature, plusieurs: papiers.count > 1), sous: sous)
+        }, faits: n)
+    }
+}
+
+// MARK: Un papier déjà là
+
+private struct ScenePapier: View {
+    let espace: Espace
+    let papier: Papier
+
+    var body: some View {
+        Scene {
+            PapiersEclaires(feuillets: [Feuillet(papier)], lumiere: .lu)
+        } panneau: {
+            PanneauBas {
+                TitreLu(nom: papier.fournisseur, montant: papier.montant?.complet, sous: Textes.Envoi.description(papier))
+                Trajet([papier], aujourdhui: espace.aujourdhui).padding(.top, 12).padding(.bottom, 14)
+                if let c = papier.comptee { LigneDetail(nom: Textes.Envoi.comptee, valeur: c) }
+                if let r = papier.reglement { LigneDetail(nom: papier.reglementNom ?? Textes.Envoi.payee, valeur: r) }
+            } boutons: {
+                QuestionOuEnvoi(espace: espace, nom: papier.fournisseur, feuillet: Feuillet(papier))
+            }
+        }
+    }
+}
+
+// MARK: Un document
+
+private struct SceneDocument: View {
+    let espace: Espace
+    let document: DocumentClient
+
+    var body: some View {
+        Scene {
+            PapiersEclaires(feuillets: [Feuillet(document)], lumiere: .lu)
+        } panneau: {
+            PanneauBas {
+                TitreLu(nom: document.nom, sous: document.sous).padding(.bottom, 12)
+                ForEach(document.lignes, id: \.self) { LigneDetail(nom: $0.nom, valeur: $0.valeur) }
+            } boutons: {
+                QuestionOuEnvoi(espace: espace, nom: document.nom, feuillet: Feuillet(document))
+            }
+        }
+    }
+}
+
+/// « Une question » à gauche, « Envoyer à quelqu'un » à droite : sous un papier comme sous un document.
+private struct QuestionOuEnvoi: View {
+    let espace: Espace
+    let nom: String
+    let feuillet: Feuillet
+
+    var body: some View {
+        CoteACote {
+            Button(Textes.Envoi.uneQuestion) { espace.demander(sur: nom) }.buttonStyle(BoutonSecond())
+            ShareLink(item: PapierAEnvoyer(feuillet), preview: SharePreview(nom)) { Text(Textes.Envoi.transmettre) }.buttonStyle(BoutonPrincipal())
+        }
+    }
+}
+
+// MARK: Un courrier, et ce que j'en ai compris
+
+private struct SceneCourrier: View {
+    let espace: Espace
+    let courrier: Courrier
+
+    var body: some View {
+        Scene {
+            PapiersEclaires(feuillets: [Feuillet(courrier)], lumiere: .lu)
+        } panneau: {
+            PanneauBas {
+                ForEach(courrier.points, id: \.self) { p in
+                    if p != courrier.points.first { Trait() }
+                    HStack(spacing: 12) {
+                        PointVert()
+                        DeuxBouts {
+                            NomEtSous(nom: p.titre, sous: p.detail)
+                        } droite: {
+                            if let m = p.montant { Text(m.rond).texte(16.5, .semibold, .encre).monospacedDigit() }
+                        }
+                    }
+                    .padding(.vertical, 6)
+                    .frame(minHeight: 52)
+                    .accessibilityElement(children: .combine)
+                }
+            } boutons: {
+                CoteACote {
+                    Button(Textes.Envoi.uneQuestion) { espace.demander(sur: courrier.objet) }.buttonStyle(BoutonSecond())
+                    Button(Textes.Papiers.clair) { espace.eteindre() }.buttonStyle(BoutonPrincipal())
+                }
+            }
+        }
+    }
+}
+
+// MARK: Un fichier entier
+
+/// Toute une année dans un fichier : les factures se cochent une par une.
+private struct SceneFichier: View {
+    let espace: Espace
+
+    var body: some View {
+        Scene {
+            if let l = espace.lecture { grille(l) }
+        } panneau: {
+            if let l = espace.lecture {
+                PanneauBas {
+                    Text(Textes.Bilan.lues(l.cochees)).font(.titre(20.5)).foregroundStyle(Color.encre).monospacedDigit()
+                        .accessibilityAddTraits(.isHeader)
+                    CoteACote {
+                        legende(.vert, Textes.Bilan.manquaient(nouvelles(l), l.finie ? l.fichier.montant : nil))
+                        legende(Color(0x9DB0D8), Textes.Bilan.etaientLa(l.cochees - nouvelles(l)))
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.top, 4)
+                    Trajet(pas: Etape.allCases.map { e in
+                        let sous = switch e {
+                        case .recue: Textes.Envoi.quand(espace.horloge(), aujourdhui: espace.aujourdhui)
+                        case .rangee: Textes.Envoi.achats(espace.bilan?.annee ?? espace.aujourdhui.annee)
+                        case .saisie: Textes.Envoi.enCours
+                        case .rapprochee: Textes.Envoi.ensuite
+                        }
+                        return .init(id: e.rawValue - 1, nom: Textes.Envoi.etapeFactures(e), sous: sous)
+                    }, faits: l.finie ? 2 : 1)
+                    .padding(.top, 10)
+                } boutons: {
+                    Button(Textes.continuer) { espace.terminerFichier() }.buttonStyle(BoutonPrincipal()).disabled(!l.finie)
+                }
+            }
+        }
+    }
+
+    private func nouvelles(_ l: LectureFichier) -> Int { l.cochees - l.fichier.deja.count { $0 < l.cochees } }
+
+    private func legende(_ couleur: Color, _ texte: String) -> some View {
+        HStack(spacing: 7) {
+            Circle().fill(couleur).frame(width: 8, height: 8)
+            Text(texte).texte(14.5, .regular, .encreDouce).monospacedDigit()
+        }
+    }
+
+    private func grille(_ l: LectureFichier) -> some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.fixed(42), spacing: 8), count: 7), spacing: 8) {
+            ForEach(0..<min(l.fichier.lues, 42), id: \.self) { i in
+                PetiteFacture(deja: l.fichier.deja.contains(i), lue: i < l.cochees)
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Textes.Bilan.lues(l.cochees))
+    }
+}
+
+private struct PetiteFacture: View {
+    let deja: Bool
+    let lue: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4.5) {
+            Capsule().frame(width: 17, height: 3).opacity(deja ? 0.7 : 1)
+            Capsule().frame(width: 26, height: 2.4).opacity(0.45)
+            Capsule().frame(width: 21, height: 2.4).opacity(0.45)
+            Spacer(minLength: 0)
+        }
+        .foregroundStyle(deja ? Color(0xC9D6F2) : Color(0x7F91BC))
+        .padding(8)
+        .frame(width: 42, height: 51, alignment: .leading)
+        .background(deja ? Color(0x5F77AE) : .white, in: .rect(cornerRadius: 5))
+        .overlay(alignment: .bottomTrailing) {
+            if lue, !deja {
+                Image(systemName: Icone.coche.rawValue).font(.system(size: 8, weight: .black)).foregroundStyle(.white)
+                    .frame(width: 17, height: 17).background(Color(0x0F8F82), in: .circle)
+                    .offset(x: 3, y: 3)
+                    .transition(.scale)
+            }
+        }
+        .opacity(lue ? 1 : 0.35)
+    }
+}

@@ -5,8 +5,8 @@ let package = Package(
     name: "Telephone",
     platforms: [.iOS(.v26)],
     products: [.library(name: "Telephone", targets: ["Telephone"])],
-    dependencies: [.package(path: "../Noyau")],
+    dependencies: [.package(path: "../Noyau"), .package(path: "../Ecrans")],
     targets: [
-        .target(name: "Telephone", dependencies: ["Noyau"], swiftSettings: [.treatAllWarnings(as: .error), .defaultIsolation(MainActor.self)]),
+        .target(name: "Telephone", dependencies: ["Noyau", "Ecrans"], swiftSettings: [.treatAllWarnings(as: .error), .defaultIsolation(MainActor.self)]),
     ]
 )

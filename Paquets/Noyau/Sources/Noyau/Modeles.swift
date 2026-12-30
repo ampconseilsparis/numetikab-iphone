@@ -8,6 +8,8 @@ public struct Accueil: Codable, Hashable, Sendable {
     /// La dernière fois que le cabinet a refait la liste de ce qui manque.
     public var verifie: Moment
     public var rappel: Rappel
+    /// Le jour où cet iPhone est entré pour la première fois.
+    public var ouvertLe: Jour?
 }
 
 public struct Personne: Codable, Hashable, Sendable {
@@ -282,6 +284,8 @@ public struct Papier: Codable, Hashable, Sendable, Identifiable {
     public var dit: Parole?
 
     public var etape: Etape { Etape(rawValue: suivi.count) ?? .recue }
+    /// Le jour où le cabinet l'a reçu.
+    public var arrivee: Jour { suivi.first?.quand?.jour ?? jour }
 
     public init(
         id: String, fournisseur: String, nature: Nature, jour: Jour, montant: Montant? = nil, tva: Montant? = nil, origine: Origine, sens: Sens = .achat,
@@ -337,6 +341,7 @@ public struct FichierLu: Codable, Hashable, Sendable {
     public var lues: Int
     /// Les rangs, à partir de zéro, de celles que le cabinet avait déjà.
     public var deja: [Int]
+    /// Ce que pèsent celles qui manquaient.
     public var montant: Montant?
 
     public var nouvelles: Int { lues - deja.count }
@@ -347,6 +352,11 @@ public struct FichierLu: Codable, Hashable, Sendable {
 public struct Documents: Codable, Hashable, Sendable {
     public var rayons: [Rayon]
     public var documents: [DocumentClient]
+
+    public init(rayons: [Rayon], documents: [DocumentClient]) {
+        self.rayons = rayons
+        self.documents = documents
+    }
 }
 
 public struct Rayon: Codable, Hashable, Sendable, Identifiable {

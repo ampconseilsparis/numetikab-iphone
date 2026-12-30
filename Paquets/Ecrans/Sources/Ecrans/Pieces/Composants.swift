@@ -83,7 +83,7 @@ struct NomEtSous: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 1) {
             Text(nom).texte(16.5, .semibold, .encre)
-            Text(sous).texte(14, .regular, couleur)
+            if !sous.isEmpty { Text(sous).texte(14, .regular, couleur) }
         }
         .multilineTextAlignment(.leading)
     }
