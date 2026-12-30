@@ -67,7 +67,8 @@ nonisolated final class Parcours: Essai {
         attendre(2.4)
         toucher(Textes.Envoi.envoyerLong(1, .facture))
         attendre(4.4)
-        toucher(Textes.Envoi.terminer)
+        // C'est le dernier papier du mois : le bouton le dit.
+        toucher(Textes.Envoi.derniere)
         attendre(1.4)
     }
 }
