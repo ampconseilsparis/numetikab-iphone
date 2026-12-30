@@ -132,13 +132,17 @@ public final class Colis {
         let demande = QLThumbnailGenerator.Request(fileAt: reserve.original(id), size: FeuilletVue.grand, scale: 2, representationTypes: .thumbnail)
         demande.contentType = genre
         let (images, sortie) = AsyncStream.makeStream(of: UIImage?.self)
-        QLThumbnailGenerator.shared.generateBestRepresentation(for: demande) { @Sendable page, _ in sortie.yield(page?.uiImage) }
+        dessiner(demande, sortie)
         Task {
             try? await Task.sleep(for: .seconds(1))
             sortie.yield(nil)
         }
         for await image in images { return image }
         return nil
+    }
+
+    private func dessiner(_ demande: QLThumbnailGenerator.Request, _ sortie: AsyncStream<UIImage?>.Continuation) {
+        QLThumbnailGenerator.shared.generateBestRepresentation(for: demande) { @Sendable page, _ in sortie.yield(page?.uiImage) }
     }
 
     // MARK: Les emporter
