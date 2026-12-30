@@ -10,7 +10,8 @@ public enum Vitrine: String, CaseIterable, Sendable {
     case releve, releveLu, mauvaisMois, caisse, caisseLue, unSoir, sansTicketZ, ouTrouver
     case photo, lue, plusieurs, lus, trajet
     case doute, inconnu, garde, deja, coupe, refuse
-    case autrement, partage, rappel, rappelBloque
+    case autrement, rappel, rappelBloque
+    case partage, partagePlusieurs, partageParti, partageSansAcces, partageRefus
     case annee, anneeMail, anneeSans, anneeEnvoye, anneeFichier, fichier, anneeChiffres, anneeDemandee
     case ticketCarte, ticketForce, bonne, commence
     case documents, rayon, courrier, claire, reponse
@@ -34,7 +35,7 @@ public enum Vitrine: String, CaseIterable, Sendable {
         let geste = { (g: Geste.Genre) in e.bilan?.gestes.first { $0.genre == g } }
 
         switch self {
-        case .acces, .envoyer, .miseAJour: break
+        case .acces, .envoyer, .miseAJour, .partage, .partagePlusieurs, .partageParti, .partageSansAcces, .partageRefus: break
         case .mail: e.mail = "nadia@exemple.fr"
         case .code, .codeFaux:
             e.mail = "nadia@exemple.fr"
@@ -100,7 +101,6 @@ public enum Vitrine: String, CaseIterable, Sendable {
             a.flou = true
             await prendre(e, .papier(nil))
         case .autrement: e.montrer(.autrement(.papier(nil)))
-        case .partage: await e.partager([]) {}
         case .rappel, .rappelBloque:
             if self == .rappelBloque { e.permis = false }
             e.montrer(.rappel)
@@ -164,6 +164,26 @@ public enum Vitrine: String, CaseIterable, Sendable {
         case .panne: e.etat = .panne
         }
         if self != .retrouvee { e.mot = nil }
+    }
+
+    /// La petite fenêtre de « Partager », avec ce qu'une autre application vient de lui donner.
+    public func colis(_ e: Espace) -> Colis? {
+        let factures = (e.mois?.aEnvoyer ?? []).flatMap { f in f.paiements.map { Lecture(nature: f.nature, fournisseur: f.nom, jour: $0.jour, montant: $0.montant) } }.filter { $0.nature == .facture }
+        let pages = factures.prefix(self == .partagePlusieurs ? 3 : 1).enumerated().map { i, l in
+            let dessin = ImageRenderer(content: FeuilletVue(feuillet: Feuillet(l)))
+            dessin.scale = 3
+            return Colis.Page(id: i, nom: l.fournisseur ?? "", image: dessin.uiImage)
+        }
+        switch self {
+        case .partage: return Colis(.arrive, chez: e.societe, pages: pages)
+        case .partagePlusieurs: return Colis(.arrive, chez: e.societe, pages: pages, pris: pages.count)
+        case .partageParti: return Colis(.parti, chez: e.societe, pages: pages)
+        case .partageSansAcces: return Colis(.explique, chez: nil, pages: pages)
+        case .partageRefus:
+            let lourd = Colis.Laisse(nom: Textes.Factures.nom(.releve), raison: .tropLourd)
+            return Colis(.explique, chez: e.societe, pages: [Colis.Page(id: 0, nom: lourd.nom)], pris: 4, laisses: [lourd])
+        default: return nil
+        }
     }
 
     private func viser(_ e: Espace, _ but: Prise.But) async {

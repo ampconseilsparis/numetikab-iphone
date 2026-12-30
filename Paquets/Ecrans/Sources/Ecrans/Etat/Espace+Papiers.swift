@@ -153,11 +153,11 @@ extension Espace {
 
     // MARK: Trouver leur place
 
-    /// Des photos, un fichier, un partage : tout passe ici. Un papier illisible n'arrête pas les autres.
+    /// Des photos, un fichier : tout passe ici. Un papier illisible n'arrête pas les autres.
     func recevoir(_ cliches: [Cliche]) async {
         let lisibles = cliches.filter { $0.refus == nil }
         guard let premier = lisibles.first else {
-            if cliches.isEmpty, quitter == nil { return viser() }
+            if cliches.isEmpty { return viser() }
             return passer(.refus(cliches.first?.refus ?? .vide))
         }
         switch prise.but {
@@ -305,12 +305,8 @@ extension Espace {
         let parti = await envoyer([Piece(c, paiement: geste == nil ? paiementVise(l) : nil)], geste: geste)
         guard estLa(id) else { return }
         guard !parti.recus.isEmpty else { return conclure(parti) }
-        if quitter == nil {
-            terminerGeste()
-            dire(Paroles.pris(collaborateur))
-        } else {
-            passer(.bonne(l), reussi: true)
-        }
+        terminerGeste()
+        dire(Paroles.pris(collaborateur))
     }
 
     /// « Demander un double » : le mail est déjà écrit.

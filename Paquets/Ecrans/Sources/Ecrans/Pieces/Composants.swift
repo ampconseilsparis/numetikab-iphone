@@ -343,7 +343,9 @@ struct Trajet: View {
                     .frame(width: 19, height: 19)
                     .offset(x: bord + long * CGFloat(p.id) / CGFloat(max(1, pas.count - 1)) - 9.5, y: 36)
                 }
-                PetitRobot(roule: roule).offset(x: bord + long * part - 24, y: -1)
+                PetitRobot(roule: roule)
+                    .anchorPreference(key: Reperes.self, value: .bounds) { [.robot: $0] }
+                    .offset(x: bord + long * part - 24, y: -1)
             }
         }
         .animation(.route, value: faits)
@@ -361,4 +363,12 @@ struct Trajet: View {
             }
         }
     }
+}
+
+/// Où est la lampe, où est le petit robot : le papier va de l'une à l'autre.
+nonisolated struct Reperes: PreferenceKey {
+    nonisolated enum Ou: Hashable { case lampe, robot }
+
+    static var defaultValue: [Ou: Anchor<CGRect>] { [:] }
+    static func reduce(value: inout [Ou: Anchor<CGRect>], nextValue: () -> [Ou: Anchor<CGRect>]) { value.merge(nextValue()) { $1 } }
 }

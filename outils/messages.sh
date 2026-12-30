@@ -24,11 +24,12 @@ done
 resultat=0
 wait "$essai" || resultat=$?
 rm -f "$boite/envoi.json" "$boite/demande"
-for f in "$dossier"/*.png; do
-  [ -f "$f" ] || continue
-  sips -s format jpeg -s formatOptions 88 "$f" --out "${f%.png}.jpg" > /dev/null
-  rm "$f"
-done
+en_jpeg "$dossier"
 grep -E "error:|Test Case|TEST " "$dossier/journal.txt" | cut -c1-6000 || true
-[ "$resultat" -eq 0 ] || python3 outils/fermetures.py "$dossier" "$produits/Debug-iphonesimulator/NumetiKab.app"
+if [ "$resultat" -ne 0 ]; then
+  python3 outils/fermetures.py "$dossier" "$produits/Debug-iphonesimulator/NumetiKab.app"
+  # Ce que l'iPhone a répondu à l'application au sujet de ses messages.
+  xcrun simctl spawn "$iphone" log show --last 8m --style compact \
+    --predicate 'subsystem == "com.apple.UserNotifications" AND eventMessage CONTAINS "numetikab"' | tail -40 | cut -c1-400
+fi
 exit "$resultat"

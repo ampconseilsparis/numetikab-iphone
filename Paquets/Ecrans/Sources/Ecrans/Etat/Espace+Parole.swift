@@ -98,16 +98,6 @@ extension Espace {
     private var paroleDeLaPrise: Parole {
         let nature = natureVisee, combien = prise.plusieurs ? max(2, prise.vus) : 1
         if case .lus(let ids) = prise.etape, prise.refaire > 0 { return Paroles.presque(ids.count) }
-        if quitter != nil {
-            switch prise.etape {
-            case .vise, .net, .lit: return Paroles.partageArrive
-            case .lus(let ids):
-                guard let p = ids.first.flatMap(papier) else { return Paroles.partageArrive }
-                if p.etape == .rapprochee { return Paroles.partageFini(p) }
-                return aSaPlace(p) ? Paroles.partageConnu(p.nature, reste: mois?.reste ?? 0) : Paroles.papier(p)
-            default: break
-            }
-        }
         switch prise.etape {
         case .vise: return Paroles.viseur(.vise, nature: nature, combien: combien)
         case .net: return Paroles.viseur(.net, nature: nature, combien: combien)

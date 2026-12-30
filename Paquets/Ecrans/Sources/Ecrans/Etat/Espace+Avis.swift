@@ -99,7 +99,7 @@ extension Espace {
 
     /// Son premier papier est parti : c'est le moment de lui demander quand le lui rappeler. Une seule fois.
     func proposerRappel() {
-        guard quitter == nil, !fige, let reserve, !reserve.rappelPropose else { return }
+        guard !fige, let reserve, !reserve.rappelPropose else { return }
         Task {
             // La liste revient d'abord, avec une ligne de moins.
             try? await Task.sleep(for: .seconds(1.2))

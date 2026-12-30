@@ -74,7 +74,7 @@ private struct TeteVivante: View {
 }
 
 /// La phrase du robot : la nouvelle arrive en glissant un peu.
-private struct Dit: View {
+struct Dit: View {
     let parole: Parole
     let vite: Bool
 

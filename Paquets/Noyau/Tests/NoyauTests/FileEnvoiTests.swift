@@ -18,9 +18,9 @@ struct FileEnvoiTests {
     @Test func onRefuseToutDeSuiteCeQuiNePasseraPas() {
         var f = FileEnvoi()
         #expect(f.ajouter(envoi("a", octets: 0)) == .refuse(.vide))
-        #expect(f.ajouter(envoi("b", octets: 20_000_001)) == .refuse(.tropLourd))
+        #expect(f.ajouter(envoi("b", octets: 50_000_001)) == .refuse(.tropLourd))
         #expect(f.ajouter(envoi("c", pages: 41)) == .refuse(.tropDePages))
-        #expect(f.ajouter(envoi("d", octets: 20_000_000, pages: 40)) == .accepte)
+        #expect(f.ajouter(envoi("d", octets: 50_000_000, pages: 40)) == .accepte)
     }
 
     @Test func unParUnDansLOrdre() {

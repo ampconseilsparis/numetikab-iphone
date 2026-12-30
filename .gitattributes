@@ -2,5 +2,6 @@
 *.ttf binary
 *.png binary
 *.jpg binary
+*.pdf binary
 *.mov binary
 *.mp4 binary

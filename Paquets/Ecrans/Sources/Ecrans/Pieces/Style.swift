@@ -60,7 +60,6 @@ public enum Polices {
 
 extension Font {
     static func titre(_ taille: CGFloat, _ style: TextStyle = .title3) -> Font { .custom("Montserrat-SemiBold", size: taille, relativeTo: style) }
-    static func grosTitre(_ taille: CGFloat, _ style: TextStyle = .title) -> Font { .custom("Montserrat-Bold", size: taille, relativeTo: style) }
 }
 
 /// Une taille au demi-point près, qui suit le réglage du texte de l'iPhone.

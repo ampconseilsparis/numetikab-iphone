@@ -1,0 +1,97 @@
+import Noyau
+import XCTest
+
+/// Une facture prise dans Photos, puis un relevé pris dans Fichiers : « Partager », NumetiKab, et c'est parti. Rien d'autre à toucher.
+/// `outils/partage.sh` les pose dans l'iPhone, et filme.
+nonisolated final class Partage: Essai {
+    @MainActor private lazy var ecran = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+
+    @MainActor func testDePhotosPuisDeFichiers() {
+        continueAfterFailure = false
+        // Il est déjà entré une fois : « Partager » sait chez qui envoyer.
+        entrer()
+        voir("Primeurs Lacroix", application)
+
+        let photos = ouvrir("com.apple.mobileslideshow")
+        let images = photos.images.matching(NSPredicate(format: "label BEGINSWITH 'Photo'"))
+        XCTAssert(images.firstMatch.waitForExistence(timeout: 15), photos.debugDescription)
+        // La dernière prise est la dernière de la liste.
+        images.element(boundBy: images.count - 1).tap()
+        attendre(1.5)
+        photo("photo-dans-photos")
+        partager(photos, "photo")
+        retrouver("photo")
+
+        let fichiers = ouvrir("com.apple.DocumentsApp")
+        let releve = fichiers.cells.matching(NSPredicate(format: "label CONTAINS[c] 'releve'")).firstMatch
+        // Fichiers s'ouvre sur les récents, sur les emplacements, ou directement dans l'iPhone.
+        for ou in ["Explorer", "Parcourir", "iPhone"] where !releve.waitForExistence(timeout: 4) {
+            let e = fichiers.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", ou)).firstMatch
+            if e.exists, e.isHittable { e.tap() }
+        }
+        XCTAssert(releve.waitForExistence(timeout: 5), fichiers.debugDescription)
+        releve.press(forDuration: 1.3)
+        attendre(1)
+        photo("fichier-dans-fichiers")
+        partager(fichiers, "fichier")
+        retrouver("fichier")
+    }
+
+    @MainActor private func entrer() {
+        application.launchArguments = ["-entree"]
+        application.launch()
+        toucher(Textes.Acces.entrer(.visage))
+    }
+
+    /// Une application de l'iPhone, une fois passés son mot d'accueil et sa question.
+    @MainActor private func ouvrir(_ nom: String) -> XCUIApplication {
+        let a = XCUIApplication(bundleIdentifier: nom)
+        a.launch()
+        for _ in 0..<3 {
+            let suite = a.buttons.matching(NSPredicate(format: "label IN {'Continuer', 'Continue'}")).firstMatch
+            guard suite.waitForExistence(timeout: 5) else { break }
+            suite.tap()
+        }
+        let question = ecran.alerts.buttons.firstMatch
+        if question.waitForExistence(timeout: 2) { question.tap() }
+        return a
+    }
+
+    /// « Partager », puis NumetiKab. La petite fenêtre prend, envoie et se referme toute seule.
+    @MainActor private func partager(_ ou: XCUIApplication, _ nom: String) {
+        let bouton = ou.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Partager'")).firstMatch
+        XCTAssert(bouton.waitForExistence(timeout: 10), ou.debugDescription)
+        bouton.tap()
+        let nous = ou.descendants(matching: .any).matching(NSPredicate(format: "label == %@", Textes.application)).firstMatch
+        for _ in 0..<7 where !(nous.waitForExistence(timeout: 3) && nous.isHittable) { glisser(ou) }
+        attendre(0.6)
+        photo(nom + "-la-liste-de-l-iphone")
+        XCTAssert(nous.exists && nous.isHittable, ou.debugDescription)
+        nous.tap()
+        for i in 1...9 {
+            photo(nom + "-\(i)")
+            attendre(0.25)
+        }
+        // La liste de l'iPhone se ferme avec elle.
+        for _ in 0..<40 where nous.exists { attendre(0.5) }
+        XCTAssertFalse(nous.exists, ou.debugDescription)
+        photo(nom + "-c-est-fini")
+    }
+
+    /// Les applications sont sur une ligne qui glisse : la nôtre est parfois plus à droite.
+    @MainActor private func glisser(_ ou: XCUIApplication) {
+        let voisine = ou.cells.matching(NSPredicate(format: "label IN {'AirDrop', 'Messages', 'Mail', 'Rappels', 'Notes', 'Freeform', 'Journal', 'Livres'}")).firstMatch
+        XCTAssert(voisine.waitForExistence(timeout: 5), ou.debugDescription)
+        let y = voisine.frame.midY, coin = ou.coordinate(withNormalizedOffset: .zero)
+        coin.withOffset(CGVector(dx: 330, dy: y)).press(forDuration: 0.05, thenDragTo: coin.withOffset(CGVector(dx: 80, dy: y)))
+    }
+
+    /// NumetiKab rouverte : il arrive au cabinet, et le robot dit ce que c'était.
+    @MainActor private func retrouver(_ nom: String) {
+        entrer()
+        voir(Paroles.jeTrie.texte, application)
+        photo(nom + "-au-cabinet")
+        voir("rang", application)
+        photo(nom + "-a-sa-place")
+    }
+}

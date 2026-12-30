@@ -71,8 +71,6 @@ public final class Espace {
     var revient = false
     /// Ce que le client répond à « je ne l'ai pas », tant qu'il hésite.
     var motif: Motif?
-    /// Ouverte depuis une autre application, par « Partager » : ce geste y ramène.
-    @ObservationIgnored var quitter: (() -> Void)?
     /// Chaque réussite se sent dans la main.
     var reussites = 0
     var essaiPhoto = 0
@@ -194,6 +192,8 @@ public final class Espace {
                 idees = conversation.idees
             }
             etat = .pret
+            // « Partager » saura chez qui va un papier.
+            if let societe { reserve?.retenir(Reserve.Ici(societe: societe.id, nom: societe.nom)) }
             recalculer()
             donnerAdresse()
             suivreAvis()
@@ -272,7 +272,6 @@ public final class Espace {
 
     /// Referme la lampe et ramène la feuille.
     func eteindre() {
-        if let quitter { return quitter() }
         taches[.viseur]?.cancel()
         if lampe == .prise { appareil.fermer() }
         withAnimation(mouvement(.glisse)) { lampe = nil }

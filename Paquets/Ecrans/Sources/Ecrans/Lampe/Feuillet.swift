@@ -48,7 +48,7 @@ struct Feuillet: Hashable {
             } else {
                 sous = jour.map { Textes.Envoi.quoi(nature, debut, $0) } ?? Textes.Factures.nom(nature)
             }
-            pied = (tva.map { [Ligne(nom: Textes.Envoi.tva, valeur: $0.complet)] } ?? [])
+            pied = nature == .document ? [] : (tva.map { [Ligne(nom: Textes.Envoi.tva, valeur: $0.complet)] } ?? [])
                 + [Ligne(nom: nature == .ticketZ ? Textes.Envoi.totalCourt : Textes.Envoi.total, valeur: montant?.complet ?? Textes.Envoi.sansMontant)]
         }
     }

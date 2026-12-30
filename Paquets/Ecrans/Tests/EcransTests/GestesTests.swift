@@ -278,6 +278,77 @@ struct GestesTests {
         #expect(e.mois?.reste == 6)
     }
 
+    // MARK: Depuis une autre application
+
+    /// « Partager, puis NumetiKab » : la petite fenêtre garde les fichiers, et se ferme.
+    private func partager(_ fichiers: [(nom: String, texte: String)], reseau: Bool = true) async -> Colis {
+        let c = Colis(reserve: Reserve(dossier: dossier), fige: true) { [notes] in notes.fermetures += 1 }
+        await c.recevoir(fichiers.map { f in { Colis.Document(Data(f.texte.utf8), nom: f.nom) } })
+        await c.partir(reseau: reseau)
+        return c
+    }
+
+    private var gardes: [Reserve.Garde] { Reserve(dossier: dossier).papiers() }
+
+    /// Aucune question, ni dans la petite fenêtre, ni dans l'application : le cabinet trie.
+    @Test func partagerNeDemandeRien() async throws {
+        _ = await ouvrir()
+        let c = await partager([("Releve decembre.pdf", "un"), ("Facture.pdf", "deux")])
+        #expect(c.etat == .parti && c.pris == 2 && c.laisses.isEmpty && notes.fermetures == 1)
+        #expect(gardes.map(\.depot.societe) == ["pizza-soleil", "pizza-soleil"])
+        let e = await ouvrir()
+        #expect(e.attendent == 0)
+        await e.rattraper()
+        let papier = { (n: Int) in e.papiers.first { $0.id == "envoi-\(n)" } }
+        await attendre { papier(1)?.etape == .rapprochee && papier(2)?.etape == .rapprochee }
+        #expect(papier(1)?.nature == .releve && papier(2)?.nature == .facture && papier(2)?.origine == .partage)
+        await e.charger()
+        #expect(e.mois?.reste == 5 && e.lampe == nil && e.panneau == nil && gardes.isEmpty)
+        let genres = await source.deposes.map(\.genre)
+        #expect(genres == [.aTrier, .aTrier])
+    }
+
+    /// Personne n'est encore entré sur cet iPhone : le fichier attend, il n'est pas perdu.
+    @Test func partagerAvantLePremierCode() async {
+        let c = await partager([("Facture.pdf", "un")])
+        #expect(c.etat == .explique && c.pris == 1 && c.laisses.isEmpty && notes.fermetures == 0)
+        c.toucher()
+        #expect(notes.fermetures == 1 && gardes.count == 1)
+        let e = await ouvrir()
+        await e.rattraper()
+        let noms = await source.deposes.map(\.nom)
+        #expect(noms == ["Facture.pdf"] && gardes.isEmpty)
+    }
+
+    @Test func partagerSansReseau() async {
+        _ = await ouvrir()
+        let c = await partager([("Facture.pdf", "un")], reseau: false)
+        #expect(c.etat == .garde && notes.fermetures == 1 && gardes.count == 1)
+    }
+
+    /// Un fichier vide n'arrête pas les autres, et il se dit.
+    @Test func unFichierQuiNePassePas() async {
+        _ = await ouvrir()
+        let seul = await partager([("Vide.pdf", "")])
+        #expect(seul.etat == .explique && seul.pris == 0 && !seul.annulable && seul.laisses == [Colis.Laisse(nom: "Vide", raison: .vide)])
+        let deux = await partager([("Vide.pdf", ""), ("Facture.pdf", "un")])
+        #expect(deux.etat == .explique && deux.pris == 1 && deux.pages.map(\.nom) == ["Vide"] && gardes.count == 1)
+        // L'autre application n'a rien donné.
+        let rien = await partager([])
+        #expect(rien.etat == .explique && rien.pris == 0 && rien.laisses.count == 1 && notes.fermetures == 0)
+    }
+
+    /// Il s'est trompé d'application : rien ne part.
+    @Test func annulerUnPartage() async {
+        _ = await ouvrir()
+        let c = Colis(reserve: Reserve(dossier: dossier), fige: true) { [notes] in notes.fermetures += 1 }
+        await c.recevoir([{ Colis.Document(Data("un".utf8), nom: "Photo.jpg") }])
+        #expect(gardes.count == 1 && c.annulable)
+        c.annuler()
+        await c.partir(reseau: true)
+        #expect(gardes.isEmpty && c.etat == .arrive && notes.fermetures == 1)
+    }
+
     // MARK: Les messages
 
     /// Il touche un message : la porte d'abord, puis la ligne dont il parle.
@@ -401,6 +472,8 @@ private let midi = Moment(jour: Jour(annee: 2027, mois: 1, jour: 13)!, heure: 14
     var rappels: [String] = []
     var permis: Bool? = true
     var lues: [String] = []
+    /// Combien de fois la petite fenêtre s'est fermée.
+    var fermetures = 0
 }
 
 private struct Inattendu: Error, CustomStringConvertible {

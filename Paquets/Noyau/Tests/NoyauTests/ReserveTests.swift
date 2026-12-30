@@ -44,6 +44,18 @@ struct ReserveTests {
         #expect(!r.rappelPropose)
     }
 
+    /// « Partager » sait chez qui va un papier, même sans réseau.
+    @Test func laSocieteOuverteSeRetient() {
+        let r = reserve(), soleil = Reserve.Ici(societe: "pizza-soleil", nom: "Pizza Soleil"), lune = Reserve.Ici(societe: "snack-lune", nom: "Snack Lune")
+        #expect(r.ici == nil)
+        r.retenir(soleil)
+        #expect(r.ici == soleil && r.papiers().isEmpty)
+        r.retenir(lune)
+        #expect(r.ici == lune)
+        r.vider()
+        #expect(r.ici == nil)
+    }
+
     @Test func fermerSonAccesNeLaisseRien() throws {
         let r = reserve()
         try r.garder(envoi("a"), depot("un"))

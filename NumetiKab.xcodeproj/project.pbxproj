@@ -14,8 +14,6 @@
 		0A0000000000000000000174 /* Telephone in Frameworks */ = {isa = PBXBuildFile; productRef = 0A0000000000000000000074 /* Telephone */; };
 		0A0000000000000000000175 /* Noyau in Frameworks */ = {isa = PBXBuildFile; productRef = 0A0000000000000000000075 /* Noyau */; };
 		0A0000000000000000000176 /* Ecrans in Frameworks */ = {isa = PBXBuildFile; productRef = 0A0000000000000000000076 /* Ecrans */; };
-		0A0000000000000000000177 /* Telephone in Frameworks */ = {isa = PBXBuildFile; productRef = 0A0000000000000000000077 /* Telephone */; };
-		0A0000000000000000000178 /* Demonstration in Frameworks */ = {isa = PBXBuildFile; productRef = 0A0000000000000000000078 /* Demonstration */; };
 		0A0000000000000000000179 /* Noyau in Frameworks */ = {isa = PBXBuildFile; productRef = 0A0000000000000000000079 /* Noyau */; };
 		0A0000000000000000000140 /* Exemples in Resources */ = {isa = PBXBuildFile; fileRef = 0A0000000000000000000040 /* Exemples */; };
 		0A0000000000000000000121 /* Partage.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 0A0000000000000000000021 /* Partage.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
@@ -107,8 +105,6 @@
 			files = (
 				0A0000000000000000000175 /* Noyau in Frameworks */,
 				0A0000000000000000000176 /* Ecrans in Frameworks */,
-				0A0000000000000000000177 /* Telephone in Frameworks */,
-				0A0000000000000000000178 /* Demonstration in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -199,8 +195,6 @@
 			packageProductDependencies = (
 				0A0000000000000000000075 /* Noyau */,
 				0A0000000000000000000076 /* Ecrans */,
-				0A0000000000000000000077 /* Telephone */,
-				0A0000000000000000000078 /* Demonstration */,
 			);
 			productName = Partage;
 			productReference = 0A0000000000000000000021 /* Partage.appex */;
@@ -612,14 +606,6 @@
 		0A0000000000000000000076 /* Ecrans */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = Ecrans;
-		};
-		0A0000000000000000000077 /* Telephone */ = {
-			isa = XCSwiftPackageProductDependency;
-			productName = Telephone;
-		};
-		0A0000000000000000000078 /* Demonstration */ = {
-			isa = XCSwiftPackageProductDependency;
-			productName = Demonstration;
 		};
 		0A0000000000000000000079 /* Noyau */ = {
 			isa = XCSwiftPackageProductDependency;

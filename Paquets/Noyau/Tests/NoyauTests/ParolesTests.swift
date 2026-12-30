@@ -41,6 +41,35 @@ struct ParolesTests {
         #expect(net(Paroles.fournisseur(f(.ticketZ, [11, 12]))) == "Il me manque 2 tickets Z.")
     }
 
+    // MARK: Depuis une autre application
+
+    @Test func unFichierPorteSonNom() {
+        #expect(Textes.Partage.nom("Facture_Lacroix  decembre.pdf") == "Facture Lacroix decembre")
+        #expect(Textes.Partage.nom("releve.12.pdf") == "Releve.12" && Textes.Partage.nom("Contrat") == "Contrat")
+        #expect(Textes.Partage.nom("IMG_0412.HEIC") == "Votre photo")
+        // Un nom qui ne dit rien ne se montre pas.
+        for sans in [nil, "", ".pdf", "8B1F3C52-0D3B-4B7A-9A55-5A8F0C1E7D21.pdf"] { #expect(Textes.Partage.nom(sans) == "Votre document") }
+    }
+
+    @Test func leTriSeDit() {
+        var facture = papier(.facture, nil, "04/12/2026"), inconnu = papier(.document, nil, "13/01/2027")
+        facture.fournisseur = "Primeurs Lacroix"
+        facture.montant = Montant(centimes: 21_460)
+        #expect(net(Paroles.trie(facture, "Claire")) == "Primeurs Lacroix, 214,60 €. C’est rangé.")
+        #expect(net(Paroles.trie(papier(.releve, "01/12/2026", "31/12/2026"), "Claire")) == "Votre relevé de décembre. C’est rangé.")
+        #expect(net(Paroles.trie(inconnu, "Claire")) == "Je ne sais pas ce que c’est. Claire regarde.")
+        // Au bout de sa ligne : le robot le trie, puis la personne qui suit le dossier le regarde.
+        inconnu.suivi = [Suivi(lieu: "")]
+        #expect(Textes.Envoi.ou(inconnu) == "Je le trie")
+        inconnu.etat = Textes.Partage.regarde("Claire")
+        #expect(Textes.Envoi.ou(inconnu).replacing("\u{a0}", with: " ") == "Claire regarde")
+    }
+
+    @Test func ceuxQuiNePassentPas() {
+        #expect(net(Paroles.sauf(1, pris: 0)) == "Ce fichier ne passe pas." && net(Paroles.sauf(2, pris: 0)) == "Ces fichiers ne passent pas.")
+        #expect(net(Paroles.sauf(1, pris: 1)) == "J’en ai pris un. Celui-ci ne passe pas." && net(Paroles.sauf(2, pris: 4)) == "J’en ai pris 4. Les autres ne passent pas.")
+    }
+
     @Test func leMauvaisMoisSeDit() {
         #expect(net(Paroles.autreMois(lu: jour("30/11/2026"), voulu: jour("31/12/2026"))) == "C’est celui de novembre. Il me faut décembre.")
         #expect(net(Paroles.autreMois(lu: jour("31/12/2025"), voulu: jour("31/12/2026"))) == "C’est celui de décembre 2025. Il me faut décembre.")

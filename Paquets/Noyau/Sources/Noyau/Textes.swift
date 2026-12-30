@@ -31,6 +31,7 @@ public enum Textes {
     // MARK: Partout
 
     public static let fermer = "Fermer"
+    public static let annuler = "Annuler"
     public static let retour = "Retour"
     public static let changer = "Changer"
     public static let continuer = "Continuer"
@@ -143,6 +144,7 @@ public enum Textes {
             case .courrier: "Courrier"
             case .ticketCarte: "Ticket de carte"
             case .ticketZ: "Ticket Z"
+            case .document: "Document"
             }
         }
 
@@ -353,6 +355,8 @@ public enum Textes {
             case .rapprochee: "Rapproché\(fin)"
             }
         }
+        /// Où il en est, au bout de sa ligne.
+        public static func ou(_ p: Papier) -> String { p.etat ?? (p.nature == .document ? "Je le trie" : etape(p.etape, p.nature)) }
         public static let enCours = "en cours"
         public static let ensuite = "ensuite"
         public static func quand(_ m: Moment, aujourdhui: Jour) -> String { Textes.quand(m, aujourdhui: aujourdhui, court: true) }
@@ -388,7 +392,7 @@ public enum Textes {
             case .photo: "Votre photo"
             case .mail: "Arrivé par mail"
             case .fichier: "Votre fichier"
-            case .partage: "Envoyé depuis une autre application"
+            case .partage: "Partagé par vous"
             case .electronique: "Facture électronique"
             case .site: "Prise sur son site"
             case .caisse: "Venu de la caisse"
@@ -450,7 +454,7 @@ public enum Textes {
         }
         public static func refusSuite(_ r: Noyau.Envoi.Refus) -> String {
             switch r {
-            case .tropLourd: t("Il dépasse 20 Mo. Prenez-le en photo, page par page.")
+            case .tropLourd: t("Il dépasse 50 Mo. Prenez-le en photo, page par page.")
             case .tropDePages: t("Coupez-le en deux, et envoyez les deux parties.")
             case .vide: t("Rouvrez-le là où vous l’avez trouvé, puis renvoyez-le.")
             case .illisible: t("C’est flou, ou un coin manque.")
@@ -716,7 +720,30 @@ public enum Textes {
     // MARK: Envoyer à NumetiKab, depuis une autre application
 
     public enum Partage {
-        public static let pasEntre = t("Ouvrez d’abord NumetiKab, le temps de votre premier code.")
+        public static let iphone = "Votre iPhone"
+        public static let cabinet = "Le cabinet"
+        public static func combien(_ n: Int) -> String { t("\(n) documents") }
+
+        /// Le nom de son fichier, tel qu'on peut le lire : « releve_decembre.pdf » devient « Releve decembre ».
+        public static func nom(_ fichier: String?) -> String {
+            guard let fichier else { return document }
+            let bout = fichier.lastIndex(of: "."), fin = bout.map { fichier[fichier.index(after: $0)...].lowercased() } ?? ""
+            if ["jpg", "jpeg", "png", "heic", "heif", "webp", "tif", "tiff", "gif"].contains(fin) { return "Votre photo" }
+            let nom = fichier[..<(bout ?? fichier.endIndex)].replacing("_", with: " ").split(separator: " ").joined(separator: " ")
+            return nom.isEmpty || UUID(uuidString: nom) != nil ? document : nom.majuscule
+        }
+        private static let document = "Votre document"
+
+        // Ce qui n'est pas parti
+        public static func pasEntre(_ n: Int) -> String {
+            t("Ouvrez NumetiKab, le temps de votre premier code. \(n > 1 ? "Ils partiront tout seuls." : "Il partira tout seul.")")
+        }
+        public static let pasArrive = "Ce fichier n’est pas arrivé"
+        public static func restes(_ n: Int) -> String { t("\(n) fichiers ne sont pas partis") }
+        public static let unParUn = t("Partagez-les un par un, je vous dirai pourquoi.")
+
+        /// Au bout de sa ligne, quand l'agent n'a pas su le reconnaître.
+        public static func regarde(_ collaborateur: String) -> String { t("\(collaborateur) regarde") }
     }
 
     // MARK: Sur l'écran verrouillé. Jamais un nom ni un montant.

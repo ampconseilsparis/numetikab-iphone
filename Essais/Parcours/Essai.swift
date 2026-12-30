@@ -1,0 +1,33 @@
+import XCTest
+
+/// Ce que tous les essais savent faire : toucher, regarder, attendre, photographier.
+nonisolated class Essai: XCTestCase {
+    @MainActor lazy var application = XCUIApplication()
+    private var numero = 0
+
+    /// Le dossier que l'essai partage avec le Mac.
+    var boite: URL { URL(filePath: ProcessInfo.processInfo.environment["BOITE"] ?? "/tmp") }
+
+    /// Le temps, pour un œil, de voir ce qui vient de changer.
+    func attendre(_ secondes: TimeInterval) { Thread.sleep(forTimeInterval: secondes) }
+
+    @MainActor func photo(_ nom: String) {
+        numero += 1
+        try? XCUIScreen.main.screenshot().pngRepresentation.write(to: boite.appending(path: String(format: "%02d-", numero) + nom + ".png"))
+    }
+
+    /// Le premier élément dont le nom contient ces mots.
+    @discardableResult
+    @MainActor func voir(_ mots: String, _ ou: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
+        let e = ou.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", mots)).firstMatch
+        XCTAssert(e.waitForExistence(timeout: 12), mots + "\n" + ou.debugDescription, file: file, line: line)
+        return e
+    }
+
+    /// Touche le premier bouton dont le nom contient ces mots.
+    @MainActor func toucher(_ mots: String, file: StaticString = #filePath, line: UInt = #line) {
+        let bouton = application.buttons.matching(NSPredicate(format: "label CONTAINS %@", mots)).firstMatch
+        XCTAssert(bouton.waitForExistence(timeout: 12), mots + "\n" + application.debugDescription, file: file, line: line)
+        bouton.tap()
+    }
+}

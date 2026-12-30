@@ -22,13 +22,20 @@ struct ContratTests {
         try allerRetour("contrat-v1/conversation.json", Conversation.self)
         try allerRetour("contrat-v1/message.json", Message.self)
         try allerRetour("contrat-v1/reponses.json", [Reponse].self)
+        try allerRetour("contrat-v1/partage.json", Depot.self)
+    }
+
+    /// « Partager » ne dit pas ce que c'est : seulement le nom du fichier, et chez qui il va.
+    @Test func unDocumentPartageSEcritPareil() throws {
+        let depot = Depot(genre: .aTrier, lecture: Lecture(nature: .document), origine: .partage, societe: "pizza-soleil", nom: "Releve decembre.pdf")
+        #expect(try Exemples.lire("contrat-v1/partage.json", Depot.self) == depot)
     }
 
     /// Un fichier ajouté aux exemples sans être relu ici passerait inaperçu.
     @Test func aucunFichierOublie() throws {
         let noms = try FileManager.default.contentsOfDirectory(atPath: Exemples.dossier.appending(path: "contrat-v1").path())
-        // Le douzième, les messages, est relu par AvisTests.
-        #expect(noms.filter { $0.hasSuffix(".json") }.count == 12)
+        // Le treizième, les messages, est relu par AvisTests.
+        #expect(noms.filter { $0.hasSuffix(".json") }.count == 13)
     }
 
     @Test func lesEtatsVoyagent() throws {

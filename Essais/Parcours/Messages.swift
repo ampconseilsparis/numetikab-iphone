@@ -10,10 +10,8 @@ private nonisolated struct Message: Decodable {
 
 /// De vrais messages arrivent dans un iPhone simulé : sur l'écran d'accueil, sur l'écran verrouillé, dans l'application ouverte puis fermée.
 /// `outils/messages.sh` les envoie, tels que le cabinet les écrit dans `Exemples/contrat-v1/avis.json`.
-nonisolated final class Messages: XCTestCase {
-    @MainActor private lazy var application = XCUIApplication()
+nonisolated final class Messages: Essai {
     @MainActor private lazy var ecran = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-    private var numero = 0
 
     @MainActor func testDuMessageALaPage() throws {
         continueAfterFailure = false
@@ -54,8 +52,7 @@ nonisolated final class Messages: XCTestCase {
         let manque = voir(try envoyer("manque"), ecran)
         attendre(1.5)
         photo("ecran-verrouille")
-        manque.tap()
-        XCTAssert(application.wait(for: .runningForeground, timeout: 10), ecran.debugDescription)
+        ouvrir(manque)
 
         // L'application est ouverte : pas de bandeau, le robot le dit.
         try envoyer("reponse")
@@ -92,9 +89,6 @@ nonisolated final class Messages: XCTestCase {
 
     // MARK: Le Mac
 
-    /// Le dossier partagé avec `outils/messages.sh`.
-    private var boite: URL { URL(filePath: ProcessInfo.processInfo.environment["BOITE"] ?? "/tmp") }
-
     /// Écrit le nom d'un message, attend que le Mac l'ait envoyé, et rend son titre.
     @discardableResult
     private func envoyer(_ nom: String) throws -> String {
@@ -107,24 +101,12 @@ nonisolated final class Messages: XCTestCase {
         return try XCTUnwrap(messages[nom]).aps.alert.title
     }
 
-    @MainActor private func photo(_ nom: String) {
-        numero += 1
-        try? XCUIScreen.main.screenshot().pngRepresentation.write(to: boite.appending(path: "\(numero)-\(nom).png"))
-    }
-
-    private func attendre(_ secondes: TimeInterval) { Thread.sleep(forTimeInterval: secondes) }
-
-    /// Le premier élément dont le nom contient ces mots.
-    @discardableResult
-    @MainActor private func voir(_ mots: String, _ ou: XCUIApplication, line: UInt = #line) -> XCUIElement {
-        let e = ou.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", mots)).firstMatch
-        XCTAssert(e.waitForExistence(timeout: 12), mots + "\n" + ou.debugDescription, line: line)
-        return e
-    }
-
-    @MainActor private func toucher(_ mots: String, line: UInt = #line) {
-        let bouton = application.buttons.matching(NSPredicate(format: "label CONTAINS %@", mots)).firstMatch
-        XCTAssert(bouton.waitForExistence(timeout: 12), mots + "\n" + application.debugDescription, line: line)
-        bouton.tap()
+    /// Sur l'écran verrouillé, un premier toucher peut seulement rallumer l'écran.
+    @MainActor private func ouvrir(_ message: XCUIElement, line: UInt = #line) {
+        for essai in 1...3 {
+            if essai < 3 { message.tap() } else { message.swipeRight() }
+            if application.wait(for: .runningForeground, timeout: 6) { return }
+        }
+        XCTFail(ecran.debugDescription, line: line)
     }
 }

@@ -46,6 +46,8 @@ public struct Depot: Codable, Hashable, Sendable {
         case courrier
         /// Un seul fichier pour toute l'année d'un fournisseur.
         case annee
+        /// Venu d'une autre application, sans rien demander au client : le cabinet regarde ce que c'est, et le range.
+        case aTrier = "a_trier"
     }
 
     /// L'original voyage à part de sa fiche : il pèse lourd.
@@ -57,12 +59,14 @@ public struct Depot: Codable, Hashable, Sendable {
     /// Le paiement, ou le geste de l'année, auquel il répond.
     public var paiement: Paiement.ID?
     public var geste: Geste.ID?
+    /// Le nom que le fichier portait dans l'autre application : il aide à le trier.
+    public var nom: String?
 
-    private enum CodingKeys: String, CodingKey { case genre, lecture, origine, societe, paiement, geste }
+    private enum CodingKeys: String, CodingKey { case genre, lecture, origine, societe, paiement, geste, nom }
 
     public init(
         fichier: Data = Data(), genre: Genre = .papier, lecture: Lecture, origine: Papier.Origine = .photo, societe: Societe.ID? = nil,
-        paiement: Paiement.ID? = nil, geste: Geste.ID? = nil
+        paiement: Paiement.ID? = nil, geste: Geste.ID? = nil, nom: String? = nil
     ) {
         self.fichier = fichier
         self.genre = genre
@@ -71,6 +75,7 @@ public struct Depot: Codable, Hashable, Sendable {
         self.societe = societe
         self.paiement = paiement
         self.geste = geste
+        self.nom = nom
     }
 }
 

@@ -32,6 +32,27 @@ struct SourceExempleTests {
         #expect(papiers.count { $0.etape == .rapprochee && $0.id.hasPrefix("envoi-") } == scenario.papiers.count)
     }
 
+    /// Envoyé par « Partager » : personne n'a dit ce que c'était. Le cabinet le trouve, et la ligne qui l'attendait disparaît.
+    @Test func leCabinetTrieCeQuiEstPartage() async throws {
+        let source = try SourceExemple(dossier: Self.dossier, lenteur: 0)
+        for (n, reste) in [(1, 6), (2, 6)] {
+            let depot = Depot(genre: .aTrier, lecture: Lecture(nature: .document), origine: .partage, nom: "Releve decembre.pdf"), recu = try await source.deposer("p\(n)", depot)
+            let arrive = try #require(recu.papier)
+            #expect(arrive.nature == .document && arrive.etape == .recue && arrive.fournisseur == "Releve decembre")
+            var suite: [Papier] = []
+            for await p in await source.suivre(arrive.id) { suite.append(p) }
+            #expect(suite.count { $0.id == arrive.id } == suite.count)
+            if n == 1 {
+                #expect(suite.map(\.nature) == [.releve, .releve, .releve] && suite.map(\.etape) == [.rangee, .saisie, .rapprochee])
+            } else {
+                // Le même relevé une deuxième fois, plus personne ne l'attend : la personne qui suit le dossier regarde.
+                #expect(suite.map(\.nature) == [.document] && suite.last?.etat != nil)
+            }
+            let manque = await source.manque()
+            #expect(manque.mois?.reste == reste)
+        }
+    }
+
     /// Ce que le client dit reste dit, même s'il ferme l'application et la rouvre.
     @Test func rienNeSOublie() async throws {
         let source = try SourceExemple(dossier: Self.dossier, lenteur: 0), le = try Scenario(dossier: Self.dossier).maintenant

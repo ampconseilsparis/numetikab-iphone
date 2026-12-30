@@ -38,13 +38,7 @@ struct PanneauBas<Contenu: View, Boutons: View>: View {
             Entier { VStack(spacing: 2) { boutons }.padding(.horizontal, 16).padding(.top, 6).padding(.bottom, 10) }
         }
         .frame(maxWidth: .infinity)
-        .background {
-            UnevenRoundedRectangle(topLeadingRadius: 28, topTrailingRadius: 28)
-                .fill(.white)
-                .shadow(color: Color(0x050D20).opacity(0.28), radius: 24, y: -4)
-                .padding(.bottom, -80)
-                .ignoresSafeArea(edges: .bottom)
-        }
+        .background { FondPanneau() }
         .offset(y: tire)
         .gesture(glisser, isEnabled: fermer != nil)
         .accessibilityAddTraits(fermer == nil ? [] : .isModal)
@@ -73,6 +67,17 @@ struct PanneauBas<Contenu: View, Boutons: View>: View {
                 if g.predictedEndTranslation.height > 160 { fermer?() }
                 withAnimation(.bref) { tire = 0 }
             }
+    }
+}
+
+/// Le blanc d'un panneau, jusqu'en bas de l'écran.
+struct FondPanneau: View {
+    var body: some View {
+        UnevenRoundedRectangle(topLeadingRadius: 28, topTrailingRadius: 28)
+            .fill(.white)
+            .shadow(color: Color(0x050D20).opacity(0.28), radius: 24, y: -4)
+            .padding(.bottom, -80)
+            .ignoresSafeArea(edges: .bottom)
     }
 }
 

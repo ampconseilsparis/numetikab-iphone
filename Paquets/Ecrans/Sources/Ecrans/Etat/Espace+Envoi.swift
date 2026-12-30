@@ -20,8 +20,8 @@ extension Espace {
         poserRappel()
     }
 
-    /// Combien attendent ici. Celui qui part en ce moment ne compte pas.
-    var attendent: Int { file.envois.count { $0.etat == .attend } }
+    /// Combien attendent ici. Celui qui part, ou qui va partir tout de suite, ne compte pas.
+    var attendent: Int { file.envois.count { $0.etat == .attend && (!reseau || $0.essais > 0) } }
 
     // MARK: Les papiers
 
@@ -127,6 +127,7 @@ extension Espace {
             recalculer()
         }
         if depot.geste != nil { recompter() }
+        if depot.genre == .aTrier, lampe == nil { dire(Paroles.jeTrie) }
     }
 
     /// Plusieurs factures pour un même geste : c'est le cabinet qui les compte.
@@ -145,7 +146,9 @@ extension Espace {
         taches[.suivi(id)] = Task {
             for await p in await source.suivre(id) {
                 guard !Task.isCancelled, let i = papiers.firstIndex(where: { $0.id == id }) else { return }
+                let trie = papiers[i].nature == .document && papiers[i].etat == nil
                 withAnimation(mouvement(.route)) { papiers[i] = p }
+                if trie, lampe == nil { dire(Paroles.trie(p, collaborateur), pendant: 4.2) }
             }
             if !Task.isCancelled { taches[.suivi(id)] = nil }
         }
@@ -235,7 +238,7 @@ extension Espace {
 
     /// Le rappel suit ce qui manque. `choisi` : il vient de le demander, l'iPhone peut lui poser la question.
     func poserRappel(choisi: Bool = false) {
-        guard !fige, quitter == nil, porte == .ouverte, etat == .pret else { return }
+        guard !fige, porte == .ouverte, etat == .pret else { return }
         let p = Programme(rappel: rappel, manquent: pastille, demande: mois?.demande, societe: societe?.id, cabinet: accueil?.previent == true)
         guard choisi || p != rappelPose else { return }
         rappelPose = p
@@ -265,6 +268,6 @@ extension Depot {
         let ecrit: [String?] = [lecture.fournisseur, lecture.numero, lecture.montant?.complet, lecture.jour?.complet, paiement, geste]
         // Les papiers dessinés de la démonstration n'ont pas d'original.
         let original = fichier.isEmpty ? Data(ecrit.map { $0 ?? "" }.joined(separator: "|").utf8) : fichier
-        return Empreinte.de(Data((societe ?? "").utf8) + original)
+        return Empreinte.de(Data((societe ?? "").utf8), original)
     }
 }

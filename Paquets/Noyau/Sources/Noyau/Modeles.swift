@@ -118,6 +118,8 @@ public enum Nature: String, Codable, Hashable, Sendable {
     case ticketCarte = "ticket_carte"
     /// Le total de la caisse, pour tout un mois ou pour un seul soir.
     case ticketZ = "ticket_z"
+    /// Envoyé depuis une autre application : le cabinet n'a pas encore dit ce que c'est.
+    case document
 
     public var estFeminin: Bool { self == .facture }
     /// Il couvre tout un mois, sans paiement en face : l'application le demande chaque mois.

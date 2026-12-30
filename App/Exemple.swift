@@ -29,10 +29,8 @@ enum Exemple {
         return Espace(source: source, appareil: appareil, services: services, reserve: fige ? nil : Reserve.commune, porte: porte, fige: fige, horloge: { maintenant })
     }
 
-    /// Le dossier est dans l'application. La fenêtre de partage, rangée dedans, va le lire chez elle.
     private static func lire() -> (URL, Scenario) {
-        let application = Bundle.main.bundleURL.pathExtension == "appex" ? Bundle.main.bundleURL.deletingLastPathComponent().deletingLastPathComponent() : Bundle.main.bundleURL
-        let dossier = application.appending(path: "Exemples")
+        let dossier = Bundle.main.bundleURL.appending(path: "Exemples")
         guard let scenario = try? Scenario(dossier: dossier) else { fatalError("Exemples") }
         return (dossier, scenario)
     }

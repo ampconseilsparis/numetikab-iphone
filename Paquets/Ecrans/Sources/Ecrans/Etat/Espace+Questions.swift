@@ -45,7 +45,6 @@ extension Espace {
         let id = prise.id, parti = await envoyer(cliches.map { Piece($0, genre: .courrier) })
         guard estLa(id) else { return }
         guard let premier = parti.recus.first else { return conclure(parti) }
-        if quitter != nil { return passer(.bonne(cliches[0].lecture), reussi: true) }
         reussites += 1
         appareil.fermer()
         eclairer(.courrier(premier.id))

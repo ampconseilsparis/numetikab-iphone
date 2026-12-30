@@ -47,7 +47,7 @@ public struct Envoi: Codable, Hashable, Sendable, Identifiable {
 
 /// La file des envois. `Reserve` garde ce qui attend quand l'application se ferme.
 public struct FileEnvoi: Hashable, Sendable {
-    public static let octetsMax = 20_000_000
+    public static let octetsMax = 50_000_000
     public static let pagesMax = 40
     /// Cinq secondes, puis de plus en plus rarement, jusqu'à un essai par quart d'heure.
     static let attentes: [TimeInterval] = [5, 15, 60, 300, 900]

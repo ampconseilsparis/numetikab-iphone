@@ -9,12 +9,12 @@ struct ScenePhoto: View {
     var body: some View {
         ZStack(alignment: .bottom) {
             if espace.prise.etape != .coupe {
-                espace.appareil.image(espace.sujet, lumiere, bas: lumiere.prise || espace.quitter != nil ? 0 : Self.bas)
+                espace.appareil.image(espace.sujet, lumiere, bas: lumiere.prise ? 0 : Self.bas)
                     .accessibilityLabel(lumiere.prise ? "" : Textes.Voix.viseur)
             }
             Group {
                 switch espace.prise.etape {
-                case .vise, .net, .lit: if espace.quitter == nil { commandes }
+                case .vise, .net, .lit: commandes
                 case .lus(let ids): PanneauLus(espace: espace, papiers: ids.compactMap(espace.papier))
                 case .carte(let l, let force): PanneauTicketCarte(espace: espace, lecture: l, force: force)
                 case .doute(let l, let choix): PanneauDoute(espace: espace, lecture: l, choix: choix)
@@ -204,15 +204,13 @@ private struct ResteDuLot: View {
     }
 }
 
-/// « Terminer », avec « Photo suivante » tant qu'il en reste. Depuis une autre application, on y retourne.
+/// « Terminer », avec « Photo suivante » tant qu'il en reste.
 private struct Suite: View {
     let espace: Espace
     var fin = Textes.Envoi.terminer
 
     var body: some View {
-        if let quitter = espace.quitter {
-            Button(Textes.Envoi.terminer, action: quitter).buttonStyle(BoutonPrincipal())
-        } else if espace.aPrendreEncore > 0 {
+        if espace.aPrendreEncore > 0 {
             CoteACote {
                 Button(Textes.Envoi.terminer) { espace.terminerGeste() }.buttonStyle(BoutonSecond())
                 Button(espace.enMorceaux != nil && espace.prise.origine == .fichier ? Textes.Envoi.fichierSuivant : Textes.Envoi.suivante) { espace.suivante() }.buttonStyle(BoutonPrincipal())
@@ -244,9 +242,7 @@ private struct PanneauTicketCarte: View {
             }
             ResteDuLot(espace: espace, attente: false)
         } boutons: {
-            if espace.quitter != nil {
-                ailleurs
-            } else if force {
+            if force {
                 VStack(spacing: 9) {
                     Button(Textes.TicketCarte.double) { Task { await espace.demanderDouble() } }.buttonStyle(BoutonPrincipal())
                     Button(Textes.TicketCarte.jeSais, action: accepter).buttonStyle(BoutonSecond(large: true))
@@ -257,21 +253,6 @@ private struct PanneauTicketCarte: View {
                     Button(Textes.TicketCarte.reprendre) { espace.reprendrePhoto() }.buttonStyle(BoutonPrincipal())
                 }
                 Button(Textes.TicketCarte.jeNaiQueCa) { espace.avertir(lecture) }.buttonStyle(BoutonLien())
-            }
-        }
-    }
-
-    /// Depuis une autre application, il n'y a pas de photo à reprendre : on ferme, ou on l'envoie en le sachant.
-    @ViewBuilder private var ailleurs: some View {
-        if force {
-            VStack(spacing: 9) {
-                Button(Textes.fermer) { espace.eteindre() }.buttonStyle(BoutonPrincipal())
-                Button(Textes.TicketCarte.jeSais, action: accepter).buttonStyle(BoutonSecond(large: true))
-            }
-        } else {
-            CoteACote {
-                Button(Textes.TicketCarte.jeNaiQueCa) { espace.avertir(lecture) }.buttonStyle(BoutonSecond())
-                Button(Textes.fermer) { espace.eteindre() }.buttonStyle(BoutonPrincipal())
             }
         }
     }
@@ -354,9 +335,7 @@ private struct PanneauPasLeBon: View {
         } boutons: {
             VStack(spacing: 9) {
                 Group {
-                    if espace.quitter != nil {
-                        Button(Textes.fermer) { espace.eteindre() }
-                    } else if espace.prise.origine == .fichier {
+                    if espace.prise.origine == .fichier {
                         Button(Textes.Envoi.autreFichier) { espace.autreFichier() }
                     } else {
                         Button(Textes.Envoi.reprendre) { espace.reprendrePhoto() }
@@ -381,11 +360,7 @@ private struct PanneauInconnu: View {
             TitreLu(nom: lecture.fournisseur ?? Textes.Factures.nom(lecture.nature), montant: lecture.montant?.complet, sous: Textes.Envoi.pasDansLaListe(lecture.nature))
         } boutons: {
             CoteACote {
-                if espace.quitter == nil {
-                    Button(Textes.TicketCarte.reprendre) { espace.reprendrePhoto() }.buttonStyle(BoutonSecond())
-                } else {
-                    Button(Textes.fermer) { espace.eteindre() }.buttonStyle(BoutonSecond())
-                }
+                Button(Textes.TicketCarte.reprendre) { espace.reprendrePhoto() }.buttonStyle(BoutonSecond())
                 Button(Textes.Envoi.garder) { Task { await espace.trancher(nil) } }.buttonStyle(BoutonPrincipal())
             }
         }
@@ -405,9 +380,7 @@ private struct PanneauRefus: View {
                 Text(Textes.Envoi.refusSuite(refus)).texte(15.5, .regular, .encreDouce).lineSpacing(2)
             }
         } boutons: {
-            if espace.quitter != nil {
-                Button(Textes.fermer) { espace.eteindre() }.buttonStyle(BoutonPrincipal())
-            } else if let g = espace.gesteVise, g.genre == .fichier {
+            if let g = espace.gesteVise, g.genre == .fichier {
                 Button(Textes.Bilan.choisir) {
                     espace.eteindre()
                     espace.choisir(.fichiers, pour: .geste(g.id))

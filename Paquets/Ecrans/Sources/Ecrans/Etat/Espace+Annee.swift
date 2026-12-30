@@ -184,9 +184,11 @@ extension Espace {
     }
 }
 
-/// L'empreinte d'un fichier : deux originaux identiques ont la même.
+/// L'empreinte d'un fichier : deux originaux identiques ont la même. Un gros fichier se lit au fil de l'eau, sans être recopié.
 enum Empreinte {
-    static func de(_ fichier: Data) -> String {
-        SHA256.hash(data: fichier).map { String($0 >> 4, radix: 16) + String($0 & 15, radix: 16) }.joined()
+    static func de(_ morceaux: Data...) -> String {
+        var lecture = SHA256()
+        for m in morceaux { lecture.update(data: m) }
+        return lecture.finalize().map { String($0 >> 4, radix: 16) + String($0 & 15, radix: 16) }.joined()
     }
 }

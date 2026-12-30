@@ -59,10 +59,7 @@ for ecran in "$@"; do
 done
 xcrun simctl terminate "$iphone" fr.numetikab.client 2> /dev/null || true
 rm -f "$dossier/avant.png"
-for f in "$dossier"/*.png; do
-  sips -s format jpeg -s formatOptions 88 "$f" --out "${f%.png}.jpg" > /dev/null
-  rm "$f"
-done
+en_jpeg "$dossier"
 ls "$dossier" | wc -l
 [ "$manques" -eq 0 ] || python3 outils/fermetures.py "$dossier" "$application"
 [ "$manques" -eq 0 ]

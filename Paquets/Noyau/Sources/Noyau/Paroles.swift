@@ -230,14 +230,27 @@ public enum Paroles {
     public static func compte(_ prenom: String) -> Parole { Parole(t("Ici, c’est vous qui décidez.")) }
     public static let avantDeFermer = Parole(t("Vous nous quittez ?"), .desole)
 
-    // MARK: Depuis une autre application
+    // MARK: Depuis une autre application. Rien à choisir : il prend, et le tri se fait au cabinet.
 
-    public static let partageArrive = Parole(t("Je regarde ce que c’est."), .lire)
-    public static func partageConnu(_ n: Nature, reste: Int) -> Parole {
-        let cherchais = "Je \(n.estFeminin ? "la" : "le") cherchais ! "
-        return Parole(t(cherchais + (reste > 1 ? "Plus que \(reste)." : reste == 1 ? "Plus qu’un papier." : "Tout y est.")), .content)
+    public static func jePrends(_ n: Int) -> Parole { Parole(t(n > 1 ? "Je prends vos \(n) documents." : "Je prends votre document."), .lire) }
+    public static let cestParti = Parole(t("C’est parti. Je m’occupe du tri."), .content)
+    /// Personne n'est encore entré sur cet iPhone.
+    public static func sansAcces(_ n: Int) -> Parole { Parole(t(n > 1 ? "Je garde vos \(n) documents." : "Je garde votre document."), .yeux(.bas)) }
+    /// Certains ne passent pas. Les autres sont pris.
+    public static func sauf(_ laisses: Int, pris: Int) -> Parole {
+        guard pris > 0 else { return Parole(t(laisses > 1 ? "Ces fichiers ne passent pas." : "Ce fichier ne passe pas."), .desole) }
+        let combien = pris > 1 ? "\(pris)" : "un"
+        return Parole(t("J’en ai pris \(combien). " + (laisses > 1 ? "Les autres ne passent pas." : "Celui-ci ne passe pas.")), .desole)
     }
-    public static func partageFini(_ p: Papier) -> Parole { Parole(t("C’est fini. \(p.nature.estFeminin ? "Payée" : "Payé") le \(p.jour.long)."), .content) }
+
+    /// L'application est ouverte, et il vient d'arriver au cabinet.
+    public static let jeTrie = Parole(t("C’est arrivé. Je regarde ce que c’est."), .lire)
+    /// Le tri est fait : on dit ce que c'était. Ce qui ne se reconnaît pas va chez la personne qui suit le dossier, jamais au client.
+    public static func trie(_ p: Papier, _ collaborateur: String) -> Parole {
+        if p.nature == .document { return Parole(t("Je ne sais pas ce que c’est. \(collaborateur) regarde."), .yeux(.bas)) }
+        if p.nature.duMois { return Parole(t("Votre \(Textes.Envoi.quoi(p.nature, p.debut, p.jour).minuscule). C’est rangé."), .content) }
+        return Parole(t("\(p.fournisseur)\(p.montant.map { ", " + $0.complet } ?? ""). C’est rangé."), .content)
+    }
 
     /// « six », « deux » : à voix haute, un petit nombre se dit en lettres.
     static func lettres(_ n: Int) -> String {

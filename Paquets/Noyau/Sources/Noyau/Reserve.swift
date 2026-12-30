@@ -9,6 +9,17 @@ public struct Reserve: Sendable {
         public var le: Date
     }
 
+    /// La société ouverte dans l'application.
+    public struct Ici: Codable, Hashable, Sendable {
+        public var societe: Societe.ID
+        public var nom: String
+
+        public init(societe: Societe.ID, nom: String) {
+            self.societe = societe
+            self.nom = nom
+        }
+    }
+
     private let dossier: URL
 
     public init(dossier: URL) { self.dossier = dossier }
@@ -28,7 +39,7 @@ public struct Reserve: Sendable {
         return fichiers.compactMap { f -> Garde? in
             guard f.pathExtension == "fiche", !connus.contains(f.deletingPathExtension().lastPathComponent),
                   let ecrit = try? Data(contentsOf: f), var garde = try? JSONDecoder().decode(Garde.self, from: ecrit),
-                  let papier = try? Data(contentsOf: original(garde.envoi.id)) else { return nil }
+                  let papier = try? Data(contentsOf: original(garde.envoi.id), options: .alwaysMapped) else { return nil }
             garde.depot.fichier = papier
             return garde
         }
@@ -38,6 +49,20 @@ public struct Reserve: Sendable {
     public func oublier(_ id: Envoi.ID) {
         // La fiche d'abord : sans elle, l'original ne compte plus.
         for f in [fiche(id), original(id)] { try? FileManager.default.removeItem(at: f) }
+    }
+
+    /// Où est l'original : l'iPhone en dessine la première page.
+    public func original(_ id: Envoi.ID) -> URL { dossier.appending(path: id + ".original") }
+
+    // MARK: Chez qui
+
+    /// « Partager » le lit : elle sait ainsi chez qui va un papier, même sans réseau. Vide tant que personne n'est entré sur cet iPhone.
+    public var ici: Ici? { (try? Data(contentsOf: chez)).flatMap { try? JSONDecoder().decode(Ici.self, from: $0) } }
+
+    public func retenir(_ i: Ici) {
+        guard i != ici else { return }
+        try? ouvrir()
+        try? JSONEncoder().encode(i).write(to: chez, options: .atomic)
     }
 
     // MARK: Les réponses
@@ -68,7 +93,7 @@ public struct Reserve: Sendable {
 
     private var carnet: URL { dossier.appending(path: "reponses.json") }
     private var propose: URL { dossier.appending(path: "rappel-propose") }
+    private var chez: URL { dossier.appending(path: "chez.json") }
     private func fiche(_ id: Envoi.ID) -> URL { dossier.appending(path: id + ".fiche") }
-    private func original(_ id: Envoi.ID) -> URL { dossier.appending(path: id + ".original") }
     private func ouvrir() throws { try FileManager.default.createDirectory(at: dossier, withIntermediateDirectories: true) }
 }

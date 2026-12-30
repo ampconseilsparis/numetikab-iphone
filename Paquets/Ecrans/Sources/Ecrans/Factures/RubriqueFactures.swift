@@ -273,7 +273,7 @@ struct LignePapier: View {
                 } droite: {
                     VStack(alignment: taille.isAccessibilitySize ? .leading : .trailing, spacing: 1) {
                         if let m = papier.montant { Text(m.complet).texte(16, .semibold, .encre).monospacedDigit() }
-                        Text(papier.etat ?? Textes.Envoi.etape(papier.etape, papier.nature)).texte(13.5, .medium, fini ? .vertFonce : .lien)
+                        Text(Textes.Envoi.ou(papier)).texte(13.5, .medium, fini ? .vertFonce : .lien)
                             .contentTransition(.opacity)
                     }
                 }

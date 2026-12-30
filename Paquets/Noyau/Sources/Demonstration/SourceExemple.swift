@@ -13,6 +13,8 @@ public actor SourceExemple: Source {
     private var rappel: Rappel?
     private var recus: [Envoi.ID: Recu] = [:]
     private var papiersRecus: [Papier] = []
+    /// Venus d'une autre application, pas encore triés.
+    private var aTrier: [Papier.ID: Depot] = [:]
     private var echanges: [Message] = []
     private var essais = 5
     private var sortie: AsyncStream<Manque>.Continuation?
@@ -68,7 +70,11 @@ public actor SourceExemple: Source {
         if let deja = recus[envoi] { return deja }
         let recu: Recu
         switch depot.genre {
-        case .papier: recu = .papier(ranger(depot))
+        case .papier: recu = .papier(noter(lu(depot, numero)))
+        case .aTrier:
+            let jour = scenario.maintenant.jour, nom = Textes.Partage.nom(depot.nom)
+            aTrier[numero] = depot
+            recu = .papier(noter(Papier(id: numero, fournisseur: nom, nature: .document, jour: jour, origine: depot.origine, suivi: [Suivi(quand: scenario.maintenant)])))
         case .annee: recu = .fichier(try Self.lire("fichier", dossier))
         case .courrier:
             let courrier: Courrier = try Self.lire("courrier", dossier)
@@ -80,28 +86,59 @@ public actor SourceExemple: Source {
         return recu
     }
 
-    private func ranger(_ depot: Depot) -> Papier {
+    private var numero: Papier.ID { "envoi-\(papiersRecus.count + 1)" }
+
+    private func noter(_ p: Papier) -> Papier {
+        papiersRecus.append(p)
+        return p
+    }
+
+    /// Le papier tel que le cabinet le range.
+    private func lu(_ depot: Depot, _ id: Papier.ID) -> Papier {
         let l = depot.lecture, jour = l.jour ?? scenario.maintenant.jour
         let ligne = etat.mois?.fournisseurs.first { f in f.paiements.contains { $0.id == depot.paiement } }
         let moyen = ligne?.paiements.first { $0.id == depot.paiement }?.moyen
         let lieu = l.nature == .releve ? "Banque " : l.nature == .ticketZ ? "Ventes " : "Achats "
-        let papier = Papier(
-            id: "envoi-\(papiersRecus.count + 1)", fournisseur: (l.nature.duMois ? ligne?.nom : nil) ?? l.fournisseur ?? "Papier", nature: l.nature, debut: l.debut, jour: jour, montant: l.montant, tva: l.tva,
+        return Papier(
+            id: id, fournisseur: (l.nature.duMois ? ligne?.nom : nil) ?? l.fournisseur ?? "Papier", nature: l.nature, debut: l.debut, jour: jour, montant: l.montant, tva: l.tva,
             origine: depot.origine, sens: l.nature == .ticketZ ? .vente : .achat,
             suivi: [Suivi(quand: scenario.maintenant), Suivi(lieu: lieu + String(jour.annee))],
             comptee: depot.paiement.flatMap { scenario.comptes[$0] },
             reglement: moyen.map { $0 + ", le " + jour.long }, reglementNom: moyen == nil ? nil : l.nature.estFeminin ? "Payée" : "Payé"
         )
-        papiersRecus.append(papier)
-        return papier
+    }
+
+    /// L'agent l'ouvre, voit ce que c'est, et le range à sa place : la ligne qui l'attendait disparaît de la liste.
+    /// Ici, le nom du fichier suffit à reconnaître un relevé ou un ticket Z. Le reste est la facture suivante de la liste.
+    private func trier(_ id: Papier.ID) -> Papier? {
+        guard let i = papiersRecus.firstIndex(where: { $0.id == id }), var depot = aTrier.removeValue(forKey: id) else { return nil }
+        let nom = (depot.nom ?? "").simplifie, manquants = Set(etat.mois?.aEnvoyer.flatMap(\.manquants).map(\.id) ?? [])
+        let nature: Nature = nom.contains("releve") ? .releve : nom.contains("caisse") ? .ticketZ : .facture
+        guard let trouve = scenario.papiers.first(where: { $0.lecture.nature == nature && manquants.contains($0.paiement) }) else {
+            papiersRecus[i].etat = Textes.Partage.regarde((try? accueil())?.cabinet.collaborateur ?? "")
+            return papiersRecus[i]
+        }
+        depot.lecture = trouve.lecture
+        depot.paiement = trouve.paiement
+        papiersRecus[i] = lu(depot, id)
+        etat.recevoir(.papier(papiersRecus[i]), depot)
+        sortie?.yield(etat)
+        return papiersRecus[i]
     }
 
     public func suivre(_ id: Papier.ID) -> AsyncStream<Papier> {
         let (flux, sortie) = AsyncStream.makeStream(of: Papier.self)
         Task {
-            for (secondes, minutes) in [(2.6, 3), (2.0, 4)] {
-                await attendre(secondes)
-                if let p = avancer(id, minutes) { sortie.yield(p) }
+            if aTrier[id] != nil {
+                await attendre(2.6)
+                if let p = trier(id) { sortie.yield(p) }
+            }
+            // Personne ne sait encore ce que c'est : il attend là.
+            if papiersRecus.first(where: { $0.id == id })?.nature != .document {
+                for (secondes, minutes) in [(2.6, 3), (2.0, 4)] {
+                    await attendre(secondes)
+                    if let p = avancer(id, minutes) { sortie.yield(p) }
+                }
             }
             sortie.finish()
         }
