@@ -268,6 +268,8 @@ public struct ASigner: Codable, Hashable, Sendable, Identifiable {
     public var nom: String
     public var de: String
     public var signeLe: Moment?
+    /// Ce qu'il en avait déjà lu, sur ce téléphone ou un autre : les pages, comptées depuis un.
+    public var pagesVues: [Int]?
 }
 
 // MARK: Tenir à jour

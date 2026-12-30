@@ -100,6 +100,9 @@ public actor SourceExemple: Source {
 
     public func contenu(_ document: ASigner.ID) throws -> Data { try Data(contentsOf: dossier.appending(path: "scenario/\(document).pdf")) }
 
+    public func lues(_ document: ASigner.ID, _ pages: Set<Int>) -> Bool { true }
+    public func pageOuSigner(_ document: ASigner.ID) -> URL? { nil }
+
     public func gestion() throws -> Gestion { try m.gestion ?? Self.lire("gestion", dossier) }
 
     public func nouvelles() -> AsyncStream<Manque> {

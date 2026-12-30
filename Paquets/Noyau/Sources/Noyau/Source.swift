@@ -15,6 +15,11 @@ public protocol Source: Sendable {
     /// Le document à signer, en entier : un PDF. Une fois signé, l'original avec sa preuve.
     func contenu(_ document: ASigner.ID) async throws -> Data
 
+    /// Les pages qu'il a vues jusqu'en bas, comptées depuis zéro. Rend vrai quand le cabinet a la preuve que tout est lu.
+    func lues(_ document: ASigner.ID, _ pages: Set<Int>) async throws -> Bool
+    /// La page du service de signature, pour lui seul. Le cabinet la refuse tant que tout n'est pas lu. Vide : il signe dans l'application.
+    func pageOuSigner(_ document: ASigner.ID) async throws -> URL?
+
     /// Envoie un papier, un courrier, ou le fichier de toute une année. `envoi` est l'empreinte de l'original : s'il arrive deux fois,
     /// parce que la réponse s'est perdue, il ne compte qu'une fois. Lève `Envoi.Refus` quand il est inutile de réessayer.
     func deposer(_ envoi: Envoi.ID, _ depot: Depot) async throws -> Recu

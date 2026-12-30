@@ -34,7 +34,7 @@ struct SceneSignature: View {
             .accessibilityHidden(espace.signe)
             if espace.signe, document.signeLe == nil {
                 Rectangle().fill(Color.nuit.opacity(0.5)).ignoresSafeArea(edges: .bottom)
-                    .onTapGesture { ouvrirLeCadre(false) }
+                    .onTapGesture { fermerLeCadre() }
                     .accessibilityHidden(true)
                     .transition(.opacity)
                 signer.transition(.move(edge: .bottom))
@@ -75,7 +75,7 @@ struct SceneSignature: View {
             CoteACote {
                 Button(Textes.Envoi.uneQuestion) { espace.demander(sur: document.nom) }.buttonStyle(BoutonSecond())
                 if lettre.lue {
-                    Button(Textes.Signature.signer) { ouvrirLeCadre(true) }.buttonStyle(BoutonPrincipal())
+                    Button(Textes.Signature.signer) { Task { await espace.allerSigner(document) } }.buttonStyle(BoutonPrincipal()).disabled(espace.occupe)
                 } else {
                     Button(Textes.Signature.suite) { suite += 1 }.buttonStyle(BoutonPrincipal()).disabled(lettre.fichier == nil)
                 }
@@ -84,7 +84,7 @@ struct SceneSignature: View {
     }
 
     private var signer: some View {
-        PanneauBas(fermer: { ouvrirLeCadre(false) }) {
+        PanneauBas(fermer: fermerLeCadre) {
             TitrePanneau(Textes.Signature.titre).padding(.bottom, 12)
             CadreSignature(trace: $espace.trace)
             Text(Textes.Signature.accord).texte(14, .regular, .encreDouce).padding(.top, 10)
@@ -96,10 +96,10 @@ struct SceneSignature: View {
         }
     }
 
-    private func ouvrirLeCadre(_ oui: Bool) {
+    private func fermerLeCadre() {
         withAnimation(espace.mouvement(.glisse)) {
-            espace.signe = oui
-            if !oui { espace.trace = [] }
+            espace.signe = false
+            espace.trace = []
         }
     }
 }

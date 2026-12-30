@@ -96,11 +96,13 @@ public struct Services {
     /// L'iPhone laisse-t-il passer les messages ? Vide tant qu'il ne l'a pas demandé.
     public var permis: @MainActor () async -> Bool?
     public var copier: @MainActor (String) -> Void
+    /// Ouvre une page dans l'application, et attend qu'il la ferme.
+    public var ouvrir: @MainActor (URL) async -> Void
 
     public init(
         moyen: Textes.Acces.Moyen = .visage, reconnaitre: @escaping @MainActor () async -> Bool, ecrire: @escaping @MainActor (Courriel) async -> Bool,
         rappeler: @escaping @MainActor (Programme, Bool) async -> Void, permis: @escaping @MainActor () async -> Bool? = { true },
-        copier: @escaping @MainActor (String) -> Void
+        copier: @escaping @MainActor (String) -> Void, ouvrir: @escaping @MainActor (URL) async -> Void = { _ in }
     ) {
         self.moyen = moyen
         self.reconnaitre = reconnaitre
@@ -108,6 +110,7 @@ public struct Services {
         self.rappeler = rappeler
         self.permis = permis
         self.copier = copier
+        self.ouvrir = ouvrir
     }
 
     /// Tout va toujours bien : pour la démonstration.

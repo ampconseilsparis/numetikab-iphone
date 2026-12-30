@@ -1,6 +1,7 @@
 import Ecrans
 import Foundation
 import Telephone
+import UIKit
 
 /// Ce que l'application branche en s'ouvrant : pour l'instant, la société d'exemple.
 enum Depart {
@@ -8,6 +9,7 @@ enum Depart {
     private static let memoire = URL.applicationSupportDirectory.appending(path: "cabinet.json")
 
     static func espace() -> Espace {
+        if let adresse { return cabinet(adresse) }
         #if targetEnvironment(simulator)
         return simule()
         #else
@@ -40,6 +42,16 @@ enum Depart {
     /// Ce que fait un vrai iPhone : le visage, le mail, le rappel.
     static let iphone = Services(
         moyen: Iphone.moyen, reconnaitre: Iphone.reconnaitre, ecrire: Mail.ecrire,
-        rappeler: Rappels.poser, permis: Rappels.permis, copier: Iphone.copier
+        rappeler: Rappels.poser, permis: Rappels.permis, copier: Iphone.copier, ouvrir: PageWeb.ouvrir
     )
+
+    /// Le vrai cabinet. Vide tant qu'il n'ouvre pas l'application à ses clients : la société d'exemple prend sa place.
+    private static let adresse: URL? = nil
+
+    private static func cabinet(_ adresse: URL) -> Espace {
+        let cles = ClesDeLaPuce(reconnu: Iphone.reconnu)
+        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
+        let source = SourceCabinet(adresse: adresse, cles: cles, telephone: .init(nom: UIDevice.current.name, modele: UIDevice.current.model, version: version))
+        return Espace(source: source, appareil: AppareilPhoto(), services: iphone, reserve: .commune, porte: cles.appareil == nil ? .mail : .confirmer)
+    }
 }

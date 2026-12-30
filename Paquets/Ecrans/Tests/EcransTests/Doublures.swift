@@ -65,9 +65,24 @@ actor SourceDEssai: Source {
         return try await cabinet.gestion()
     }
 
+    var pagesLues: Set<Int> = []
+    var pageDuService: URL?
+    func passerParLeService(_ page: URL) { pageDuService = page }
+
     func contenu(_ document: ASigner.ID) async throws -> Data {
         try joindre()
         return try await cabinet.contenu(document)
+    }
+
+    func lues(_ document: ASigner.ID, _ pages: Set<Int>) async throws -> Bool {
+        try joindre()
+        pagesLues = pages
+        return true
+    }
+
+    func pageOuSigner(_ document: ASigner.ID) async throws -> URL? {
+        try joindre()
+        return pageDuService
     }
 
     func deposer(_ envoi: Envoi.ID, _ depot: Depot) async throws -> Recu {

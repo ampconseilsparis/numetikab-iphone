@@ -22,6 +22,7 @@ struct GestesTests {
         var services = Services.demonstration
         services.rappeler = { [notes] p, choisi in notes.rappels.append("\(p.rappel) \(p.manquent) \(choisi)") }
         services.permis = { [notes] in notes.permis }
+        services.ouvrir = { [notes] in notes.pages.append($0) }
         let e = Espace(source: source, appareil: appareil, services: services, reserve: Reserve(dossier: dossier), porte: porte, horloge: { midi })
         e.relireReserve()
         await e.charger()
@@ -91,6 +92,22 @@ struct GestesTests {
         #expect(e.lettres[s.id]?.lue == true)
         e.signer(s)
         #expect(e.signature(s.id)?.signeLe != nil && e.aSigner.isEmpty && !e.signe && e.trace.isEmpty)
+    }
+
+    /// Avec le vrai service de signature : sa page ne s'ouvre qu'à qui a tout lu.
+    @Test func signerParLeService() async throws {
+        let e = await ouvrir()
+        let s = try #require(e.aSigner.first), page = try #require(URL(string: "https://exemple.fr/signer"))
+        await source.passerParLeService(page)
+        e.eclairer(.signature(s.id))
+        await e.ouvrir(lettre: s.id)
+        e.vues([0, 1, 2], de: 4, lettre: s.id)
+        await e.allerSigner(s)
+        #expect(notes.pages.isEmpty)
+        e.vues([3], de: 4, lettre: s.id)
+        await e.allerSigner(s)
+        #expect(notes.pages == [page] && !e.signe)
+        #expect(await source.pagesLues == [0, 1, 2, 3])
     }
 
     private func photo(_ but: Prise.But, _ devant: [Cliche], _ e: Espace) async {
@@ -725,6 +742,8 @@ struct GestesTests {
 private let midi = Moment(jour: Jour(annee: 2027, mois: 1, jour: 13)!, heure: 14, minute: 2)
 
 @MainActor private final class Notes {
+    /// Les pages ouvertes dans l\'application.
+    var pages: [URL] = []
     var rappels: [String] = []
     var permis: Bool? = true
     var lues: [String] = []

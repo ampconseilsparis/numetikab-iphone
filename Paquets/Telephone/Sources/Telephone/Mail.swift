@@ -31,7 +31,7 @@ public enum Mail {
         return await UIApplication.shared.open(url)
     }
 
-    private static func devant() -> UIViewController? {
+    static func devant() -> UIViewController? {
         let fenetre = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first
         var ecran = fenetre?.rootViewController
         while let dessus = ecran?.presentedViewController { ecran = dessus }

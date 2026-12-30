@@ -163,6 +163,7 @@ extension Espace {
         let de = societe?.id, fichier = try? await source.contenu(id)
         guard societe?.id == de, !Task.isCancelled else { return }
         lettres[id, default: Lettre()].fichier = fichier
+        lettres[id, default: Lettre()].vues.formUnion((signature(id)?.pagesVues ?? []).map { $0 - 1 })
         lettres[id, default: Lettre()].ratee = fichier == nil
     }
 
@@ -170,7 +171,34 @@ extension Espace {
         guard var l = lettres[id] else { return }
         l.pages = total
         l.vues.formUnion(pages)
-        if l != lettres[id] { withAnimation(mouvement(.bref)) { lettres[id] = l } }
+        guard l != lettres[id] else { return }
+        withAnimation(mouvement(.bref)) { lettres[id] = l }
+        // La preuve se fait au fil de la lecture. Sans réseau, elle repart au moment de signer.
+        Task { _ = try? await source.lues(id, l.vues) }
+    }
+
+    /// Il a tout vu : la page du service de signature s'ouvre, ou le cadre où signer avec le doigt.
+    func allerSigner(_ s: ASigner) async {
+        guard let lettre = lettres[s.id], lettre.lue, !occupe else { return }
+        occupe = true
+        defer { occupe = false }
+        do {
+            guard try await source.lues(s.id, lettre.vues) else { return dire(Paroles.pasTout) }
+            if let page = try await source.pageOuSigner(s.id) {
+                await services.ouvrir(page)
+                // Signée ou non, c'est le cabinet qui le sait. Le document signé remplace l'autre.
+                await charger()
+                if signature(s.id)?.signeLe != nil {
+                    lettres[s.id] = nil
+                    reussites += 1
+                    await ouvrir(lettre: s.id)
+                }
+            } else {
+                withAnimation(mouvement(.glisse)) { signe = true }
+            }
+        } catch {
+            dire(Paroles.pasParti)
+        }
     }
 
     /// Jamais sans avoir vu toutes les pages.
