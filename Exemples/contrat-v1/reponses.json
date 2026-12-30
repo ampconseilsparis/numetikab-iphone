@@ -7,5 +7,14 @@
   { "societe": "pizza-soleil", "le": "2027-01-13T14:05", "quoi": { "geste": { "id": "loyer", "etat": "demande" } } },
   { "societe": "pizza-soleil", "le": "2027-01-13T14:06", "quoi": { "chiffres": { "stock": 234000, "caisse": 31200 } } },
   { "societe": "pizza-soleil", "le": "2027-01-13T14:06", "quoi": { "sans_petits": {} } },
-  { "societe": "pizza-soleil", "le": "2027-01-13T14:07", "quoi": { "rappel": { "quand": "dimanche" } } }
+  { "societe": "pizza-soleil", "le": "2027-01-13T14:07", "quoi": { "rappel": { "quand": "dimanche" } } },
+  { "societe": "pizza-soleil", "le": "2027-01-13T14:08", "quoi": { "geste": { "id": "2026-halles-moreau", "etat": "force" } } },
+  { "societe": "pizza-soleil", "le": "2027-01-13T14:08", "quoi": { "geste": { "id": "2026-halles-moreau", "etat": "reprend" } } },
+  { "societe": "pizza-soleil", "le": "2027-01-13T14:09", "quoi": { "chiffres": { "annee": 2026, "stock": 234000 } } },
+  { "societe": "pizza-soleil", "le": "2027-01-13T14:09", "quoi": { "sans_petits": { "annee": 2026 } } },
+  { "societe": "pizza-soleil", "le": "2027-01-13T14:10", "quoi": { "doublon": { "id": "telecom", "suite": "reclame" } } },
+  { "societe": "pizza-soleil", "le": "2027-01-13T14:10", "quoi": { "relance": { "creance": "mairie" } } },
+  { "societe": "pizza-soleil", "le": "2027-01-13T14:11", "quoi": { "facture": { "_0": { "id": "4f6d2f6e-3a52-4c0e-9f0e-6a3a2f1b7c55", "client": { "nom": "Studio Mirabelle", "mail": "mirabelle@exemple.fr" }, "objet": "Buffet de printemps", "montant": 33000, "taux": 100, "avant": "2027-02-12" } } } },
+  { "societe": "pizza-soleil", "le": "2027-01-13T14:12", "quoi": { "avance": { "_0": { "id": "9b1c7c0e-55c8-4a3e-8a44-0d6a3b7e2f10", "nom": "Trajets pour la société", "sous": "38 km", "montant": 2417, "kilometres": 38 } } } },
+  { "societe": "pizza-soleil", "le": "2027-01-13T14:12", "quoi": { "rembourse": { "avances": [ "9b1c7c0e-55c8-4a3e-8a44-0d6a3b7e2f10" ] } } }
 ]

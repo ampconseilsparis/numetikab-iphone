@@ -192,15 +192,23 @@ public enum Paroles {
 
     // MARK: Le bilan
 
-    public static func bilan(_ b: BilanEnCours, collaborateur c: String) -> Parole {
+    /// `seul` : les réponses des fournisseurs arrivent au cabinet sans passer par le client.
+    public static func bilan(_ b: BilanEnCours, collaborateur c: String, aujourdhui: Jour, seul: Bool = true) -> Parole {
         if b.fini {
+            guard b.termine(aujourdhui) else { return Parole(t("Tout y est, jusqu’à aujourd’hui."), .content) }
             return Parole(t(b.gestes.contains { $0.etat == .force } ? "C’est complet. \(c) fait votre bilan." : "Tout y est. \(c) fait votre bilan."), .content)
         }
         let n = b.aFaire.count
-        if n == 0 { return Parole(t("Tout est demandé. La suite arrive sans vous."), .content) }
+        if n == 0 {
+            guard !b.demandes.isEmpty else { return Parole(t("Il ne manque que des petits tickets."), .yeux(.bas)) }
+            let attend = !seul && b.gestes.contains { $0.etat == .demande }
+            return Parole(t(attend ? "Tout est demandé. Envoyez-moi leurs réponses." : "Tout est demandé. La suite arrive sans vous."), .content)
+        }
+        // Il ne reste que le stock et la caisse : ce ne sont pas des factures.
+        guard b.facturesManquantes > 0 else { return Parole(t("Il me faut encore deux chiffres."), .yeux(.bas)) }
         let manquent = Visage.calcul(String(b.facturesManquantes))
         if n == b.gestes.count {
-            return Parole(t("\(b.facturesManquantes) factures à retrouver en \(lettres(n)) gestes."), manquent)
+            return Parole(t("\(Textes.nombre(b.facturesManquantes, "facture", "factures")) à retrouver en \(lettres(n)) geste\(n > 1 ? "s" : "")."), manquent)
         }
         return Parole(t(n == 1 ? "Plus qu’un geste." : "Plus que \(lettres(n)) gestes."), manquent)
     }
@@ -209,7 +217,8 @@ public enum Paroles {
         switch g.etat {
         case .recu: return Parole(t("\(g.nom), tout est là."), .content)
         case .attend: return toutPris
-        case .demande: return Parole(t("J’attends la réponse."), .mail)
+        case .demande: return Parole(t("On attend la réponse."), .mail)
+        case .lecture: return Parole(t("On range vos factures, une par une."), .lire)
         case .force:
             let dit = switch g.piece {
             case .factures: "Vous les avez retrouvées ? Je les prends."
@@ -221,7 +230,7 @@ public enum Paroles {
         }
         return switch (g.genre, g.piece) {
         case (.fichier, _): Parole(t(g.manquent > 1 ? "Un seul fichier pour les \(g.manquent) factures." : "Il n’en manque plus qu’une."), .page)
-        case (.chiffres, _): Parole(t("Combien valait votre stock le 31 au soir ?"), .yeux(.bas))
+        case (.chiffres, _): Parole(t("Il me faut encore deux chiffres."), .yeux(.bas))
         case (.mail, .echeancier): Parole(t("L’échéancier du contrat suffit pour l’année."), .mail)
         case (.mail, .facture): Parole(t("Je lui demande un double. Relisez, envoyez."), .mail)
         default: Parole(t("Le mail est prêt. Relisez, envoyez."), .mail)
@@ -230,16 +239,26 @@ public enum Paroles {
 
     public static let sansFacture = Parole(t("Je peux faire sans, mais attention."), .yeux(.bas))
     public static let anDernier = Parole(t("Je peux reprendre l’an dernier, mais attention."), .yeux(.bas))
-    public static func stock(_ m: Montant?) -> Parole { Parole(t("Combien valait votre stock le 31 au soir ?"), m.map(Visage.somme) ?? .yeux(.bas)) }
+    public static func stock(_ m: Montant?, le jour: Jour?) -> Parole {
+        Parole(t("Combien valait votre stock\(jour.map { " le \($0.long) au soir" } ?? "") ?"), m.map(Visage.somme) ?? .yeux(.bas))
+    }
     public static func caisse(_ m: Montant?) -> Parole { Parole(t("Et dans la caisse, combien d’espèces ?"), m.map(Visage.somme) ?? .yeux(.bas)) }
     public static func stockLu(_ m: Montant) -> Parole { Parole(t("J’ai lu \(m.rond) sur votre liste."), Visage.somme(m.arrondi)) }
-    public static let demande = Parole(t("C’est parti. La réponse arrivera chez moi."), .mail)
+    public static func demande(seul: Bool) -> Parole { Parole(t(seul ? "C’est parti. La réponse arrivera chez moi." : "C’est parti. Envoyez-moi sa réponse."), .mail) }
+    /// Il réclame un remboursement : la réponse est pour lui, pas pour nous.
+    public static let reclame = Parole(t("C’est parti. Dites-moi s’il refuse."), .mail)
     public static func aRepondu(_ destinataire: String) -> Parole { Parole(t("\(destinataire) a répondu."), .content) }
+    /// Toutes les factures de son fichier sont rangées.
+    public static func toutRange(_ g: Geste) -> Parole { Parole(t("\(g.nom), tout est là."), .content) }
     public static func continueSans(_ collaborateur: String) -> Parole { Parole(t("D’accord, on continue sans."), .content) }
 
     public static let stockManque = Parole(t("Il me faut votre stock, même à peu près."), .yeux(.bas))
     public static let caisseManque = Parole(t("Et les espèces de la caisse ?"), .yeux(.bas))
     public static let jeLis = Parole(t("Parfait, je le lis."), .lire)
+
+    /// Son fichier part, puis il arrive. Personne ne l'a encore lu : on n'annonce aucun compte.
+    public static let jePrendsLeFichier = Parole(t("Je prends votre fichier."), .lire)
+    public static let fichierArrive = Parole(t("C’est arrivé. On range les factures une par une."), .content)
 
     public static let litTout = Parole(t("Je les lis toutes."), .lire)
     public static func toutLu(_ n: Int) -> Parole { Parole(t("Vos \(n) factures y sont toutes."), .content) }
@@ -247,8 +266,12 @@ public enum Paroles {
 
     // MARK: Documents
 
-    public static let prets = Parole(t("Tout est là, prêt à envoyer."), .content)
-    public static func rayon(_ r: Rayon) -> Parole { Parole(t("Tout est rangé, jusqu’à vos statuts."), .content) }
+    public static let prets = Parole(t("Vos papiers sont ici, prêts à envoyer."), .content)
+    public static let rayon = Parole(t("Touchez un papier pour le lire."), .page)
+    public static let ouvreOriginal = Parole(t("Je l’ouvre…"), .lire)
+    public static let originalFerme = Parole(t("Il ne s’ouvre pas. On réessaie ?"), .desole)
+    public static let sansOriginal = Parole(t("Je n’ai pas l’original ici."), .yeux(.bas))
+    public static let original = Parole(t("Voilà l’original."), .page)
     public static func documentsVides(_ c: String) -> Parole { Parole(t("Je prépare vos papiers."), .page) }
     public static let reserve = Parole(t("Ici, vous envoyez les factures."), .yeux(.bas))
 

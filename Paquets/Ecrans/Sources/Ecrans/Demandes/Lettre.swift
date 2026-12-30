@@ -106,13 +106,13 @@ struct SceneSignature: View {
     }
 }
 
-/// Les pages du PDF, l'une sous l'autre. On peut les agrandir avec deux doigts.
-private struct PagesPDF: UIViewRepresentable {
+/// Les pages d'un PDF, l'une sous l'autre, ou une photo. On peut les agrandir avec deux doigts.
+struct PagesPDF: UIViewRepresentable {
     let fichier: Data
-    let suite: Int
+    var suite = 0
     /// Où il s'était arrêté.
-    let debut: Int
-    let vues: @MainActor (Set<Int>, Int) -> Void
+    var debut = 0
+    var vues: @MainActor (Set<Int>, Int) -> Void = { _, _ in }
 
     func makeUIView(context: Context) -> LecteurPages {
         let v = LecteurPages()
@@ -132,7 +132,7 @@ private struct PagesPDF: UIViewRepresentable {
     }
 }
 
-private final class LecteurPages: PDFView {
+final class LecteurPages: PDFView {
     var vues: @MainActor (Set<Int>, Int) -> Void = { _, _ in }
     var fichier = Data()
     var suite = 0
@@ -152,8 +152,22 @@ private final class LecteurPages: PDFView {
         pageBreakMargins = UIEdgeInsets(top: 0, left: 0, bottom: 10, right: 0)
         backgroundColor = UIColor(Color.fond)
         pageShadowsEnabled = false
-        document = PDFDocument(data: f)
+        document = Self.document(f)
         setNeedsLayout()
+    }
+
+    /// Une photo devient une page, dans le bon sens : elle se lit et s'agrandit comme les autres.
+    static func document(_ f: Data) -> PDFDocument? {
+        if let pdf = PDFDocument(data: f) { return pdf }
+        guard let photo = UIImage(data: f) else { return nil }
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = photo.scale
+        format.opaque = true
+        let droite = photo.imageOrientation == .up ? photo : UIGraphicsImageRenderer(size: photo.size, format: format).image { _ in photo.draw(at: .zero) }
+        guard let page = PDFPage(image: droite) else { return nil }
+        let pdf = PDFDocument()
+        pdf.insert(page, at: 0)
+        return pdf
     }
 
     override func layoutSubviews() {

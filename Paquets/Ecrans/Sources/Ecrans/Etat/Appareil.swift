@@ -100,6 +100,8 @@ public struct Services {
     public var copier: @MainActor (String) -> Void
     /// Ouvre une page dans l'application, et attend qu'il la ferme.
     public var ouvrir: @MainActor (URL) async -> Void
+    /// Ouvre la feuille de partage de l'iPhone avec ces fichiers, et attend qu'il ait choisi ou renoncé.
+    public var partager: @MainActor ([URL]) async -> Void
     /// Laisse finir ce travail, même quand l'application n'est plus à l'écran.
     public var finir: @MainActor (@escaping @MainActor () async -> Void) -> Void
 
@@ -107,6 +109,7 @@ public struct Services {
         moyen: Textes.Acces.Moyen = .visage, reconnaitre: @escaping @MainActor () async -> Bool, ecrire: @escaping @MainActor (Courriel) async -> Bool,
         rappeler: @escaping @MainActor (Programme, Bool) async -> Void, permis: @escaping @MainActor () async -> Bool? = { true },
         copier: @escaping @MainActor (String) -> Void, ouvrir: @escaping @MainActor (URL) async -> Void = { _ in },
+        partager: @escaping @MainActor ([URL]) async -> Void = { _ in },
         finir: @escaping @MainActor (@escaping @MainActor () async -> Void) -> Void = { _ in }
     ) {
         self.moyen = moyen
@@ -116,6 +119,7 @@ public struct Services {
         self.permis = permis
         self.copier = copier
         self.ouvrir = ouvrir
+        self.partager = partager
         self.finir = finir
     }
 

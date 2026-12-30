@@ -43,7 +43,7 @@ struct RubriqueFactures: View {
                 }
                 if la, espace.bilan != nil { Trait() }
                 if let b = espace.bilan {
-                    LigneGenre(genre: .societe, nom: Textes.Bilan.titre(b.annee), sous: Textes.Bilan.pret(b.pourcentage)) { espace.ouvrir(.annee) }
+                    LigneGenre(genre: .societe, nom: Textes.Bilan.titre(b.annee), sous: Textes.Bilan.sous(b)) { espace.ouvrir(.annee) }
                 }
             }
         }

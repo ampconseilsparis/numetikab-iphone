@@ -7,9 +7,12 @@ public struct Prevision: Hashable, Sendable {
     public let aujourdhui: Jour
     /// Un solde par jour, en euros, à partir d'aujourd'hui.
     public let soldes: [Double]
+    /// Faux quand on ne connaît pas ses ventes habituelles : la courbe ne montre que ce qui part.
+    public let avecVentes: Bool
 
     public init(_ a: Argent, aujourdhui: Jour, avec idee: Idee? = nil) {
         self.aujourdhui = aujourdhui
+        avecVentes = !a.rythme.isEmpty && a.semaine.count == 7
         var sorties = Array(repeating: 0.0, count: Self.jours + 1)
         for e in a.aPayer + a.ensuite {
             let d = e.jour.depuis(aujourdhui)
@@ -19,7 +22,7 @@ public struct Prevision: Hashable, Sendable {
         var solde = Double(a.solde.centimes) / 100, tous: [Double] = []
         for d in 0...Self.jours {
             // Le jour même est déjà dans le solde.
-            if d > 0, a.semaine.count == 7 {
+            if d > 0, avecVentes {
                 let force = (a.rythme.first { d < $0.jours } ?? a.rythme.last)?.euros ?? 0
                 solde += a.semaine[aujourdhui.plus(d).jourDeSemaine % 7] * force
             }
@@ -97,16 +100,16 @@ public struct Idee: Hashable, Sendable {
 }
 
 extension Argent {
-    /// Ce qui part dans le mois qui vient.
+    /// Ce qui part dans les cinq semaines qui viennent : aussi loin que la liste du cabinet.
     public func promis(_ aujourdhui: Jour) -> Montant {
-        aPayer.filter { $0.jour.depuis(aujourdhui) < 30 }.map(\.montant).reduce(.zero, +)
+        aPayer.filter { $0.jour.depuis(aujourdhui) <= 35 }.map(\.montant).reduce(.zero, +)
     }
     public func aVous(_ aujourdhui: Jour) -> Montant { Montant(centimes: solde.centimes - promis(aujourdhui).centimes) }
 
     public var dues: [Avance] { avances.filter { $0.remboursee != true } }
     public var du: Montant { dues.map(\.montant).reduce(.zero, +) }
-    /// Des trajets au barème des impôts.
-    public func trajets(_ fois: Int) -> Montant { Montant(centimes: Int((Double(trajet * fois * bareme) / 10).rounded())) }
+    /// Des kilomètres au barème des impôts.
+    public func indemnite(_ kilometres: Int) -> Montant { Montant(centimes: Int((Double(kilometres * bareme) / 10).rounded())) }
 }
 
 extension Rampe {

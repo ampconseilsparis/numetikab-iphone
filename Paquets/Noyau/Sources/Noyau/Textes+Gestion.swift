@@ -2,11 +2,21 @@
 extension Textes {
     public enum Argent {
         public static let rubrique = "Argent"
-        public static func promis(_ m: Montant) -> String { t("\(m.rond) sont déjà promis") }
-        public static func bas(_ m: Montant, _ jour: Jour) -> String { t("Au plus bas, \(m.rond) le \(jour.long)") }
+        public static func promis(_ m: Montant) -> String { t(m > .zero ? "\(m.rond) sont déjà promis" : "Rien n’est encore promis") }
+        /// De quand date le solde : « Hier soir », « Le 11 janvier au soir ».
+        public static func calcule(_ jour: Jour, aujourdhui: Jour) -> String {
+            switch aujourdhui.depuis(jour) {
+            case ...0: t("Aujourd’hui")
+            case 1: t("Hier soir")
+            default: t("Le \(jour.long) au soir")
+            }
+        }
+        public static func bas(_ m: Montant, _ jour: Jour, ventes: Bool) -> String {
+            t(ventes ? "Au plus bas, \(m.rond) le \(jour.long)" : "Sans compter vos ventes, \(m.rond) le \(jour.long)")
+        }
         public static func leJour(_ jour: Jour, _ m: Montant) -> String { t("Le \(jour.long), \(m.rond)") }
-        public static func ditLaCourbe(_ a: Montant, _ bas: Montant, _ jour: Jour) -> String {
-            t("Votre compte passe de \(a.rond) aujourd’hui à \(bas.rond) au plus bas, le \(jour.long).")
+        public static func ditLaCourbe(_ a: Montant, _ bas: Montant, _ jour: Jour, ventes: Bool) -> String {
+            t("\(ventes ? "Votre" : "Sans compter vos ventes, votre") compte passe de \(a.rond) aujourd’hui à \(bas.rond) au plus bas, le \(jour.long).")
         }
         public static func idee(_ g: Idee.Genre) -> String {
             switch g {
@@ -42,13 +52,23 @@ extension Textes {
             case .embaucher: t("Est-ce que je peux embaucher quelqu’un à \(m) net par mois ?")
             }
         }
-        public static let estimation = t("C’est une estimation, avec vos ventes habituelles.")
+        public static func estimation(ventes: Bool) -> String { t(ventes ? "C’est une estimation, avec vos ventes habituelles." : "C’est une estimation, sans compter vos ventes.") }
 
         public static let aEncaisser = "À encaisser"
         public static let aPayer = "À payer"
+        public static let rienAPayer = t("Rien de connu pour le mois qui vient.")
         public static func avant(_ j: Jour) -> String { t("avant le \(j.long)") }
         public static let relancer = "Relancer"
         public static let relance = "Relancé"
+        /// Le mail que le client envoie lui-même à celui qui lui doit de l'argent.
+        public static func objetRelance(_ c: Creance) -> String { t("Rappel : \(c.objet)") }
+        public static func corpsRelance(_ c: Creance, aujourdhui: Jour, signature: String) -> String {
+            let quand = c.avant < aujourdhui ? "Elle était à payer" : "Elle est à payer"
+            return [
+                Bilan.bonjourMail, t("Sauf erreur de ma part, la facture « \(c.objet) », de \(c.montant.complet), n’est pas encore payée. \(quand) avant le \(c.avant.complet)."),
+                t("Pouvez-vous me dire quand vous pensez la régler ?"), signature,
+            ].joined(separator: "\n\n")
+        }
         public static let voirCalcul = "Voir le calcul"
         public static let cacherCalcul = "Cacher le calcul"
 
@@ -56,7 +76,7 @@ extension Textes {
         public static func doublonSous(_ d: Doublon) -> String { t("Le \(d.jour.long), sur le même compte.") }
         public static let normal = "C’est normal"
         public static let reclamer = "Réclamer"
-        public static func suite(_ s: Doublon.Suite) -> String { s == .normal ? "C’est noté" : t("Le remboursement est demandé") }
+        public static func suite(_ s: Doublon.Suite) -> String { s == .normal ? "C’est noté" : t("Vous avez demandé le remboursement") }
         public static func objetDoublon(_ d: Doublon) -> String { t("Paiement pris deux fois le \(d.jour.complet)") }
         public static func corpsDoublon(_ d: Doublon, signature: String) -> String {
             [Bilan.bonjourMail, t("Le \(d.jour.complet), vous avez pris deux fois \(d.montant.complet) sur notre compte. Pouvez-vous nous rembourser le deuxième paiement ?"), signature].joined(separator: "\n\n")
@@ -85,7 +105,15 @@ extension Textes {
         public static func dontTVA(_ m: Montant) -> String { t("dont \(m.complet) de TVA") }
         public static let aPayerAvant = "À payer avant le"
         public static let voirFacture = "Voir la facture"
-        public static let envoyerFacture = "Envoyer la facture"
+        /// L'application ne fait pas la facture : elle la demande.
+        public static func demanderFacture(_ c: String) -> String { t("La demander à \(c)") }
+        public static let demandees = "Vos factures demandées"
+        public static func etat(_ f: FactureDemandee, _ c: String) -> String {
+            switch f.etat {
+            case .demandee: t("\(f.objet). Demandée le \(f.le.long), \(c) la prépare")
+            case .faite: t("\(f.objet). \(c) l’a faite")
+            }
+        }
         public static let modifier = "Modifier"
         public static let horsTaxe = "Hors taxe"
 
@@ -103,7 +131,9 @@ extension Textes {
         public static let ajouter = "Ajouter"
         public static func trajets(_ n: Int) -> String { Textes.nombre(n, "aller-retour", "allers-retours") }
         public static func kilometres(_ n: Int) -> String { t("\(n) km") }
-        public static let avecVotreVoiture = "Avec votre voiture"
+        /// Le cabinet corrige si la voiture est plus grosse, ou plus petite.
+        public static let bareme = t("Barème des impôts, voiture de 5 CV")
+        public static let vosKilometres = t("Kilomètres, aller et retour")
         public static let trajetNom = "Trajets pour la société"
         public static func leAujourdhui(_ j: Jour) -> String { t("Le \(j.long)") }
         public static let photoTicket = "Photo du ticket"
@@ -195,6 +225,9 @@ extension Textes {
         public static func court(_ n: Int, sur: Int) -> String { t(n == sur ? "\(Textes.papiers(n)), tout est prêt" : "\(n) papiers prêts sur \(sur)") }
         public static func termine(_ c: String) -> String { t("\(c) le termine") }
         public static let photo = "Photo"
+        public static let demander = "Demander"
+        public static func phrase(_ piece: String) -> String { t("Pouvez-vous m’envoyer ce papier : \(piece) ?") }
+        public static let demande = "Demandé"
         public static func envoyer(_ n: Int) -> String { t(n > 1 ? "Envoyer les \(n) papiers" : "Envoyer le papier") }
         public static let photoCourrier = "Photographier un courrier"
     }

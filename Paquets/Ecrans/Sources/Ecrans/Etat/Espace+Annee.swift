@@ -7,15 +7,15 @@ import SwiftUI
 extension Espace {
     /// Le mail tout prêt d'un geste.
     func courriel(_ g: Geste) -> Courriel {
-        Courriel(a: g.destinataire ?? g.nom, objet: g.objet ?? "", corps: [
-            Textes.Bilan.bonjourMail, g.corps ?? "", Textes.Bilan.repondreA + " " + (societe?.adressePapiers ?? ""), signature,
-        ].joined(separator: "\n\n"))
+        Courriel(a: g.mail ?? g.destinataire ?? g.nom, objet: g.objet ?? "", corps: [
+            Textes.Bilan.bonjourMail, g.corps, Textes.Bilan.repondre(societe?.adressePapiers ?? ""), signature,
+        ].compactMap { $0 }.joined(separator: "\n\n"))
     }
 
     func ecrire(_ g: Geste) async {
         guard await services.ecrire(courriel(g)) else { return }
         noter(g, .demande)
-        dire(Paroles.demande)
+        dire(Paroles.demande(seul: arriveSeul))
         await refermerGeste(g)
     }
 
@@ -30,12 +30,19 @@ extension Espace {
         await refermerGeste(g)
     }
 
-    func noter(_ g: Geste, _ etat: Geste.Etat) {
-        withAnimation(mouvement(.route)) { repondre(.geste(id: g.id, etat: etat)) }
+    func noter(_ g: Geste, _ suite: Geste.Suite) {
+        withAnimation(mouvement(.route)) { repondre(.geste(id: g.id, etat: suite)) }
+    }
+
+    /// Le mail n'est pas parti, ou il s'en occupe finalement : le geste revient dans ce qu'il reste à faire.
+    func seRaviser(_ g: Geste) {
+        noter(g, .reprend)
+        force = nil
+        mot = nil
     }
 
     func sePasserDesPetits() {
-        withAnimation(mouvement(.route)) { repondre(.sansPetits) }
+        withAnimation(mouvement(.route)) { repondre(.sansPetits(annee: bilan?.annee)) }
         dire(Paroles.merci)
     }
 
@@ -67,7 +74,7 @@ extension Espace {
     private func repondreChiffres(_ g: Geste) {
         rouverts.remove(g.id)
         withAnimation(mouvement(.route)) {
-            repondre(.chiffres(stock: repris.contains(.stock) ? nil : stock, caisse: repris.contains(.caisse) ? nil : caisse))
+            repondre(.chiffres(annee: bilan?.annee, stock: repris.contains(.stock) ? nil : stock, caisse: repris.contains(.caisse) ? nil : caisse))
         }
     }
 
@@ -144,7 +151,14 @@ extension Espace {
             eclairer(.prise)
             return conclure(parti)
         }
-        await cocher(lus.dropFirst().reduce(premier, +), g.id)
+        let lu = lus.dropFirst().reduce(premier, +)
+        // Il est arrivé, mais personne ne l'a encore lu : on n'annonce aucun compte.
+        guard lu.lues > 0 else {
+            reussites += 1
+            terminerGeste()
+            return dire(Paroles.fichierArrive, pendant: 4.2)
+        }
+        await cocher(lu, g.id)
     }
 
     /// Les factures se cochent une par une. Un gros fichier ne prend pas plus de temps qu'un petit.
@@ -174,13 +188,15 @@ extension Espace {
         withAnimation(mouvement(.glisse)) { _ = chemins[onglet]?.popLast() }
     }
 
-    /// Une réponse vient d'arriver : on dit de qui.
+    /// Une réponse vient d'arriver, ou son fichier est rangé en entier : on dit de qui.
     func annoncer(depuis avant: BilanEnCours?) {
         guard let bilan, let avant else { return }
-        let arrives = bilan.gestes.filter { g in g.etat == .recu && avant.gestes.first { $0.id == g.id }?.etat == .demande }
-        guard let g = arrives.first else { return }
-        reussites += 1
-        dire(Paroles.aRepondu(g.destinataire ?? g.nom))
+        for g in bilan.gestes where g.etat == .recu {
+            let etat = avant.gestes.first { $0.id == g.id }?.etat
+            guard etat == .demande || etat == .lecture else { continue }
+            reussites += 1
+            return dire(etat == .demande ? Paroles.aRepondu(g.destinataire ?? g.nom) : Paroles.toutRange(g))
+        }
     }
 }
 

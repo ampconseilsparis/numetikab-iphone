@@ -38,6 +38,8 @@ enum Lampe: Hashable {
     case prise
     case papier(Papier.ID)
     case document(DocumentClient.ID)
+    /// Le vrai fichier d'un papier, en entier.
+    case original(Papier.ID)
     case courrier(Message.ID)
     case fichier(Geste.ID)
     /// La facture qu'il vient de faire.

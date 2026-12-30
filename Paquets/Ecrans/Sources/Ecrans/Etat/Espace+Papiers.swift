@@ -343,7 +343,7 @@ extension Espace {
         if let g, g.corps != nil { return await ecrire(g) }
         if let paiement { return await expliquer(paiement, .perdue) }
         guard let l, await services.ecrire(double(l.fournisseur ?? "", l.jour, l.montant)) else { return }
-        dire(Paroles.demande)
+        dire(Paroles.demande(seul: arriveSeul))
     }
 
     var gesteVise: Geste? { if case .geste(let id) = prise.but { geste(id) } else { nil } }

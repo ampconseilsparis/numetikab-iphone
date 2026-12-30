@@ -103,7 +103,7 @@ struct ParolesTests {
 
     @Test func lAnneeGesteParGeste() throws {
         var b = try Exemples.bilan()
-        let dit = { (b: BilanEnCours) in net(Paroles.bilan(b, collaborateur: "Claire")) }
+        let dit = { (b: BilanEnCours) in net(Paroles.bilan(b, collaborateur: "Claire", aujourdhui: jour("13/01/2027"))) }
         #expect(dit(b) == "84 factures à retrouver en six gestes.")
         for id in ["loyer", "halles", "primeurs"] { b.noter(.demande, pour: id) }
         #expect(dit(b) == "Plus que trois gestes.")
@@ -115,6 +115,30 @@ struct ParolesTests {
         #expect(dit(b) == "Tout y est. Claire fait votre bilan.")
         b.noter(.force, pour: "froid")
         #expect(dit(b) == "C’est complet. Claire fait votre bilan.")
+        // L'année n'est pas finie : personne ne fait encore son bilan.
+        #expect(net(Paroles.bilan(b, collaborateur: "Claire", aujourdhui: jour("13/10/2026"))) == "Tout y est, jusqu’à aujourd’hui.")
+    }
+
+    /// Rien n'est promis de ce qui dépend encore du client, et tout s'accorde.
+    @Test func lAnneeDUnVraiClient() throws {
+        var m: Manque = try Exemples.lire("contrat-v1/annee.json")
+        let dit = { (m: Manque) in net(Paroles.bilan(m.bilan!, collaborateur: "Claire", aujourdhui: jour("13/01/2027"), seul: false)) }
+        #expect(dit(m) == "Plus que deux gestes.")
+        m.bilan?.noter(.recu, pour: "2026-froid-express")
+        #expect(dit(m) == "Il me faut encore deux chiffres.")
+        m.bilan?.noter(.recu, pour: "2026-chiffres")
+        #expect(dit(m) == "Tout est demandé. Envoyez-moi leurs réponses.")
+        m.bilan?.noter(.recu, pour: "2026-primeurs-lacroix")
+        #expect(dit(m) == "Tout est demandé. La suite arrive sans vous.")
+        let etat = { (g: Geste) in Textes.Bilan.etat(g, aujourdhui: jour("13/01/2027")).replacing("\u{a0}", with: " ") }
+        var halles = try #require(m.bilan?.gestes.first)
+        #expect(etat(halles) == "12 factures reçues sur 28")
+        halles.recus = nil
+        #expect(etat(halles) == "Fichier reçu, on le range")
+        #expect(net(Paroles.stock(nil, le: m.bilan?.dernierJour)) == "Combien valait votre stock le 30 juin au soir ?")
+        #expect(Textes.Bilan.repondre("") == nil && !Textes.Bilan.reponse(seul: false).contains("toute seule"))
+        let puis = try #require(m.bilan?.puis)
+        #expect(Textes.Bilan.puis(puis).replacing("\u{a0}", with: " ") == "Ensuite viendra 2027, avec 9 factures à retrouver.")
     }
 
     /// Pris sans réseau : le robot dit que c'est gardé, jamais que c'est reçu.

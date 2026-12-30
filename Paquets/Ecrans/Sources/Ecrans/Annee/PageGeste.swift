@@ -10,19 +10,21 @@ struct PageGeste: View {
         if let g = espace.geste(id) {
             let force = espace.force == id
             Feuille(remonte: force) {
-                EnTetePage(titre: g.genre == .chiffres ? Textes.Bilan.auTrenteEtUn : g.nom) { espace.revenir() }
+                EnTetePage(titre: g.genre == .chiffres ? Textes.Bilan.au(espace.bilan?.dernierJour) : g.nom) { espace.revenir() }
                 // Avant les mois : sur un petit iPhone, sa dernière ligne passait sous les boutons.
                 if force { Avertissement(alertes: alertes(g)).transition(.offset(y: 12).combined(with: .opacity)) }
-                if g.genre != .chiffres { CarteMois(geste: g) }
+                if g.genre != .chiffres { CarteMois(geste: g, lettres: espace.bilan?.lettres ?? Textes.Bilan.lettres) }
                 switch g.etat {
                 case nil:
                     switch g.genre {
                     case .mail: MailPret(courriel: espace.courriel(g), adresse: espace.societe?.adressePapiers ?? "")
-                    case .fichier: Etapes(etapes: g.etapes ?? [])
+                    case .fichier: if let etapes = g.etapes, !etapes.isEmpty { Etapes(etapes: etapes) }
                     case .chiffres: DeuxChiffres(espace: espace)
                     }
                 case .demande:
-                    CarteMot(titre: Textes.Bilan.parti, texte: g.demandeLe.map { Textes.Bilan.attente($0, aujourdhui: espace.aujourdhui) } ?? Textes.Bilan.toutSeul)
+                    CarteMot(titre: Textes.Bilan.parti, texte: g.demandeLe.map { Textes.Bilan.attente($0, aujourdhui: espace.aujourdhui, seul: espace.arriveSeul) } ?? Textes.Bilan.reponse(seul: espace.arriveSeul))
+                case .lecture:
+                    CarteMot(titre: (g.recus ?? 0) > 0 ? Textes.Bilan.etat(g, aujourdhui: espace.aujourdhui) : Textes.Bilan.arrive, texte: Textes.Bilan.onRange)
                 case .attend:
                     let n = max(1, g.enRoute ?? 1)
                     CarteMot(titre: Textes.Factures.attendReseau(n), texte: n > 1 ? Textes.Factures.partiraSeul : Textes.Factures.partiraSeulUn)
@@ -31,7 +33,7 @@ struct PageGeste: View {
                 case .force:
                     CarteMot(titre: Textes.Bilan.sans(g.piece), texte: Textes.Bilan.sansSuite(g.piece))
                 case .recu:
-                    CarteMot(titre: Textes.Bilan.etat(g, aujourdhui: espace.aujourdhui), texte: g.ensuite ?? Textes.Bilan.pretBientot)
+                    CarteMot(titre: Textes.Bilan.etat(g, aujourdhui: espace.aujourdhui), texte: g.ensuite ?? Textes.Bilan.rangee)
                 }
             }
             .bas { Boutons(espace: espace, geste: g, force: force) }
@@ -57,7 +59,10 @@ private struct Boutons: View {
             case nil:
                 switch geste.genre {
                 case .mail: aFaire(Textes.Bilan.envoyerMail, Textes.Bilan.jaDeja(geste.piece), principal: ecrire, second: photographier)
-                case .fichier: aFaire(Textes.Bilan.choisir, Textes.Bilan.ecrire, principal: choisir, second: ecrire)
+                // Sans mail tout prêt, il envoie celles qu'il a, en photo.
+                case .fichier:
+                    let mail = geste.corps != nil
+                    aFaire(Textes.Bilan.choisir, mail ? Textes.Bilan.ecrire : Textes.Factures.photo, principal: choisir, second: { if mail { ecrire() } else { photographier() } })
                 case .chiffres: chiffres
                 }
             case .demande:
@@ -67,9 +72,13 @@ private struct Boutons: View {
                 } else {
                     Button(Textes.Bilan.jaRecu(geste.piece), action: reprendre).buttonStyle(BoutonPrincipal())
                     Button(Textes.Bilan.plusRien, action: outre).buttonStyle(BoutonLien())
+                    Button(Textes.Bilan.pasEnvoye) { espace.seRaviser(geste) }.buttonStyle(BoutonLien())
                 }
+            case .lecture:
+                Button(Textes.Bilan.autreFichier, action: choisir).buttonStyle(BoutonSecond(large: true))
             case .force:
                 Button(geste.genre == .chiffres ? Textes.Bilan.donner : Textes.Bilan.jaRetrouve(geste.piece), action: reprendre).buttonStyle(BoutonPrincipal())
+                if geste.genre != .chiffres { Button(Textes.Bilan.changerDAvis) { espace.seRaviser(geste) }.buttonStyle(BoutonLien()) }
             case .recu, .attend: EmptyView()
             }
         }
@@ -120,6 +129,8 @@ private struct Boutons: View {
 /// Un rond par facture qui manque, au-dessus de son mois.
 private struct CarteMois: View {
     let geste: Geste
+    /// Celles de l'exercice, dans l'ordre.
+    let lettres: [String]
 
     /// Ce qui manque encore. Une fois tout reçu, ce que ça pesait.
     private var montant: String { (geste.etat == .recu ? geste.montant : geste.montantManquant).rond }
@@ -146,7 +157,7 @@ private struct CarteMois: View {
                                     }
                                 }
                             }
-                            Text(Textes.Bilan.lettres[i % 12]).font(.system(size: 12)).foregroundStyle(Color.gris)
+                            Text(lettres[i % 12]).font(.system(size: 12)).foregroundStyle(Color.gris)
                         }
                         .frame(maxWidth: .infinity)
                     }
@@ -197,7 +208,7 @@ private struct MailPret: View {
             .padding(.top, 4)
             .padding(.bottom, 16)
         }
-        Text(Textes.Bilan.toutSeul).texte(14.5, .regular, .gris).padding(.leading, 4)
+        Text(Textes.Bilan.reponse(seul: !adresse.isEmpty)).texte(14.5, .regular, .gris).padding(.leading, 4)
     }
 
     private func entete(_ nom: String, _ valeur: String) -> some View {
@@ -302,9 +313,10 @@ private struct CarteChiffre: View {
                 .contentShape(.rect)
                 .onTapGesture { champ.wrappedValue = qui }
                 .padding(.top, 11)
-                if avant != nil || photo != nil {
+                if avant != nil || repris || photo != nil {
                     DeuxBouts {
-                        if let avant { Text(repris ? Textes.Bilan.repris : Textes.Bilan.anDernier(avant)).texte(14, .regular, .gris) }
+                        // Même quand on ne connaît pas celui de l'an dernier : le cabinet, lui, le retrouvera.
+                        if repris { Text(Textes.Bilan.repris).texte(14, .regular, .gris) } else if let avant { Text(Textes.Bilan.anDernier(avant)).texte(14, .regular, .gris) }
                     } droite: {
                         if let photo {
                             Button(action: photo) { Label(Textes.Bilan.photoStock, systemImage: Icone.photo.rawValue) }.buttonStyle(BoutonLien())

@@ -153,14 +153,35 @@ extension Geste {
     public var montantManquant: Montant { recus == nil || nombre < 1 ? montant : Montant(centimes: montant.centimes * manquent / nombre) }
 }
 
+// L'exercice ne commence pas toujours en janvier.
+extension BilanEnCours {
+    private var premier: Int { premierMois.map { max(1, min(12, $0)) } ?? 1 }
+
+    /// Le dernier jour de l'exercice : celui du stock et de la caisse.
+    public var dernierJour: Jour? { Jour.fin(duMois: (premier + 10) % 12 + 1, annee) }
+
+    /// Le rang de ce jour parmi les douze mois de l'exercice, à partir de zéro. Vide s'il tombe dans un autre.
+    public func rang(_ jour: Jour) -> Int? {
+        let debut = premier > 1 && jour.mois >= premier ? annee - 1 : annee
+        return jour.annee == debut ? (jour.mois - premier + 12) % 12 : nil
+    }
+
+    /// La première lettre de chaque mois, dans l'ordre de l'exercice.
+    public var lettres: [String] { (0..<12).map { Textes.Bilan.lettres[($0 + premier - 1) % 12] } }
+
+    /// Tant qu'il n'est pas terminé, d'autres factures arriveront.
+    public func termine(_ aujourdhui: Jour) -> Bool { dernierJour.map { $0 < aujourdhui } ?? true }
+}
+
 extension BilanEnCours {
     private func estRegle(_ g: Geste) -> Bool { g.etat == .recu || g.etat == .force }
 
     /// Les gestes que le client n'a pas encore faits.
     public var aFaire: [Geste] { gestes.filter { $0.etat == nil } }
-    /// Ceux qu'il a faits, et dont la réponse n'est pas encore là.
-    public var demandes: [Geste] { gestes.filter { $0.etat == .demande || $0.etat == .attend } }
-    public var fini: Bool { gestes.allSatisfy(estRegle) }
+    /// Ceux qu'il a faits, et dont tout n'est pas encore là.
+    public var demandes: [Geste] { gestes.filter { $0.etat == .demande || $0.etat == .attend || $0.etat == .lecture } }
+    /// Les petits tickets ne retiennent rien, sauf quand il ne reste qu'eux à regarder.
+    public var fini: Bool { gestes.allSatisfy(estRegle) && (petits == nil || !gestes.isEmpty) }
 
     /// Combien de factures ces gestes retrouvent, petits tickets compris.
     public var facturesManquantes: Int { aFaire.reduce(petits?.nombre ?? 0) { $0 + $1.aTrouver } }
@@ -211,12 +232,32 @@ extension BilanEnCours {
         if etat == .demande { gestes[i].demandeLe = moment }
     }
 
-    /// Des papiers de plus pour ce geste. Il n'est réglé que quand le compte y est. `mois` : celui de la facture, s'il se lit.
-    public mutating func ajouter(_ n: Int = 1, pour geste: Geste.ID, mois: Int? = nil, _ etat: Geste.Etat = .recu) {
+    /// Ce que le client en dit. Un papier déjà là l'emporte toujours, et un mail ne fait pas oublier un fichier arrivé.
+    public mutating func suivre(_ suite: Geste.Suite, pour geste: Geste.ID, a moment: Moment) {
+        guard let i = gestes.firstIndex(where: { $0.id == geste }), gestes[i].etat != .recu else { return }
+        switch suite {
+        case .demande:
+            if gestes[i].etat != .lecture { noter(.demande, pour: geste, a: moment) }
+        case .force:
+            gestes[i].etat = .force
+        case .reprend:
+            guard gestes[i].etat == .demande || gestes[i].etat == .force else { return }
+            gestes[i].etat = nil
+            gestes[i].demandeLe = nil
+        }
+    }
+
+    /// Son fichier est arrivé. Personne ne l'a encore lu : rien n'est compté.
+    public mutating func ranger(_ geste: Geste.ID) {
+        if let i = aSuivre(geste) { gestes[i].etat = .lecture }
+    }
+
+    /// Des papiers de plus pour ce geste. Il n'est réglé que quand le compte y est. `rang` : le mois de la facture dans l'exercice, s'il se lit.
+    public mutating func ajouter(_ n: Int = 1, pour geste: Geste.ID, rang: Int? = nil, _ etat: Geste.Etat = .recu) {
         guard n > 0, let i = aSuivre(geste) else { return }
         guard !gestes[i].suffitDUn else { return gestes[i].etat = etat }
         gestes[i].recus = min(gestes[i].nombre, (gestes[i].recus ?? 0) + n)
-        if let mois, gestes[i].parMois.indices.contains(mois - 1), gestes[i].parMois[mois - 1] > 0 { gestes[i].parMois[mois - 1] -= 1 }
+        if let rang, gestes[i].parMois.indices.contains(rang), gestes[i].parMois[rang] > 0 { gestes[i].parMois[rang] -= 1 }
         if gestes[i].manquent == 0 { gestes[i].etat = .recu }
     }
 
@@ -235,7 +276,10 @@ extension BilanEnCours {
 extension FichierLu {
     /// Deux fichiers du même fournisseur se lisent à la suite.
     public static func + (a: FichierLu, b: FichierLu) -> FichierLu {
-        let sommes = [a.montant, b.montant].compactMap { $0 }
-        return FichierLu(lues: a.lues + b.lues, deja: a.deja + b.deja.map { $0 + a.lues }, montant: sommes.isEmpty ? nil : sommes.reduce(.zero, +))
+        let sommes = [a.montant, b.montant].compactMap { $0 }, pages = [a.pages, b.pages].compactMap { $0 }
+        return FichierLu(
+            lues: a.lues + b.lues, deja: a.deja + b.deja.map { $0 + a.lues }, montant: sommes.isEmpty ? nil : sommes.reduce(.zero, +),
+            pages: pages.isEmpty ? nil : pages.reduce(0, +)
+        )
     }
 }

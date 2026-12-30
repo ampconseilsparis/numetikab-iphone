@@ -10,8 +10,6 @@ struct RubriqueDocuments: View {
         Feuille {
             if !espace.voitTout {
                 CarteVide(titre: Textes.Papiers.reserve, texte: Textes.Papiers.reserveSous)
-            } else if d.documents.isEmpty {
-                CarteVide(titre: Textes.Papiers.videTitre, texte: Textes.Papiers.vide(espace.collaborateur))
             } else {
                 if let g = espace.gestion {
                     if !g.signatures.isEmpty {
@@ -22,11 +20,12 @@ struct RubriqueDocuments: View {
                     }
                     if !g.lots.isEmpty { QuiDemande(espace: espace, lots: g.lots) }
                 }
+                if d.documents.isEmpty { CarteVide(titre: Textes.Papiers.videTitre, texte: Textes.Papiers.vide(espace.collaborateur)) }
                 if !prets.isEmpty {
                     TitreGroupe(Textes.Papiers.prets).padding(.top, 8).padding(.bottom, -5)
                     Lignes(prets) { LigneDocument(espace: espace, document: $0, pret: true) }
                 }
-                if !d.rayons.isEmpty {
+                if !d.documents.isEmpty, !d.rayons.isEmpty {
                     TitreGroupe(Textes.Papiers.vos).padding(.top, 2).padding(.bottom, -5)
                     Lignes(d.rayons) { r in LigneGenre(genre: Genre(rayon: r.id), nom: r.nom, sous: r.sous) { espace.ouvrir(.rayon(r.id)) } }
                 }
@@ -62,14 +61,22 @@ private struct LigneDocument: View {
             .buttonStyle(BoutonLigne())
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isButton)
-            ShareLink(item: PapierAEnvoyer(Feuillet(document)), preview: SharePreview(document.nom)) {
-                Image(systemName: Icone.partager.rawValue).font(.system(size: 18, weight: .medium)).foregroundStyle(Color.lien)
-                    .frame(width: 56, height: 58)
-                    .contentShape(.rect)
+            Group {
+                if document.fichier == true {
+                    Button { Task { await espace.partager([(nom: document.nom, piece: PieceRangee.document(document.id))]) } } label: { fleche }.disabled(espace.occupe)
+                } else if espace.exemple {
+                    ShareLink(item: PapierAEnvoyer(Feuillet(document)), preview: SharePreview(document.nom)) { fleche }
+                }
             }
             .buttonStyle(.plain)
             .accessibilityLabel(Textes.Papiers.partager(document.nom))
         }
+    }
+
+    private var fleche: some View {
+        Image(systemName: Icone.partager.rawValue).font(.system(size: 18, weight: .medium)).foregroundStyle(Color.lien)
+            .frame(width: 56, height: 58)
+            .contentShape(.rect)
     }
 }
 

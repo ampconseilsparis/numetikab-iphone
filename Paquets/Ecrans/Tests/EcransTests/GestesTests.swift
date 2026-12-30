@@ -51,7 +51,9 @@ struct GestesTests {
         #expect(e.facturePrete == nil)
         e.facture.mail = "bonjour@exemple.fr"
         e.envoyerFacture()
-        #expect(e.argent?.aEncaisser.last?.client == "Studio Neuf" && e.page == nil && e.facture.objet.isEmpty)
+        // Demandée, pas encore faite : personne ne la doit.
+        #expect(e.argent?.factures?.first?.client == "Studio Neuf" && e.argent?.aEncaisser.count == 1)
+        #expect(e.page == nil && e.facture.objet.isEmpty && e.parole == Paroles.factureDemandee(e.collaborateur))
     }
 
     /// Sans réseau, ce qu'il note dans l'équipe se voit tout de suite, et reste après avoir fermé l'application.
@@ -341,7 +343,7 @@ struct GestesTests {
         await e.passerOutre(geste)
         await attendre { e.carnet.isEmpty }
         // La caisse part vide : le cabinet sait qu'elle reste à vérifier.
-        let reponses = await source.reponses, attendue = Reponse.Quoi.chiffres(stock: stock, caisse: nil)
+        let reponses = await source.reponses, attendue = Reponse.Quoi.chiffres(annee: 2026, stock: stock, caisse: nil)
         #expect(reponses == [attendue])
         #expect(e.geste("stock")?.etat == .force)
     }

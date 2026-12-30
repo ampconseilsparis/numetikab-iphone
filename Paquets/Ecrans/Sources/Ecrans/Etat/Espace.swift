@@ -40,6 +40,8 @@ public final class Espace {
     var trace: [[CGPoint]] = []
     /// Les documents à signer déjà ouverts, et ce qu'il en a vu.
     var lettres: [ASigner.ID: Lettre] = [:]
+    /// Les vrais fichiers déjà ouverts, gardés le temps de la séance.
+    var originaux: [PieceRangee: Original] = [:]
 
     // MARK: Où on est
 
@@ -130,6 +132,8 @@ public final class Espace {
     @ObservationIgnored var touche: (avis: Avis, photo: Bool)?
     /// Ce qu'il a demandé depuis l'icône, Siri ou le bouton Action.
     @ObservationIgnored var raccourci: Raccourci?
+    /// Où vivent les fichiers le temps d'un partage.
+    @ObservationIgnored let dossierPartage = URL.temporaryDirectory.appending(path: "partage-" + UUID().uuidString)
     /// L'adresse que le cabinet connaît déjà.
     @ObservationIgnored var adresse: AdresseIphone?
     @ObservationIgnored var adresseDonnee: AdresseIphone?
@@ -269,6 +273,10 @@ public final class Espace {
     var cabinet: String { accueil?.cabinet.nom ?? "" }
     /// Certaines personnes envoient les factures sans voir les documents.
     var voitTout: Bool { societe?.droits != .factures }
+    /// Ses papiers sont dessinés : ils n'ont pas de vrai fichier.
+    var exemple: Bool { societe?.id == Societe.exemple }
+    /// La société a son adresse : ce qu'on y répond arrive au cabinet sans lui.
+    var arriveSeul: Bool { societe?.adressePapiers.isEmpty == false }
 
     var chemin: [Page] { chemins[onglet] ?? [] }
     var page: Page? { chemin.last }
@@ -369,6 +377,7 @@ public final class Espace {
         signe = false
         trace = []
         lettres = [:]
+        oublierOriginaux()
         messages = []
         idees = []
         nonLus = 0

@@ -16,11 +16,16 @@ struct RubriqueArgent: View {
                         TitreCarte(Textes.Argent.aEncaisser, a.aEncaisser.map(\.montant).reduce(.zero, +), couleur: Color(0x178A5B))
                         ForEach(a.aEncaisser) { c in
                             Trait()
-                            LigneCreance(creance: c) { espace.relancer(c) }
+                            LigneCreance(creance: c) { Task { await espace.relancer(c) } }
                         }
                     }
                 }
-                if !a.aPayer.isEmpty { CarteAPayer(argent: a, aujourdhui: espace.aujourdhui) }
+                if let demandees = a.factures, !demandees.isEmpty { CarteDemandees(factures: demandees, collaborateur: espace.collaborateur) }
+                if a.aPayer.isEmpty {
+                    CarteVide(titre: Textes.Argent.aPayer, texte: Textes.Argent.rienAPayer)
+                } else {
+                    CarteAPayer(argent: a, aujourdhui: espace.aujourdhui)
+                }
                 Carte {
                     if let b = a.bilanDuMois {
                         LigneGenre(genre: .societe, nom: Textes.Argent.leMois(b.mois), sous: Textes.Argent.surCent) { espace.ouvrir(.votreMois) }
@@ -79,7 +84,10 @@ private struct CarteCompte: View {
                     DeuxBouts {
                         NomEtSous(nom: argent.banque, sous: Textes.Argent.promis(argent.promis(espace.aujourdhui)))
                     } droite: {
-                        Text(argent.solde.rond).font(.titre(20)).foregroundStyle(Color.encre).monospacedDigit()
+                        VStack(alignment: .trailing, spacing: 1) {
+                            Text(argent.solde.rond).font(.titre(20)).foregroundStyle(Color.encre).monospacedDigit()
+                            if let le = argent.calculeLe { Text(Textes.Argent.calcule(le, aujourdhui: espace.aujourdhui)).texte(13.5, .regular, .gris) }
+                        }
                     }
                 }
                 .accessibilityElement(children: .combine)
@@ -136,6 +144,22 @@ private struct LigneCreance: View {
             .padding(.leading, 70)
             .padding(.top, -8)
             .padding(.bottom, 4)
+        }
+    }
+}
+
+/// Ce qu'il a demandé : le cabinet les fait, puis le dit.
+private struct CarteDemandees: View {
+    let factures: [FactureDemandee]
+    let collaborateur: String
+
+    var body: some View {
+        Carte {
+            Text(Textes.Argent.demandees).font(.titre(17)).foregroundStyle(Color.encre).padding(.horizontal, 16).frame(minHeight: 50).accessibilityAddTraits(.isHeader)
+            ForEach(factures) { f in
+                Trait()
+                LigneGenre(genre: .vente, nom: f.client, sous: Textes.Argent.etat(f, collaborateur), ouvrir: nil, droite: { Somme(montant: f.montant) })
+            }
         }
     }
 }
@@ -215,7 +239,7 @@ struct Courbe: View {
     var body: some View {
         let bas = prevision.auPlusBas, rang = doigt ?? bas.rang
         VStack(alignment: .leading, spacing: 6) {
-            Text(doigt == nil ? Textes.Argent.bas(bas.solde, prevision.jour(bas.rang)) : Textes.Argent.leJour(prevision.jour(rang), prevision.solde(rang)))
+            Text(doigt == nil ? Textes.Argent.bas(bas.solde, prevision.jour(bas.rang), ventes: prevision.avecVentes) : Textes.Argent.leJour(prevision.jour(rang), prevision.solde(rang)))
                 .texte(14, .medium, bas.solde.centimes < 0 && doigt == nil ? Color(0xB3261E) : .encreDouce).monospacedDigit()
             GeometryReader { g in
                 let taille = CGSize(width: g.size.width, height: g.size.height - 20)
@@ -249,7 +273,7 @@ struct Courbe: View {
             .frame(height: 126)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Textes.Argent.ditLaCourbe(prevision.solde(0), bas.solde, prevision.jour(bas.rang)))
+        .accessibilityLabel(Textes.Argent.ditLaCourbe(prevision.solde(0), bas.solde, prevision.jour(bas.rang), ventes: prevision.avecVentes))
     }
 
     /// Le premier jour, puis chaque début de mois. Un nom trop près du bord ne s'écrit pas.

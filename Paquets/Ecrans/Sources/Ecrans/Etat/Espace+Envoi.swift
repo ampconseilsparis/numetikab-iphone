@@ -15,6 +15,8 @@ extension Espace {
             if let d = attente[e.id], ici(d.societe) { m.attendre(e.id, d) }
         }
         for g in rouverts { m.bilan?.noter(nil, pour: g) }
+        // Qui ne fait qu'envoyer des factures ne voit pas l'année de la société.
+        if !voitTout { m.bilan = nil }
         if mois != m.mois { mois = m.mois }
         if bilan != m.bilan { bilan = m.bilan }
         var g = baseGestion
@@ -263,7 +265,10 @@ extension Espace {
             carnet.removeFirst()
             try? reserve?.garder(carnet)
             if !pris {
-                withAnimation(mouvement(.glisse)) { recalculer() }
+                withAnimation(mouvement(.glisse)) {
+                    if case .message(let id, _) = r.quoi { messages.removeAll { $0.id == id } }
+                    recalculer()
+                }
                 dire(Paroles.pasPris(collaborateur), pendant: 4.2)
             } else if ici(r.societe) {
                 base.appliquer(r)

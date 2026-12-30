@@ -1,0 +1,28 @@
+{
+  "rayons": [
+    { "id": "comptes", "nom": "Comptes et impôts", "sous": "Bilans, TVA, impôts" },
+    { "id": "societe", "nom": "La société", "sous": "Statuts, Kbis, assemblées" }
+  ],
+  "documents": [
+    {
+      "id": "bilan-2025",
+      "nom": "Bilan 2025",
+      "sous": "Les comptes de l’année",
+      "rayon": "comptes",
+      "pret": false,
+      "fichier": true,
+      "lignes": [ { "nom": "Pages", "valeur": "24" } ],
+      "dit": { "dit": "Vos comptes de 2025.", "visage": "page" }
+    },
+    {
+      "id": "rib",
+      "nom": "RIB",
+      "sous": "Banque des Lilas",
+      "rayon": "societe",
+      "pret": true,
+      "fichier": true,
+      "lignes": [],
+      "dit": { "dit": "Le RIB de la société.", "visage": "yeux" }
+    }
+  ]
+}

@@ -61,8 +61,13 @@ public struct Racine: View {
     private var faisceau: Bool {
         if espace.porte == .confirmer { return true }
         guard espace.porte == .ouverte, let lampe = espace.lampe else { return false }
-        if case .signature = lampe { return false }
-        return lampe == .prise ? espace.prise.etape != .coupe : true
+        switch lampe {
+        case .signature, .original: return false
+        // Un vrai fichier se lit au grand jour : la lumière est pour les papiers dessinés de l'exemple.
+        case .document(let id): return espace.exemple && espace.documents.documents.first { $0.id == id }?.fichier != true
+        case .prise: return espace.prise.etape != .coupe
+        case .papier, .courrier, .fichier, .facture: return true
+        }
     }
 
     private func tasser(_ oui: Bool) { withAnimation(espace.mouvement(.bref)) { clavier = oui } }

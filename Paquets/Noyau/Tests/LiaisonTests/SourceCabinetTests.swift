@@ -109,6 +109,47 @@ struct SourceCabinetTests {
         await #expect(throws: PasPris()) { try await source.repondre(r) }
     }
 
+    // MARK: L'argent et les originaux
+
+    @Test func lArgentVientDuCabinet() async throws {
+        try await entrer()
+        let g = try await source.gestion()
+        #expect(g.argent?.banque == "Banque des Lilas" && g.equipe == nil && g.lots.count == 1 && g.signatures.count == 1)
+        #expect(await cabinet.routes.last == "societes/pizza-soleil/gestion")
+    }
+
+    /// Un cabinet qui n'a pas encore cette partie ne sait que faire signer. Une panne, elle, reste une panne.
+    @Test func unCabinetPasEncoreAJour() async throws {
+        try await entrer()
+        await cabinet.imposer("societes/pizza-soleil/gestion", #"{"refus":"introuvable"}"#, 404)
+        await cabinet.imposer("societes/pizza-soleil/signatures", #"{"signatures":[{"id":"lettre","nom":"Lettre de mission","de":"Cabinet"}]}"#)
+        let g = try await source.gestion()
+        #expect(g.argent == nil && g.lots.isEmpty && g.signatures.map(\.id) == ["lettre"])
+        await cabinet.imposer("societes/pizza-soleil/gestion", "", 503)
+        await #expect(throws: SourceCabinet.Panne.serveur(503)) { _ = try await source.gestion() }
+    }
+
+    @Test func lOriginalTelQuel() async throws {
+        try await entrer()
+        await cabinet.imposer("documents/kbis/contenu", "%PDF le Kbis")
+        await cabinet.imposer("papiers/p1/contenu", #"{"refus":"introuvable"}"#, 404)
+        let kbis = try await source.original(.document("kbis"))
+        #expect(kbis == Data("%PDF le Kbis".utf8))
+        await #expect(throws: PasPris()) { _ = try await source.original(.papier("p1")) }
+    }
+
+    /// Un papier demandé va dans la conversation, avec son numéro : rejoué, il ne compte qu'une fois.
+    @Test func unPapierDemande() async throws {
+        try await entrer()
+        let r = Reponse(societe: "pizza-soleil", quoi: .message(id: "m1", texte: "Un Kbis récent ?"), le: Moment(jour: Jour(annee: 2027, mois: 1, jour: 13)!, heure: 14, minute: 2))
+        try await source.repondre(r)
+        let d = try #require(await cabinet.recues.last), ecrit = String(decoding: d.corps, as: UTF8.self)
+        #expect(d.route == "societes/pizza-soleil/messages" && ecrit.contains(#""id":"m1""#) && ecrit.contains("Un Kbis récent ?"))
+        // Trop de questions aujourd'hui : elle ne bloque pas les réponses d'après.
+        await cabinet.imposer("societes/pizza-soleil/messages", #"{"refus":"trop"}"#, 429)
+        await #expect(throws: PasPris()) { try await source.repondre(r) }
+    }
+
     /// On ne signe pas ce qu'on n'a pas lu.
     @Test func laPageOuSignerAttendLaLecture() async throws {
         try await entrer()

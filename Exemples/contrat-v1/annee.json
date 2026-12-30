@@ -1,0 +1,65 @@
+{
+  "societe": "pizza-soleil",
+  "bilan": {
+    "annee": 2026,
+    "premier_mois": 7,
+    "total": 6120000,
+    "gestes": [
+      {
+        "id": "2026-halles-moreau",
+        "nom": "Halles Moreau",
+        "genre": "fichier",
+        "piece": "factures",
+        "nombre": 28,
+        "recus": 12,
+        "montant": 1423600,
+        "par_mois": [ 2, 2, 1, 2, 2, 1, 2, 1, 1, 1, 1, 0 ],
+        "etapes": [
+          "Ouvrez votre espace client Halles Moreau, rubrique Factures.",
+          "Prenez de juillet 2025 à juin 2026 dans un seul fichier.",
+          "Touchez Partager, puis NumetiKab."
+        ],
+        "etat": "lecture"
+      },
+      {
+        "id": "2026-primeurs-lacroix",
+        "nom": "Primeurs Lacroix",
+        "genre": "mail",
+        "piece": "factures",
+        "nombre": 3,
+        "montant": 93000,
+        "par_mois": [ 1, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0 ],
+        "destinataire": "Primeurs Lacroix",
+        "mail": "factures@exemple.fr",
+        "objet": "Factures de Pizza Soleil, de juillet 2025 à juin 2026",
+        "corps": "Pouvez-vous m’envoyer le double de ces factures ?\n\n4 juillet 2025, 310,00 €\n3 octobre 2025, 295,00 €\n6 février 2026, 325,00 €",
+        "etat": "demande",
+        "demande_le": "2027-01-11T09:30"
+      },
+      {
+        "id": "2026-froid-express",
+        "nom": "Froid Express",
+        "genre": "mail",
+        "piece": "facture",
+        "nombre": 1,
+        "montant": 124000,
+        "par_mois": [ 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 ],
+        "jour": "2025-08-08",
+        "objet": "Facture du 8 août 2025",
+        "corps": "Pouvez-vous m’envoyer un double de la facture du 8 août 2025, d’un montant de 1 240 € ?"
+      },
+      {
+        "id": "2026-chiffres",
+        "nom": "Stock et caisse",
+        "en_phrase": "le stock et la caisse",
+        "genre": "chiffres",
+        "piece": "chiffres",
+        "nombre": 0,
+        "montant": 0,
+        "par_mois": [ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 ]
+      }
+    ],
+    "stock_precedent": 218000,
+    "puis": { "annee": 2027, "nombre": 9 }
+  }
+}

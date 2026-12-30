@@ -150,7 +150,9 @@ public enum Vitrine: String, CaseIterable, Sendable {
             e.stock = Montant(euros: 2340)
         case .anneeDemandee:
             e.ouvrir(.annee)
-            for g in e.bilan?.gestes ?? [] { e.noter(g, g.genre == .mail ? .demande : .recu) }
+            // Un geste reçu, c'est le cabinet qui le dit.
+            for g in e.bilan?.gestes ?? [] where g.genre != .mail { e.base.bilan?.noter(.recu, pour: g.id) }
+            for g in e.bilan?.gestes ?? [] where g.genre == .mail { e.noter(g, .demande) }
 
         case .documents: e.onglet = .documents
         case .rayon:

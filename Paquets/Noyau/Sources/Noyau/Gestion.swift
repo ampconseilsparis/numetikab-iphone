@@ -23,20 +23,36 @@ public struct Gestion: Codable, Hashable, Sendable {
 public struct Argent: Codable, Hashable, Sendable {
     public var banque: String
     public var solde: Montant
+    /// Le jour de ce solde, au soir.
+    public var calculeLe: Jour?
     public var aPayer: [Echeance]
     /// Ce qui partira plus tard, sans être encore une vraie ligne : il ne sert qu'à la courbe.
     public var ensuite: [Echeance]
     public var aEncaisser: [Creance]
-    /// Ce que rapporte d'habitude une journée, selon le mois, et la part de chaque jour, du dimanche au samedi.
+    /// Ce que rapporte d'habitude une journée, selon le mois, et la part de chaque jour, du dimanche au samedi. Vides quand on ne le sait pas.
     public var rythme: [Rythme]
     public var semaine: [Double]
     public var doublon: Doublon?
     public var bilanDuMois: BilanDuMois?
     public var clients: [Client]
+    /// Les factures qu'il a demandées au cabinet.
+    public var factures: [FactureDemandee]?
     public var avances: [Avance]
     /// Ce que rapporte un kilomètre avec sa voiture, en millièmes d'euro.
     public var bareme: Int
-    public var trajet: Int
+    /// Les kilomètres d'un aller-retour. Vide : le client les écrit.
+    public var trajet: Int?
+}
+
+/// Une facture demandée au cabinet, et où elle en est.
+public struct FactureDemandee: Codable, Hashable, Sendable, Identifiable {
+    public enum Etat: String, Codable, Hashable, Sendable { case demandee, faite }
+    public var id: String
+    public var client: String
+    public var objet: String
+    public var montant: Montant
+    public var etat: Etat
+    public var le: Jour
 }
 
 public struct Echeance: Codable, Hashable, Sendable, Identifiable {
@@ -56,12 +72,33 @@ public struct LigneCalcul: Codable, Hashable, Sendable {
 }
 
 public struct Creance: Codable, Hashable, Sendable, Identifiable {
+    private enum CodingKeys: String, CodingKey { case id, client, mail, objet, montant, avant, relance }
+
     public var id: String
     public var client: String
+    public var mail: String?
     public var objet: String
     public var montant: Montant
     public var avant: Jour
     public var relance: Bool?
+}
+
+extension Creance {
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        client = try c.decode(String.self, forKey: .client)
+        mail = try c.decodeIfPresent(String.self, forKey: .mail)
+        objet = try c.decode(String.self, forKey: .objet)
+        montant = try c.decode(Montant.self, forKey: .montant)
+        avant = try c.decode(Jour.self, forKey: .avant)
+        // Le cabinet écrit quand il a été relancé. Ce que l'iPhone gardait n'est qu'un oui.
+        if let oui = try? c.decodeIfPresent(Bool.self, forKey: .relance) {
+            relance = oui
+        } else {
+            relance = try c.decodeIfPresent(String.self, forKey: .relance).map { _ in true }
+        }
+    }
 }
 
 public struct Rythme: Codable, Hashable, Sendable {
@@ -136,7 +173,7 @@ public struct Avance: Codable, Hashable, Sendable, Identifiable {
     }
 }
 
-/// Une facture faite dans l'application. Le cabinet lui donne son numéro et l'envoie au client.
+/// Une facture préparée dans l'application. Le cabinet lui donne son numéro et la fait vraiment.
 public struct FactureFaite: Codable, Hashable, Sendable {
     public var id: String
     public var client: Client
@@ -253,6 +290,8 @@ public struct PieceDuLot: Codable, Hashable, Sendable, Identifiable {
         case cabinet
         /// Le client la prend en photo.
         case photo
+        /// Elle a vieilli, ou elle manque : le client la demande au cabinet.
+        case aDemander = "a_demander"
     }
     public var id: String
     public var nom: String
@@ -260,6 +299,8 @@ public struct PieceDuLot: Codable, Hashable, Sendable, Identifiable {
     public var etat: Etat
     /// Le document déjà rangé, s'il existe.
     public var document: DocumentClient.ID?
+    /// Pour celle qui est à demander : la phrase qui part au cabinet.
+    public var demande: String?
 }
 
 /// Un document à signer. La signature passe par le service de signature du cabinet, qui garde l'original et sa preuve.
@@ -270,6 +311,7 @@ public struct ASigner: Codable, Hashable, Sendable, Identifiable {
     public var signeLe: Moment?
     /// Ce qu'il en avait déjà lu, sur ce téléphone ou un autre : les pages, comptées depuis un.
     public var pagesVues: [Int]?
+    public var pages: Int?
 }
 
 // MARK: Tenir à jour
@@ -283,8 +325,8 @@ extension Gestion {
         case .relance(let id):
             if let i = argent?.aEncaisser.firstIndex(where: { $0.id == id }) { argent?.aEncaisser[i].relance = true }
         case .facture(let f):
-            guard argent?.aEncaisser.contains(where: { $0.id == f.id }) == false else { return }
-            argent?.aEncaisser.append(Creance(id: f.id, client: f.client.nom, objet: f.objet, montant: f.montant, avant: f.avant))
+            guard let deja = argent.map({ $0.factures ?? [] }), !deja.contains(where: { $0.id == f.id }) else { return }
+            argent?.factures = [FactureDemandee(id: f.id, client: f.client.nom, objet: f.objet, montant: f.montant, etat: .demandee, le: r.le.jour)] + deja
             if argent?.clients.contains(where: { $0.nom == f.client.nom }) == false { argent?.clients.append(f.client) }
         case .avance(let a):
             if argent?.avances.contains(where: { $0.id == a.id }) == false { argent?.avances.append(a) }
@@ -304,7 +346,7 @@ extension Gestion {
             if equipe?.embauches.contains(where: { $0.id == e.id }) == false { equipe?.embauches.append(e) }
         case .signe(let id, _, _):
             if let i = signatures.firstIndex(where: { $0.id == id }), signatures[i].signeLe == nil { signatures[i].signeLe = r.le }
-        case .explique, .reprend, .question, .confie, .geste, .chiffres, .sansPetits, .rappel:
+        case .explique, .reprend, .question, .confie, .geste, .chiffres, .sansPetits, .message, .rappel:
             break
         }
     }

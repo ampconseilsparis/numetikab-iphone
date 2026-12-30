@@ -1,0 +1,50 @@
+{
+  "societe": "pizza-soleil",
+  "argent": {
+    "banque": "Banque des Lilas",
+    "solde": 842000,
+    "calcule_le": "2027-01-12",
+    "a_payer": [
+      { "id": "energie-2027-01", "jour": "2027-01-18", "nom": "Gaz et électricité", "sous": "Environ, d’après vos derniers mois", "montant": 21400 },
+      {
+        "id": "tva-2027-01",
+        "jour": "2027-01-25",
+        "nom": "TVA de décembre",
+        "sous": "D’après vos trois derniers mois",
+        "montant": 121000,
+        "calcul": [ { "nom": "Reçue de vos clients", "montant": 214000 }, { "nom": "Déjà payée sur vos achats", "montant": -93000 } ]
+      }
+    ],
+    "ensuite": [ { "id": "loyer-2027-03", "jour": "2027-03-01", "nom": "Loyer", "sous": "", "montant": 185000 } ],
+    "a_encaisser": [
+      { "id": "mairie", "client": "Mairie de Valbourg", "mail": "comptabilite@exemple.fr", "objet": "Buffet des vœux", "montant": 64000, "avant": "2027-01-08", "relance": "2027-01-11T10:05" },
+      { "id": "studio", "client": "Studio Mirabelle", "objet": "Plateaux du 5 janvier", "montant": 18600, "avant": "2027-02-04" }
+    ],
+    "rythme": [],
+    "semaine": [],
+    "clients": [ { "nom": "Mairie de Valbourg", "mail": "comptabilite@exemple.fr" } ],
+    "factures": [
+      { "id": "f2", "client": "Studio Mirabelle", "objet": "Buffet de printemps", "montant": 33000, "etat": "demandee", "le": "2027-01-12" },
+      { "id": "f1", "client": "Mairie de Valbourg", "objet": "Buffet des vœux", "montant": 64000, "etat": "faite", "le": "2026-12-14" }
+    ],
+    "avances": [
+      { "id": "a1", "nom": "Trajets pour la société", "sous": "Le 6 janvier", "montant": 2417, "kilometres": 38, "remboursee": true }
+    ],
+    "bareme": 636
+  },
+  "lots": [
+    {
+      "id": "banque",
+      "qui": "banque",
+      "sous": "Pour un prêt",
+      "pieces": [
+        { "id": "bilan-2025", "nom": "Bilan 2025", "sous": "Les comptes de l’année", "etat": "prete", "document": "bilan-2025" },
+        { "id": "kbis", "nom": "Kbis", "sous": "Du 2 juin, trop ancien", "etat": "a_demander", "demande": "Pouvez-vous m’envoyer un Kbis récent ?" },
+        { "id": "assurance", "nom": "Assurance", "sous": "Celle de l’année", "etat": "photo" }
+      ]
+    }
+  ],
+  "signatures": [
+    { "id": "lettre-2027", "nom": "Lettre de mission 2027", "de": "Cabinet des Lilas", "pages_vues": [ 1, 2 ], "pages": 4 }
+  ]
+}

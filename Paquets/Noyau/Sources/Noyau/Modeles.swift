@@ -253,7 +253,16 @@ public struct Proposition: Codable, Hashable, Sendable, Identifiable {
 // MARK: Le bilan
 
 public struct BilanEnCours: Codable, Hashable, Sendable {
+    /// L'exercice suivant, qui arrivera tout seul quand celui-ci sera fini.
+    public struct Puis: Codable, Hashable, Sendable {
+        public var annee: Int
+        public var nombre: Int
+    }
+
+    /// Celle où l'exercice se termine.
     public var annee: Int
+    /// Le premier mois de l'exercice, de 1 à 12. Vide : janvier.
+    public var premierMois: Int?
     /// Toutes les dépenses de l'année, avec ou sans facture.
     public var total: Montant
     public var gestes: [Geste]
@@ -261,6 +270,7 @@ public struct BilanEnCours: Codable, Hashable, Sendable {
     /// Ce que valaient le stock et la caisse un an plus tôt.
     public var stockPrecedent: Montant?
     public var caissePrecedente: Montant?
+    public var puis: Puis?
 }
 
 public struct PetitsTickets: Codable, Hashable, Sendable {
@@ -274,8 +284,13 @@ public struct Geste: Codable, Hashable, Sendable, Identifiable {
     public enum Etat: String, Codable, Hashable, Sendable {
         /// Tout est pris, mais attend le réseau. Le cabinet n'écrit jamais cet état.
         case attend
-        case demande, recu, force
+        case demande
+        /// Le fichier est chez le cabinet, qui range ses factures une par une.
+        case lecture
+        case recu, force
     }
+    /// Ce que le client en dit : le mail est parti, il continue sans, ou il revient sur l'un des deux.
+    public enum Suite: String, Codable, Hashable, Sendable { case demande, force, reprend }
     /// Ce qu'on attend : le mot juste pour en parler.
     public enum Piece: String, Codable, Hashable, Sendable { case releve, factures, facture, echeancier, chiffres }
 
@@ -291,9 +306,12 @@ public struct Geste: Codable, Hashable, Sendable, Identifiable {
     /// Combien sont prises, et attendent le réseau. Le cabinet n'écrit jamais ce nombre.
     public var enRoute: Int?
     public var montant: Montant
+    /// Du premier au dernier mois de l'exercice.
     public var parMois: [Int]
     public var jour: Jour?
     public var destinataire: String?
+    /// Son adresse, quand le cabinet la connaît.
+    public var mail: String?
     public var objet: String?
     public var corps: String?
     public var etapes: [String]?
@@ -387,11 +405,13 @@ public struct Recherche: Codable, Hashable, Sendable {
 
 /// Un fichier qui contient toute une année de factures.
 public struct FichierLu: Codable, Hashable, Sendable {
+    /// Zéro : il est arrivé, mais personne ne l'a encore lu.
     public var lues: Int
     /// Les rangs, à partir de zéro, de celles que le cabinet avait déjà.
     public var deja: [Int]
     /// Ce que pèsent celles qui manquaient.
     public var montant: Montant?
+    public var pages: Int?
 
     public var nouvelles: Int { lues - deja.count }
 }
@@ -421,6 +441,8 @@ public struct DocumentClient: Codable, Hashable, Sendable, Identifiable {
     public var rayon: String
     /// Redemandé tout seul avant de périmer : il figure dans « Toujours prêts ».
     public var pret: Bool
+    /// L'original est là : c'est lui qui s'ouvre et qui se partage.
+    public var fichier: Bool?
     public var lignes: [LigneDocument]
     public var dit: Parole
 }

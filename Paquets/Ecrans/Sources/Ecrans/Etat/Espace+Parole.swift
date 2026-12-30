@@ -39,7 +39,7 @@ extension Espace {
         switch onglet {
         case .factures:
             if !reseau { return Paroles.sansReseau(attendent) }
-            guard let mois else { return bilan.map { Paroles.bilan($0, collaborateur: collaborateur) } ?? Paroles.vide(prenom) }
+            guard let mois else { return paroleDeLAnnee ?? Paroles.vide(prenom) }
             return Paroles.mois(mois, prenom: prenom)
         case .argent:
             return argent.map { Paroles.aVous($0, aujourdhui) } ?? Paroles.argentVide
@@ -53,6 +53,10 @@ extension Espace {
         }
     }
 
+    private var paroleDeLAnnee: Parole? {
+        bilan.map { Paroles.bilan($0, collaborateur: collaborateur, aujourdhui: aujourdhui, seul: arriveSeul) }
+    }
+
     private func parole(de page: Page) -> Parole {
         switch page {
         case .fournisseur(let id):
@@ -63,13 +67,12 @@ extension Espace {
             guard let mois else { return Paroles.merci }
             return Paroles.sansVous(mois.sansVous, mois: mois.mois, encore: mois.encoreAPrendre, aPrendre: mois.aPrendre)
         case .annee:
-            return bilan.map { Paroles.bilan($0, collaborateur: collaborateur) } ?? Paroles.merci
+            return paroleDeLAnnee ?? Paroles.merci
         case .geste(let id):
             guard let g = geste(id) else { return Paroles.merci }
             if g.genre == .chiffres, g.etat == nil { return paroleDesChiffres }
             return force == id ? Paroles.sansFacture : Paroles.geste(g)
-        case .rayon(let id):
-            return documents.rayons.first { $0.id == id }.map(Paroles.rayon) ?? Paroles.prets
+        case .rayon: return Paroles.rayon
         case .etSi:
             return argent.map { Paroles.idee(Prevision($0, aujourdhui: aujourdhui, avec: idee)) } ?? Paroles.argentVide
         case .votreMois: return argent?.bilanDuMois.map(Paroles.leMois) ?? Paroles.argentVide
@@ -84,7 +87,7 @@ extension Espace {
 
     private var paroleDesChiffres: Parole {
         if force != nil { return Paroles.anDernier }
-        return champ == .caisse ? Paroles.caisse(caisse) : Paroles.stock(stock)
+        return champ == .caisse ? Paroles.caisse(caisse) : Paroles.stock(stock, le: bilan?.dernierJour)
     }
 
     private func parole(sur panneau: Panneau) -> Parole {
@@ -101,9 +104,12 @@ extension Espace {
         switch lampe {
         case .prise: return paroleDeLaPrise
         case .papier(let id): return papier(id).map(Paroles.papier) ?? Paroles.merci
-        case .document(let id): return documents.documents.first { $0.id == id }?.dit ?? Paroles.prets
+        case .document(let id):
+            guard let d = documents.documents.first(where: { $0.id == id }) else { return Paroles.prets }
+            return d.fichier == true ? parole(original: .document(id), d.dit) : d.dit
+        case .original(let id): return parole(original: .papier(id), Paroles.original)
         case .courrier(let id): return messages.first { $0.id == id }?.courrier?.dit ?? Paroles.trouveReponse
-        case .facture: return facturePrete.map { Paroles.facturePrete($0.montant) } ?? Paroles.nouvelleFacture
+        case .facture: return facturePrete.map { Paroles.facturePrete($0.montant, collaborateur) } ?? Paroles.nouvelleFacture
         case .signature(let id):
             if signature(id)?.signeLe != nil { return Paroles.signe }
             guard let l = lettres[id], l.fichier != nil || l.ratee else { return Paroles.ouvreLettre }
@@ -111,10 +117,20 @@ extension Espace {
             if signe { return Paroles.signez }
             return l.lue ? Paroles.toutVu : Paroles.lisez
         case .fichier(let id):
-            guard let lecture else { return Paroles.jeLis }
+            guard let lecture else { return Paroles.jePrendsLeFichier }
             guard lecture.finie else { return Paroles.litTout }
             if let g = geste(id), g.etat != .recu, g.aTrouver > 0 { return Paroles.encore(g.aTrouver) }
             return lecture.fichier.nouvelles > 0 ? Paroles.toutLu(lecture.fichier.nouvelles) : Paroles.dejaRecue
+        }
+    }
+
+    /// Le vrai fichier s'ouvre, ou ne s'ouvre pas. `la` : ce qu'il en dit une fois ouvert.
+    private func parole(original p: PieceRangee, _ la: Parole) -> Parole {
+        switch originaux[p] {
+        case nil: Paroles.ouvreOriginal
+        case .la?: la
+        case .ratee?: Paroles.originalFerme
+        case .absent?: Paroles.sansOriginal
         }
     }
 
@@ -196,7 +212,7 @@ extension Espace {
         case .annee: return bilan?.fini == false ? .jaune : .verte
         case .geste(let id):
             let etat = geste(id)?.etat
-            return etat == .recu || etat == .attend ? .verte : .jaune
+            return etat == .recu || etat == .attend || etat == .lecture ? .verte : .jaune
         case nil: break
         }
         guard onglet == .factures, let mois else { return .verte }

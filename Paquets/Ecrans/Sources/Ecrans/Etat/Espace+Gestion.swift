@@ -4,7 +4,7 @@ import SwiftUI
 
 /// La facture que le client est en train de faire. Elle reste là s'il va voir ailleurs.
 struct BrouillonFacture: Hashable {
-    var id = UUID().uuidString
+    var id = UUID().uuidString.lowercased()
     var client: Client.ID?
     var nouveau = false
     var nom = ""
@@ -18,7 +18,7 @@ struct BrouillonFacture: Hashable {
 
 /// La personne qu'il s'apprête à embaucher.
 struct BrouillonEmbauche: Hashable {
-    var id = UUID().uuidString
+    var id = UUID().uuidString.lowercased()
     var nom = ""
     var poste = ""
     var contrat = Embauche.Contrat.cdi
@@ -31,6 +31,8 @@ struct BrouillonAvance: Hashable {
     var nom = ""
     var montant: Montant?
     var trajets = 1
+    /// Ce qu'il écrit, quand le cabinet ne connaît pas la distance.
+    var kilometres = ""
 }
 
 // L'argent, l'équipe, ce qu'on lui demande et ce qu'il signe.
@@ -56,7 +58,11 @@ extension Espace {
         if page != .etSi { ouvrir(.etSi) }
     }
 
-    func relancer(_ c: Creance) {
+    /// Un mail tout prêt, qu'il envoie lui-même depuis sa boîte.
+    func relancer(_ c: Creance) async {
+        let connue = argent?.clients.first { $0.nom == c.client }?.mail
+        let mail = Courriel(a: c.mail ?? connue ?? c.client, objet: Textes.Argent.objetRelance(c), corps: Textes.Argent.corpsRelance(c, aujourdhui: aujourdhui, signature: signature))
+        guard await services.ecrire(mail) else { return }
         repondre(.relance(creance: c.id))
         reussites += 1
         dire(Paroles.relance(c.client))
@@ -66,16 +72,19 @@ extension Espace {
         if suite == .reclame {
             let mail = Courriel(a: "", objet: Textes.Argent.objetDoublon(d), corps: Textes.Argent.corpsDoublon(d, signature: signature))
             guard await services.ecrire(mail) else { return }
-            dire(Paroles.demande)
+            dire(Paroles.reclame)
         }
         withAnimation(mouvement(.glisse)) { repondre(.doublon(id: d.id, suite: suite)) }
     }
+
+    /// Sans client connu, il écrit le premier.
+    var clientNouveau: Bool { facture.nouveau || argent?.clients.isEmpty != false }
 
     /// La facture, dès qu'elle est complète.
     var facturePrete: FactureFaite? {
         let b = facture, connu = argent?.clients.first { $0.nom == b.client }
         let propre = { (s: String) in s.trimmingCharacters(in: .whitespacesAndNewlines) }
-        let qui = b.nouveau ? Client(nom: propre(b.nom), mail: propre(b.mail)) : connu
+        let qui = clientNouveau ? Client(nom: propre(b.nom), mail: propre(b.mail)) : connu
         guard let qui, !qui.nom.isEmpty, qui.mail.contains("@"), !propre(b.objet).isEmpty, let m = b.montant, m > .zero else { return nil }
         return FactureFaite(id: b.id, client: qui, objet: propre(b.objet), montant: m, taux: b.taux, avant: b.avant ?? aujourdhui.plus(30))
     }
@@ -87,25 +96,33 @@ extension Espace {
         reussites += 1
         eteindre()
         if page == .facture { revenir() }
-        dire(Paroles.factureEnvoyee(f.client.nom), pendant: 3.4)
+        dire(Paroles.factureDemandee(collaborateur), pendant: 3.4)
     }
 
     func ajouterTicket() {
         let nom = avance.nom.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !nom.isEmpty, let m = avance.montant, m > .zero else { return }
         withAnimation(mouvement(.glisse)) {
-            repondre(.avance(Avance(id: UUID().uuidString, nom: nom, sous: Textes.Argent.leAujourdhui(aujourdhui), montant: m)))
-            avance = BrouillonAvance(trajets: avance.trajets)
+            repondre(.avance(Avance(id: UUID().uuidString.lowercased(), nom: nom, sous: Textes.Argent.leAujourdhui(aujourdhui), montant: m)))
+            avance.nom = ""
+            avance.montant = nil
         }
         reussites += 1
     }
 
+    /// Ce qu'il a roulé : ses allers et retours si on connaît la distance, sinon ce qu'il écrit.
+    var kilometres: Int? {
+        if let trajet = argent?.trajet { return trajet * avance.trajets }
+        return Int(avance.kilometres.filter { !$0.isWhitespace }).flatMap { (1...5_000).contains($0) ? $0 : nil }
+    }
+
     func ajouterTrajets() {
-        guard let a = argent else { return }
-        let n = avance.trajets
+        guard let a = argent, let km = kilometres else { return }
+        let sous = a.trajet == nil ? Textes.Argent.kilometres(km) : Textes.Argent.trajets(avance.trajets)
         withAnimation(mouvement(.glisse)) {
-            repondre(.avance(Avance(id: UUID().uuidString, nom: Textes.Argent.trajetNom, sous: Textes.Argent.trajets(n), montant: a.trajets(n), kilometres: a.trajet * n)))
+            repondre(.avance(Avance(id: UUID().uuidString.lowercased(), nom: Textes.Argent.trajetNom, sous: sous, montant: a.indemnite(km), kilometres: km)))
             avance.trajets = 1
+            avance.kilometres = ""
         }
         reussites += 1
     }

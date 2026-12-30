@@ -26,7 +26,7 @@ actor CabinetDePoche {
     }
 
     private static let exemples = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../../../../Exemples/contrat-v1").standardizedFileURL
-    private static let fichiers = ["accueil": "accueil", "manque": "manque", "papiers": "papiers", "conversation": "conversation", "documents": "documents", "messages": "message"]
+    private static let fichiers = ["accueil": "accueil", "manque": "manque", "papiers": "papiers", "conversation": "conversation", "documents": "documents", "messages": "message", "gestion": "argent"]
 
     private(set) var recues: [Demande] = []
     var routes: [String] { recues.map(\.route) }

@@ -141,9 +141,21 @@ public actor SourceCabinet: Source {
     public func gestion() async throws -> Gestion {
         struct ASignerTous: Decodable { var signatures: [ASigner] }
         guard let s = try await toutVoir() else { return Gestion(societe: societe ?? "") }
-        var g = Gestion(societe: s)
-        g.signatures = try await (lire("societes/\(s)/signatures") as ASignerTous).signatures
-        return g
+        do {
+            return try await lire("societes/\(s)/gestion")
+        } catch is PasPris {
+            // Ce cabinet n'a pas encore cette partie : il ne sait que faire signer.
+            var g = Gestion(societe: s)
+            g.signatures = try await (lire("societes/\(s)/signatures") as ASignerTous).signatures
+            return g
+        }
+    }
+
+    public func original(_ piece: PieceRangee) async throws -> Data {
+        switch piece {
+        case .document(let id): try await appeler("GET", "documents/\(id)/contenu")
+        case .papier(let id): try await appeler("GET", "papiers/\(id)/contenu")
+        }
     }
 
     // MARK: Ce qui change
@@ -223,7 +235,17 @@ public actor SourceCabinet: Source {
         var ou = r.societe
         if ou == nil { ou = try await ici() }
         guard let s = ou else { throw AccesFerme() }
-        _ = try await appeler("POST", "societes/\(s)/reponses", r)
+        // Un papier demandé est une question comme une autre : elle va dans la conversation.
+        guard case .message(let id, let texte) = r.quoi else {
+            _ = try await appeler("POST", "societes/\(s)/reponses", r)
+            return
+        }
+        do {
+            _ = try await appeler("POST", "societes/\(s)/messages", ["id": id, "texte": texte])
+        } catch Panne.serveur(429) {
+            // Trop de questions pour aujourd'hui : elle ne doit pas retenir toutes les réponses d'après.
+            throw PasPris()
+        }
     }
 
     public func chercher(_ paiement: Paiement.ID) async throws -> Recherche {

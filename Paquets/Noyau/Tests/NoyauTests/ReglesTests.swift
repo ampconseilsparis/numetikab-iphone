@@ -78,6 +78,16 @@ struct BilanTests {
         var b = try Exemples.bilan()
         b.total = .zero
         #expect(b.pourcentage == 0 && b.route.isEmpty)
+        // Un pourcentage de rien ne se dit pas.
+        #expect(Textes.Bilan.pret(b) == nil && Textes.Bilan.dit(b) == Textes.Bilan.titre(2026))
+    }
+
+    @Test func seulementDesPetitsTickets() throws {
+        var b = try Exemples.bilan()
+        b.gestes = []
+        #expect(!b.fini)
+        b.petits = nil
+        #expect(b.fini)
     }
 }
 

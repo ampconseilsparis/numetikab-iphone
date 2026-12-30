@@ -18,6 +18,13 @@ actor SourceDEssai: Source {
     private(set) var reponses: [Reponse.Quoi] = []
     private(set) var iphones: [AdresseIphone] = []
     private(set) var clesEffacees = false
+    /// Les vrais fichiers qu'il garde, ce qu'il répond à un fichier de l'année, et ce qu'il dit à la place de la démonstration.
+    private var originaux: [PieceRangee: Data] = [:]
+    private(set) var ouverts: [PieceRangee] = []
+    private var lu: FichierLu?
+    private var autreManque: Manque?
+    private var autreGestion: Gestion?
+    private var societe: Societe?
     /// Le vrai cabinet ne montre rien tant que son visage n'est pas reconnu.
     private var verrouille = false
     private var devantLaPorte: [CheckedContinuation<Void, Never>] = []
@@ -39,6 +46,14 @@ actor SourceDEssai: Source {
     }
     /// Le cabinet ne prend plus aucune réponse.
     func nePrendRien() { difficile = true }
+    func garder(_ fichiers: [PieceRangee: Data]) { originaux = fichiers }
+    func lire(_ f: FichierLu) { lu = f }
+    /// Un vrai client : sa société, son année et son argent.
+    func accueillir(_ s: Societe, _ m: Manque? = nil, _ g: Gestion? = nil) {
+        societe = s
+        autreManque = m
+        autreGestion = g
+    }
     private func joindre() throws {
         if ferme { throw AccesFerme() }
         if coupee { throw Coupee() }
@@ -48,6 +63,7 @@ actor SourceDEssai: Source {
         if verrouille { await withCheckedContinuation { devantLaPorte.append($0) } }
         try joindre()
         var a = try await cabinet.accueil()
+        if let societe { a.societes[0] = societe }
         var autre = a.societes[0]
         autre.id = "snack-lune"
         autre.nom = "Snack Lune"
@@ -60,6 +76,7 @@ actor SourceDEssai: Source {
     func manque() async throws -> Manque {
         try joindre()
         if ailleurs { return Manque(societe: "snack-lune") }
+        if let autreManque { return autreManque }
         return await cabinet.manque()
     }
 
@@ -71,7 +88,9 @@ actor SourceDEssai: Source {
 
     func documents() async throws -> Documents {
         try joindre()
-        return try await cabinet.documents()
+        var d = try await cabinet.documents()
+        for i in d.documents.indices where originaux[.document(d.documents[i].id)] != nil { d.documents[i].fichier = true }
+        return d
     }
 
     func conversation() async throws -> Conversation {
@@ -82,7 +101,15 @@ actor SourceDEssai: Source {
     func gestion() async throws -> Gestion {
         try joindre()
         if ailleurs { return Gestion(societe: "snack-lune") }
+        if let autreGestion { return autreGestion }
         return try await cabinet.gestion()
+    }
+
+    func original(_ piece: PieceRangee) async throws -> Data {
+        try joindre()
+        ouverts.append(piece)
+        guard let f = originaux[piece] else { throw PasPris() }
+        return f
     }
 
     var pagesLues: Set<Int> = []
@@ -109,6 +136,10 @@ actor SourceDEssai: Source {
         try joindre()
         if let refus { throw refus }
         deposes.append(depot)
+        if let lu, depot.genre == .annee {
+            autreManque?.recevoir(.fichier(lu), depot)
+            return .fichier(lu)
+        }
         return try await cabinet.deposer(envoi, depot)
     }
 

@@ -10,11 +10,13 @@ public struct Reponse: Codable, Hashable, Sendable {
         case reprend(paiement: Paiement.ID)
         case question(id: Question.ID, choix: String?)
         case confie(proposition: Proposition.ID, oui: Bool)
-        /// Un geste de l'année : le mail est parti, ou le client continue sans.
-        case geste(id: Geste.ID, etat: Geste.Etat)
-        /// Au 31 décembre. Vide : on garde celui de l'an dernier.
-        case chiffres(stock: Montant?, caisse: Montant?)
-        case sansPetits
+        /// Un geste de l'année : le mail est parti, le client continue sans, ou il se ravise.
+        case geste(id: Geste.ID, etat: Geste.Suite)
+        /// Au dernier jour de l'exercice. Vide : on garde celui de l'an dernier, et le cabinet le vérifie.
+        case chiffres(annee: Int?, stock: Montant?, caisse: Montant?)
+        case sansPetits(annee: Int?)
+        /// Un papier demandé au cabinet, avec sa phrase toute faite. Il part dans la conversation. `id` : deux fois la même demande n'en font qu'une.
+        case message(id: Message.ID, texte: String)
         case rappel(quand: Rappel)
         // L'argent
         case doublon(id: Doublon.ID, suite: Doublon.Suite)
@@ -57,14 +59,14 @@ extension Manque {
             if mois?.question?.id == id { mois?.question?.reponse = choix }
         case .confie(let p, let oui):
             mois?.confier(p, oui)
-        case .geste(let id, let etat):
-            if bilan?.gestes.first(where: { $0.id == id })?.etat != .recu { bilan?.noter(etat, pour: id, a: r.le) }
-        case .chiffres(let stock, let caisse):
-            guard let g = bilan?.gestes.first(where: { $0.genre == .chiffres }) else { return }
+        case .geste(let id, let suite):
+            bilan?.suivre(suite, pour: id, a: r.le)
+        case .chiffres(let annee, let stock, let caisse):
+            guard deCetteAnnee(annee), let g = bilan?.gestes.first(where: { $0.genre == .chiffres }) else { return }
             bilan?.noter(stock == nil || caisse == nil ? .force : .recu, pour: g.id)
-        case .sansPetits:
-            bilan?.petits = nil
-        case .rappel, .doublon, .relance, .facture, .avance, .rembourse, .heures, .absence, .sansAbsence, .envoieHeures, .embauche, .signe:
+        case .sansPetits(let annee):
+            if deCetteAnnee(annee) { bilan?.petits = nil }
+        case .message, .rappel, .doublon, .relance, .facture, .avance, .rembourse, .heures, .absence, .sansAbsence, .envoieHeures, .embauche, .signe:
             break
         }
     }
@@ -75,14 +77,14 @@ extension Manque {
         case .courrier:
             break
         case .fichier(let lu):
-            if let g = depot.geste { bilan?.ajouter(lu.nouvelles, pour: g) }
+            guard let g = depot.geste else { return }
+            if lu.lues == 0 { bilan?.ranger(g) } else { bilan?.ajouter(lu.nouvelles, pour: g) }
         case .papier(let papier):
             // Le ticket de carte prouve le paiement, pas l'achat : on continue sans facture.
             let ticket = depot.lecture.nature == .ticketCarte
             if let p = depot.paiement, !ticket || !aRecu(p) { mois?.noter(ticket ? .explique(.sansFacture) : .recu(papier: papier.id), pour: p) }
             if let g = depot.geste {
-                let mois = papier.jour.annee == bilan?.annee ? papier.jour.mois : nil
-                bilan?.ajouter(pour: g, mois: mois, ticket ? .force : .recu)
+                bilan?.ajouter(pour: g, rang: bilan?.rang(papier.jour), ticket ? .force : .recu)
             }
         }
     }
@@ -92,6 +94,9 @@ extension Manque {
         if let p = depot.paiement, !aRecu(p) { mois?.noter(.attend(envoi: envoi), pour: p) }
         if let g = depot.geste { bilan?.retenir(depot.genre == .annee ? nil : 1, pour: g) }
     }
+
+    /// Une réponse gardée longtemps ne touche pas à l'exercice suivant.
+    private func deCetteAnnee(_ annee: Int?) -> Bool { annee == nil || annee == bilan?.annee }
 
     private func aRecu(_ paiement: Paiement.ID) -> Bool {
         mois?.fournisseurs.contains { $0.paiements.contains { $0.id == paiement && $0.estRecu } } ?? false

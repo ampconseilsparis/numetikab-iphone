@@ -12,6 +12,9 @@ public protocol Source: Sendable {
     /// Son argent, son équipe, ce qu'elle doit signer. Vide pour qui ne fait qu'envoyer des factures.
     func gestion() async throws -> Gestion
 
+    /// L'original d'un papier ou d'un document, tel que le cabinet le garde. Lève `PasPris` quand il n'y en a pas.
+    func original(_ piece: PieceRangee) async throws -> Data
+
     /// Le document à signer, en entier : un PDF. Une fois signé, l'original avec sa preuve.
     func contenu(_ document: ASigner.ID) async throws -> Data
 
@@ -45,6 +48,12 @@ public protocol Source: Sendable {
     func fermerAcces(partout: Bool) async throws
     /// Le cabinet a fermé l'accès : ce que cet iPhone gardait pour y entrer s'efface.
     func oublier() async
+}
+
+/// Ce que le cabinet garde, et qui s'ouvre en entier.
+public enum PieceRangee: Hashable, Sendable {
+    case document(DocumentClient.ID)
+    case papier(Papier.ID)
 }
 
 /// Ce qui vient de changer chez le cabinet, et pour quelle société.

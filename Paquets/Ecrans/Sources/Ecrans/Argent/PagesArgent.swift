@@ -25,8 +25,9 @@ struct PageEtSi: View {
                             Segments(valeurs: [false, true], choisi: $espace.idee.pret) { $0 ? Textes.Argent.aCredit : Textes.Argent.enUneFois }
                         }
                         Text(Textes.Argent.detail(i)).texte(14.5, .regular, .encreDouce)
-                        Courbe(prevision: Prevision(a, aujourdhui: espace.aujourdhui, avec: i), avant: Prevision(a, aujourdhui: espace.aujourdhui))
-                        Text(Textes.Argent.estimation).texte(13.5, .regular, .gris)
+                        let avant = Prevision(a, aujourdhui: espace.aujourdhui)
+                        Courbe(prevision: Prevision(a, aujourdhui: espace.aujourdhui, avec: i), avant: avant)
+                        Text(Textes.Argent.estimation(ventes: avant.avecVentes)).texte(13.5, .regular, .gris)
                     }
                     .padding(16)
                 }
@@ -119,8 +120,10 @@ struct PageFacture: View {
                             espace.facture.nouveau = false
                         }
                     }
-                    Rond(texte: Textes.Argent.nouveauClient, coche: espace.facture.nouveau) { withAnimation(.bref) { espace.facture.nouveau = true } }
-                    if espace.facture.nouveau {
+                    if !clients.isEmpty {
+                        Rond(texte: Textes.Argent.nouveauClient, coche: espace.facture.nouveau) { withAnimation(.bref) { espace.facture.nouveau = true } }
+                    }
+                    if espace.clientNouveau {
                         VStack(spacing: 12) {
                             ChampTexte(nom: Textes.Argent.nomDuClient, texte: $espace.facture.nom)
                             ChampTexte(nom: Textes.Argent.mailDuClient, texte: $espace.facture.mail, clavier: .emailAddress)
@@ -177,20 +180,24 @@ struct PageAvances: View {
                         DeuxBouts {
                             Text(Textes.Argent.unTrajet).font(.titre(17)).foregroundStyle(Color.encre)
                         } droite: {
-                            Text(Textes.Argent.kilometres(a.trajet * espace.avance.trajets)).texte(15, .medium, .encreDouce).monospacedDigit()
+                            if a.trajet != nil, let km = espace.kilometres { Text(Textes.Argent.kilometres(km)).texte(15, .medium, .encreDouce).monospacedDigit() }
                         }
                         .accessibilityElement(children: .combine)
                         .accessibilityAddTraits(.isHeader)
                         DeuxBouts {
-                            Text(Textes.Argent.avecVotreVoiture).texte(15, .regular, .encreDouce)
+                            Text(Textes.Argent.bareme).texte(15, .regular, .encreDouce)
                         } droite: {
-                            Text(a.trajets(espace.avance.trajets).complet).texte(16, .semibold, .encre).monospacedDigit()
+                            Text(a.indemnite(espace.kilometres ?? 0).complet).texte(16, .semibold, .encre).monospacedDigit()
                         }
-                        MoinsPlus(valeur: Textes.Argent.trajets(espace.avance.trajets), moins: Textes.Argent.trajetDeMoins, plus: Textes.Argent.trajetDePlus) {
-                            espace.avance.trajets = max(1, min(60, espace.avance.trajets + $0))
+                        if a.trajet == nil {
+                            ChampTexte(nom: Textes.Argent.vosKilometres, texte: $espace.avance.kilometres, clavier: .numberPad)
+                        } else {
+                            MoinsPlus(valeur: Textes.Argent.trajets(espace.avance.trajets), moins: Textes.Argent.trajetDeMoins, plus: Textes.Argent.trajetDePlus) {
+                                espace.avance.trajets = max(1, min(60, espace.avance.trajets + $0))
+                            }
+                            .frame(maxWidth: .infinity)
                         }
-                        .frame(maxWidth: .infinity)
-                        Button(Textes.Argent.ajouter) { espace.ajouterTrajets() }.buttonStyle(BoutonCarte(plein: true))
+                        Button(Textes.Argent.ajouter) { espace.ajouterTrajets() }.buttonStyle(BoutonCarte(plein: true)).disabled(espace.kilometres == nil)
                     }
                     .padding(16)
                 }
@@ -207,7 +214,7 @@ struct PageAvances: View {
     }
 }
 
-/// La facture sous la lampe, avant de l'envoyer.
+/// La facture sous la lampe, avant de la demander au cabinet.
 struct SceneFacture: View {
     let espace: Espace
     let facture: FactureFaite
@@ -224,7 +231,7 @@ struct SceneFacture: View {
             } boutons: {
                 CoteACote {
                     Button(Textes.Argent.modifier) { espace.eteindre() }.buttonStyle(BoutonSecond())
-                    Button(Textes.Argent.envoyerFacture) { espace.envoyerFacture() }.buttonStyle(BoutonPrincipal())
+                    Button(Textes.Argent.demanderFacture(espace.collaborateur)) { espace.envoyerFacture() }.buttonStyle(BoutonPrincipal())
                 }
             }
         }

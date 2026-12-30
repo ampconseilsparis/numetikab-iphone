@@ -3,6 +3,7 @@
   "argent": {
     "banque": "Banque des Lilas",
     "solde": 1846000,
+    "calcule_le": "2027-01-12",
     "a_payer": [
       {
         "id": "urssaf-01",

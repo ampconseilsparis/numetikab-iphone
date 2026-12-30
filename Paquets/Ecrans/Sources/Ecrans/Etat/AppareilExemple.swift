@@ -152,7 +152,7 @@ public final class AppareilExemple: Appareil {
     private func feuillet(_ sujet: Sujet) -> Feuillet {
         switch sujet.quoi {
         case .courrier: Feuillet(pile.courrier)
-        case .stock: Feuillet(titre: Textes.Bilan.stock, sous: Textes.Bilan.auTrenteEtUn, pied: [.init(nom: Textes.Envoi.totalCourt, valeur: pile.stock.rond)])
+        case .stock: Feuillet(titre: Textes.Bilan.stock, sous: Textes.Bilan.au(Jour(annee: 2026, mois: 12, jour: 31)), pied: [.init(nom: Textes.Envoi.totalCourt, valeur: pile.stock.rond)])
         default: Feuillet(devant(sujet))
         }
     }

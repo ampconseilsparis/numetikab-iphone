@@ -12,7 +12,15 @@ struct SousLaLampe: View {
         case .papier(let id):
             if let p = espace.papier(id) { ScenePapier(espace: espace, papier: p) }
         case .document(let id):
-            if let d = espace.documents.documents.first(where: { $0.id == id }) { SceneDocument(espace: espace, document: d) }
+            if let d = espace.documents.documents.first(where: { $0.id == id }) {
+                if d.fichier == true {
+                    SceneOriginal(espace: espace, piece: .document(id), nom: d.nom, sous: d.sous)
+                } else {
+                    SceneDocument(espace: espace, document: d)
+                }
+            }
+        case .original(let id):
+            if let p = espace.papier(id) { SceneOriginal(espace: espace, piece: .papier(id), nom: Self.nom(p), sous: Textes.Envoi.description(p)) }
         case .courrier(let id):
             if let c = espace.messages.first(where: { $0.id == id })?.courrier { SceneCourrier(espace: espace, courrier: c) }
         case .fichier: SceneFichier(espace: espace)
@@ -22,6 +30,9 @@ struct SousLaLampe: View {
             if let d = espace.signature(id) { SceneSignature(espace: espace, document: d) }
         }
     }
+
+    /// Le nom d'un papier une fois envoyé : « Froid Express 4 décembre 2026 ».
+    static func nom(_ p: Papier) -> String { p.fournisseur + " " + p.jour.complet }
 }
 
 /// Le papier en haut, le panneau en bas. Quand le panneau est grand, il passe devant le papier.
@@ -99,7 +110,7 @@ private struct ScenePapier: View {
 
     var body: some View {
         Scene {
-            PapierEclaire(feuillet: Feuillet(papier), lumiere: .lu)
+            if espace.exemple { PapierEclaire(feuillet: Feuillet(papier), lumiere: .lu) } else { Apercu(espace: espace, papier: papier) }
         } panneau: {
             PanneauBas {
                 TitreLu(nom: papier.fournisseur, montant: papier.montant?.complet, sous: Textes.Envoi.description(papier))
@@ -107,9 +118,45 @@ private struct ScenePapier: View {
                 if let c = papier.comptee { LigneDetail(nom: Textes.Envoi.comptee, valeur: c) }
                 if let r = papier.reglement { LigneDetail(nom: papier.reglementNom ?? Textes.Envoi.payee, valeur: r) }
             } boutons: {
-                QuestionOuEnvoi(espace: espace, nom: papier.fournisseur, feuillet: Feuillet(papier))
+                if espace.exemple {
+                    QuestionOuEnvoi(espace: espace, nom: papier.fournisseur, feuillet: Feuillet(papier))
+                } else {
+                    CoteACote {
+                        Button(Textes.Envoi.uneQuestion) { espace.demander(sur: papier.fournisseur) }.buttonStyle(BoutonSecond())
+                        Button(Textes.Papiers.voirOriginal) { espace.eclairer(.original(papier.id)) }.buttonStyle(BoutonPrincipal())
+                    }
+                }
             }
         }
+    }
+}
+
+/// Le vrai papier, en petit. On le touche pour le lire en entier.
+private struct Apercu: View {
+    let espace: Espace
+    let papier: Papier
+
+    var body: some View {
+        let original = espace.originaux[.papier(papier.id)]
+        Button { espace.eclairer(.original(papier.id)) } label: {
+            ZStack {
+                Color.white
+                if let fichier = original?.lisible {
+                    PagesPDF(fichier: fichier).allowsHitTesting(false)
+                } else if original == nil {
+                    ProgressView().tint(Color.marine)
+                } else {
+                    Image(systemName: Icone.fichier.rawValue).font(.system(size: 34)).foregroundStyle(Color.chevron)
+                }
+            }
+            .frame(width: 224, height: 276)
+            .clipShape(.rect(cornerRadius: 3))
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Textes.Papiers.voirOriginal)
+        .padding(.vertical, 22)
+        .task(id: papier.id) { await espace.ouvrir(original: .papier(papier.id)) }
     }
 }
 
@@ -121,19 +168,24 @@ private struct SceneDocument: View {
 
     var body: some View {
         Scene {
-            PapierEclaire(feuillet: Feuillet(document), lumiere: .lu)
+            if espace.exemple { PapierEclaire(feuillet: Feuillet(document), lumiere: .lu) }
         } panneau: {
             PanneauBas {
                 TitreLu(nom: document.nom, sous: document.sous).padding(.bottom, 12)
                 ForEach(document.lignes, id: \.self) { LigneDetail(nom: $0.nom, valeur: $0.valeur) }
+                if !espace.exemple { Text(Textes.Papiers.sansOriginal(espace.collaborateur)).texte(14.5, .regular, .encreDouce).padding(.top, 10) }
             } boutons: {
-                QuestionOuEnvoi(espace: espace, nom: document.nom, feuillet: Feuillet(document))
+                if espace.exemple {
+                    QuestionOuEnvoi(espace: espace, nom: document.nom, feuillet: Feuillet(document))
+                } else {
+                    Button(Textes.Envoi.uneQuestion) { espace.demander(sur: document.nom) }.buttonStyle(BoutonPrincipal())
+                }
             }
         }
     }
 }
 
-/// « Une question » à gauche, « Envoyer à quelqu'un » à droite : sous un papier comme sous un document.
+/// « Une question » à gauche, « Envoyer à quelqu'un » à droite : sous un papier dessiné, dans la société d'exemple.
 private struct QuestionOuEnvoi: View {
     let espace: Espace
     let nom: String
@@ -143,6 +195,59 @@ private struct QuestionOuEnvoi: View {
         CoteACote {
             Button(Textes.Envoi.uneQuestion) { espace.demander(sur: nom) }.buttonStyle(BoutonSecond())
             ShareLink(item: PapierAEnvoyer(feuillet), preview: SharePreview(nom)) { Text(Textes.Envoi.transmettre) }.buttonStyle(BoutonPrincipal())
+        }
+    }
+}
+
+/// Le vrai fichier, page après page. C'est lui qui part quand on l'envoie, jamais un dessin.
+private struct SceneOriginal: View {
+    let espace: Espace
+    let piece: PieceRangee
+    let nom: String
+    let sous: String
+
+    private var original: Original? { espace.originaux[piece] }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            TitreLu(nom: nom, sous: sous).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 18).padding(.top, 16).padding(.bottom, 12)
+            page.frame(maxWidth: .infinity, maxHeight: .infinity)
+            boutons.padding(.horizontal, 16).padding(.top, 10).padding(.bottom, 10)
+        }
+        .background { Color.fond.ignoresSafeArea(edges: .bottom) }
+        .clipShape(FormeFeuille())
+        .task(id: piece) { await espace.ouvrir(original: piece) }
+    }
+
+    @ViewBuilder private var page: some View {
+        if let fichier = original?.lisible {
+            PagesPDF(fichier: fichier)
+        } else if let phrase {
+            Text(phrase).texte(16, .regular, .encreDouce).multilineTextAlignment(.center).padding(32)
+        } else {
+            ProgressView().tint(Color.marine)
+        }
+    }
+
+    /// Pourquoi il ne se lit pas ici. Vide tant qu'il arrive.
+    private var phrase: String? {
+        switch original {
+        case nil: nil
+        case .la?: Textes.Papiers.pasLisible
+        case .ratee?: Textes.Papiers.fermeSansReseau
+        case .absent?: Textes.Papiers.sansOriginal(espace.collaborateur)
+        }
+    }
+
+    private var boutons: some View {
+        CoteACote {
+            Button(Textes.Envoi.uneQuestion) { espace.demander(sur: nom) }.buttonStyle(BoutonSecond())
+            if original == .ratee {
+                Button(Textes.reessayer) { Task { await espace.ouvrir(original: piece) } }.buttonStyle(BoutonPrincipal())
+            } else if original != .absent {
+                Button(Textes.Envoi.transmettre) { Task { await espace.partager([(nom: nom, piece: piece)]) } }.buttonStyle(BoutonPrincipal())
+                    .disabled(original == nil || espace.occupe)
+            }
         }
     }
 }
@@ -190,7 +295,8 @@ private struct SceneFichier: View {
 
     var body: some View {
         Scene {
-            if let l = espace.lecture { grille(l) }
+            // Son fichier part : rien n'est encore lu.
+            if let l = espace.lecture { grille(l) } else { ProgressView().controlSize(.large).tint(.white).padding(.top, 60) }
         } panneau: {
             if let l = espace.lecture {
                 PanneauBas {

@@ -55,8 +55,10 @@ struct PanneauAutrement: View {
             ligne(.mesPhotos, Textes.Envoi.mesPhotos, Textes.Envoi.mesPhotosSous) { espace.choisir(.photos, pour: but) }
             Trait()
             ligne(.fichier, Textes.Envoi.unFichier, Textes.Envoi.unFichierSous) { espace.choisir(.fichiers, pour: but) }
-            Trait()
-            ligne(.mail, Textes.Envoi.unMail, Textes.Envoi.unMailSous(espace.societe?.adressePapiers ?? "")) { espace.copierAdresse() }
+            if let adresse = espace.societe?.adressePapiers, !adresse.isEmpty {
+                Trait()
+                ligne(.mail, Textes.Envoi.unMail, Textes.Envoi.unMailSous(adresse)) { espace.copierAdresse() }
+            }
         } boutons: {}
     }
 

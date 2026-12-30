@@ -42,16 +42,64 @@ struct ReponseTests {
         var m = try Exemples.manque()
         m.appliquer(dire(.geste(id: "loyer", etat: .demande)))
         #expect(m.bilan?.gestes.first?.etat == .demande && m.bilan?.gestes.first?.demandeLe == le)
-        m.appliquer(dire(.sansPetits))
+        m.appliquer(dire(.sansPetits(annee: 2025)))
+        #expect(m.bilan?.petits != nil)
+        m.appliquer(dire(.sansPetits(annee: 2026)))
         #expect(m.bilan?.petits == nil)
-        m.appliquer(dire(.chiffres(stock: Montant(euros: 2_340), caisse: nil)))
+        m.appliquer(dire(.chiffres(annee: 2025, stock: nil, caisse: nil)))
+        #expect(m.bilan?.gestes.first { $0.genre == .chiffres }?.etat == nil)
+        m.appliquer(dire(.chiffres(annee: 2026, stock: Montant(euros: 2_340), caisse: nil)))
         #expect(m.bilan?.gestes.first { $0.genre == .chiffres }?.etat == .force)
-        m.appliquer(dire(.chiffres(stock: Montant(euros: 2_340), caisse: Montant(euros: 312))))
+        m.appliquer(dire(.chiffres(annee: nil, stock: Montant(euros: 2_340), caisse: Montant(euros: 312))))
         #expect(m.bilan?.gestes.first { $0.genre == .chiffres }?.etat == .recu)
     }
 
+    /// Il se ravise : le geste revient. Ce qui est arrivé, lui, ne se défait pas.
+    @Test func ilSeRavise() throws {
+        var m = try Exemples.manque()
+        let etat = { (m: Manque, id: String) in m.bilan?.gestes.first { $0.id == id }?.etat }
+        for (suite, attendu) in [(Geste.Suite.demande, Geste.Etat.demande), (.force, .force)] {
+            m.appliquer(dire(.geste(id: "loyer", etat: suite)))
+            #expect(etat(m, "loyer") == attendu)
+            m.appliquer(dire(.geste(id: "loyer", etat: .reprend)))
+            #expect(etat(m, "loyer") == nil && m.bilan?.gestes.first?.demandeLe == nil)
+        }
+        m.bilan?.ranger("halles")
+        m.appliquer(dire(.geste(id: "halles", etat: .demande)))
+        m.appliquer(dire(.geste(id: "halles", etat: .reprend)))
+        #expect(etat(m, "halles") == .lecture)
+        m.bilan?.noter(.recu, pour: "halles")
+        m.appliquer(dire(.geste(id: "halles", etat: .force)))
+        #expect(etat(m, "halles") == .recu)
+    }
+
+    /// Le fichier est arrivé, mais personne ne l'a lu : aucune facture n'est comptée, et il n'y a plus rien à faire.
+    @Test func unFichierArrivePasEncoreLu() throws {
+        var m = try Exemples.manque()
+        let avant = m.bilan!.pourcentage, recu: FichierLu = try Exemples.lire("contrat-v1/fichier-recu.json")
+        m.recevoir(.fichier(recu), depot(geste: "halles", .annee))
+        let g = m.bilan!.gestes.first { $0.id == "halles" }!
+        #expect(g.etat == .lecture && g.recus == nil && g.manquent == 28)
+        #expect(m.bilan!.pourcentage == avant && m.bilan!.demandes.map(\.id) == ["halles"] && !m.bilan!.aFaire.contains(g))
+        #expect((recu + recu).pages == 68)
+    }
+
+    /// Un exercice de juillet à juin : chaque facture tombe dans son mois, et dans la bonne année.
+    @Test func lExerciceDecale() throws {
+        var m: Manque = try Exemples.lire("contrat-v1/annee.json")
+        let b = m.bilan!, jour = { (a: Int, mois: Int) in Jour(annee: a, mois: mois, jour: 4)! }
+        #expect(b.dernierJour == Jour(annee: 2026, mois: 6, jour: 30) && b.lettres.joined() == "JASONDJFMAMJ")
+        #expect(b.rang(jour(2025, 7)) == 0 && b.rang(jour(2025, 12)) == 5 && b.rang(jour(2026, 1)) == 6 && b.rang(jour(2026, 6)) == 11)
+        #expect(b.rang(jour(2026, 7)) == nil && b.rang(jour(2025, 6)) == nil)
+        #expect(b.termine(jour(2026, 7)) && !b.termine(jour(2026, 6)))
+        var octobre = papier("o")
+        octobre.jour = jour(2025, 10)
+        m.recevoir(.papier(octobre), depot(geste: "2026-primeurs-lacroix"))
+        #expect(m.bilan!.gestes[1].parMois[3] == 0 && m.bilan!.gestes[1].recus == 1)
+    }
+
     @Test func unChiffreRepresParAbsenceVoyage() throws {
-        for r in [Reponse.Quoi.chiffres(stock: nil, caisse: Montant(euros: 312)), .question(id: "q", choix: nil), .sansPetits] {
+        for r in [Reponse.Quoi.chiffres(annee: 2026, stock: nil, caisse: Montant(euros: 312)), .question(id: "q", choix: nil), .sansPetits(annee: 2026), .message(id: "m", texte: "Un Kbis ?")] {
             let relue = try Contrat.lire(Reponse.self, Contrat.ecrire(dire(r)))
             #expect(relue == dire(r))
         }

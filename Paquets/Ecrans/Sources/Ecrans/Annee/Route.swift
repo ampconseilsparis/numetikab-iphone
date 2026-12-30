@@ -34,7 +34,7 @@ struct Route: View {
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Textes.Bilan.dit(bilan.annee, bilan.pourcentage))
+        .accessibilityLabel(Textes.Bilan.dit(bilan))
     }
 
     private static func couleur(_ g: BilanEnCours.Troncon.Genre) -> Color {

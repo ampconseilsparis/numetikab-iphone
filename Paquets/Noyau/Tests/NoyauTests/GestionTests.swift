@@ -60,19 +60,21 @@ struct GestionTests {
         #expect(f.horsTaxe == Montant(euros: 300))
     }
 
-    @Test func uneFactureEstAEncaisser() throws {
+    /// Le cabinet la fait : tant qu'elle n'existe pas, personne ne la doit.
+    @Test func uneFactureDemandee() throws {
         let f = FactureFaite(id: "neuve", client: Client(nom: "Studio Neuf", mail: "bonjour@exemple.fr"), objet: "Buffet", montant: Montant(euros: 330), taux: 100, avant: le)
         // Envoyée deux fois, parce que la réponse s'est perdue : elle ne compte qu'une fois.
-        let a = try #require(apres(.facture(f), .facture(f), .relance(creance: "neuve")).argent)
-        #expect(a.aEncaisser.count == 2 && a.aEncaisser.last?.relance == true)
+        let a = try #require(apres(.facture(f), .facture(f), .relance(creance: "mairie")).argent)
+        #expect(a.aEncaisser.count == 1 && a.aEncaisser.last?.relance == true)
+        #expect(a.factures == [FactureDemandee(id: "neuve", client: "Studio Neuf", objet: "Buffet", montant: Montant(euros: 330), etat: .demandee, le: le)])
         #expect(a.clients.count { $0.nom == "Studio Neuf" } == 1)
     }
 
     @Test func lesAvances() throws {
         let a = try #require(g.argent)
         #expect(a.du == Montant(centimes: 4_600))
-        #expect(a.trajets(3) == Montant(centimes: 7_250))
-        let v = Avance(id: "t", nom: "Trajets", sous: "", montant: a.trajets(3), kilometres: 114)
+        #expect(a.indemnite(3 * 38) == Montant(centimes: 7_250))
+        let v = Avance(id: "t", nom: "Trajets", sous: "", montant: a.indemnite(3 * 38), kilometres: 114)
         #expect(try #require(apres(.avance(v)).argent).du == Montant(centimes: 11_850))
         #expect(try #require(apres(.avance(v), .rembourse(avances: a.avances.map(\.id) + ["t"])).argent).du == .zero)
     }
@@ -108,5 +110,35 @@ struct GestionTests {
         #expect(Textes.Argent.taux(55).hasPrefix("5,5") && Textes.Argent.taux(200).hasPrefix("20"))
         let lot = try #require(g.lots.first)
         #expect(lot.pretes == 6 && lot.pieces.count == 8)
+        #expect(Paroles.lot(lot).texte.contains("sont déjà prêts"))
+    }
+
+    // MARK: Un vrai client
+
+    private func net(_ texte: String) -> String { texte.replacing("\u{a0}", with: " ").replacing("\u{202f}", with: " ") }
+
+    /// On ne connaît pas ses ventes : la courbe ne montre que ce qui part, et le robot ne promet rien.
+    @Test func sansSesVentes() throws {
+        let vrai: Gestion = try Exemples.lire("contrat-v1/argent.json"), a = try #require(vrai.argent), p = Prevision(a, aujourdhui: le)
+        #expect(!p.avecVentes && p.soldes.last == 8_420 - 214 - 1_210 - 1_850 && p.auPlusBas.solde == p.solde(Prevision.jours))
+        #expect(net(Paroles.idee(p).texte) == "Sans compter vos ventes, il resterait 5 146 €.")
+        #expect(net(Paroles.idee(Prevision(a, aujourdhui: le, avec: Idee(.acheter))).texte) == "Sans compter vos ventes, il manquerait 4 654 €.")
+        #expect(Textes.Argent.estimation(ventes: false).contains("sans compter vos ventes"))
+        let lot = try #require(vrai.lots.first)
+        #expect(net(Paroles.lot(lot).texte) == "1 papier sur 3 est déjà prêt.")
+    }
+
+    @Test func deQuandDatentLesChiffres() throws {
+        let dit = { (j: Int) in net(Textes.Argent.calcule(Jour(annee: 2027, mois: 1, jour: j)!, aujourdhui: le)) }
+        #expect(dit(13) == "Aujourd’hui" && dit(12) == "Hier soir" && dit(8) == "Le 8 janvier au soir")
+        #expect(net(Textes.Argent.promis(.zero)) == "Rien n’est encore promis")
+    }
+
+    /// Le client l'envoie lui-même : le mail dit ce qui est vrai ce jour-là.
+    @Test func relancerUnClient() throws {
+        let vrai: Gestion = try Exemples.lire("contrat-v1/argent.json"), creances = try #require(vrai.argent).aEncaisser
+        let corps = creances.map { net(Textes.Argent.corpsRelance($0, aujourdhui: le, signature: "Nadia Ferrand, Pizza Soleil")) }
+        #expect(corps[0].contains("« Buffet des vœux », de 640,00 €") && corps[0].contains("Elle était à payer avant le 8 janvier 2027.") && corps[0].hasSuffix("Pizza Soleil"))
+        #expect(corps[1].contains("Elle est à payer avant le 4 février 2027."))
     }
 }

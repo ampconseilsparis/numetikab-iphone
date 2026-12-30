@@ -27,7 +27,7 @@ struct ReserveTests {
     @Test func lesReponsesAussi() throws {
         let r = reserve(), le = Moment(jour: Jour(annee: 2027, mois: 1, jour: 13)!, heure: 14, minute: 2)
         defer { r.vider() }
-        let dites = [Reponse(societe: nil, quoi: .chiffres(stock: Montant(euros: 5), caisse: nil), le: le), Reponse(societe: "s", quoi: .sansPetits, le: le)]
+        let dites = [Reponse(societe: nil, quoi: .chiffres(annee: 2026, stock: Montant(euros: 5), caisse: nil), le: le), Reponse(societe: "s", quoi: .message(id: "m", texte: "Un Kbis ?"), le: le)]
         try r.garder(dites)
         #expect(r.reponses() == dites && r.papiers().isEmpty)
         try r.garder([])

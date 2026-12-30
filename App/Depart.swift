@@ -35,7 +35,7 @@ final class Depart {
     /// Ce que fait un vrai iPhone : le visage, le mail, le rappel.
     static let iphone = Services(
         moyen: Iphone.moyen, reconnaitre: Iphone.reconnaitre, ecrire: Mail.ecrire,
-        rappeler: Rappels.poser, permis: Rappels.permis, copier: Iphone.copier, ouvrir: PageWeb.ouvrir, finir: Iphone.finir
+        rappeler: Rappels.poser, permis: Rappels.permis, copier: Iphone.copier, ouvrir: PageWeb.ouvrir, partager: FeuilleDePartage.ouvrir, finir: Iphone.finir
     )
 
     private func brancher() {

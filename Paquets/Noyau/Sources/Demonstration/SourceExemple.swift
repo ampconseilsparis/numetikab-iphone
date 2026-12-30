@@ -104,6 +104,9 @@ public actor SourceExemple: Source {
 
     public func contenu(_ document: ASigner.ID) throws -> Data { try Data(contentsOf: dossier.appending(path: "scenario/\(document).pdf")) }
 
+    /// Ses papiers sont dessinés : ils n'ont pas d'original.
+    public func original(_ piece: PieceRangee) throws -> Data { throw PasPris() }
+
     public func lues(_ document: ASigner.ID, _ pages: Set<Int>) -> Bool { true }
     public func pageOuSigner(_ document: ASigner.ID) -> URL? { nil }
 
@@ -214,8 +217,9 @@ public actor SourceExemple: Source {
 
     // MARK: Ses réponses
 
-    public func repondre(_ reponse: Reponse) {
+    public func repondre(_ reponse: Reponse) async {
         if case .rappel(let quand) = reponse.quoi { m.rappel = quand }
+        if case .message(let id, let texte) = reponse.quoi { _ = await demander(texte, id: id) }
         m.etat.appliquer(reponse)
         if var g = try? gestion() {
             g.appliquer(reponse)

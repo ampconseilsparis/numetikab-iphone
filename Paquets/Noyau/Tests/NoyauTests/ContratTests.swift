@@ -24,6 +24,34 @@ struct ContratTests {
         try allerRetour("contrat-v1/reponses.json", [Reponse].self)
         try allerRetour("contrat-v1/partage.json", Depot.self)
         try allerRetour("contrat-v1/gestion.json", Gestion.self)
+        try allerRetour("contrat-v1/annee.json", Manque.self)
+        try allerRetour("contrat-v1/argent.json", Gestion.self)
+        try allerRetour("contrat-v1/fichier-recu.json", FichierLu.self)
+        try allerRetour("contrat-v1/originaux.json", Documents.self)
+    }
+
+    /// Ce que l'étape 4 ajoute, chez un vrai client.
+    @Test func lesVraiesDonneesSeLisent() throws {
+        let annee: Manque = try Exemples.lire("contrat-v1/annee.json"), b = try #require(annee.bilan)
+        #expect(b.premierMois == 7 && b.puis == BilanEnCours.Puis(annee: 2027, nombre: 9))
+        #expect(b.gestes.map(\.etat) == [.lecture, .demande, nil, nil] && b.gestes[1].mail == "factures@exemple.fr")
+        let gestion: Gestion = try Exemples.lire("contrat-v1/argent.json"), a = try #require(gestion.argent)
+        #expect(a.calculeLe == Jour(annee: 2027, mois: 1, jour: 12) && a.trajet == nil && a.rythme.isEmpty)
+        #expect(a.aEncaisser.map(\.relance) == [true, nil] && a.factures?.map(\.etat) == [.demandee, .faite])
+        #expect(gestion.lots.first?.pieces.map(\.etat) == [.prete, .aDemander, .photo] && gestion.signatures.first?.pages == 4)
+        let documents: Documents = try Exemples.lire("contrat-v1/originaux.json"), recu: FichierLu = try Exemples.lire("contrat-v1/fichier-recu.json")
+        #expect(documents.documents.count { $0.fichier == true } == 2 && recu.lues == 0 && recu.pages == 34)
+    }
+
+    /// Un cabinet qui n'a pas encore l'étape 4, et ce que l'iPhone gardait avant elle.
+    @Test func lAncienneFormeSeLitEncore() throws {
+        let ancien = try Exemples.bilan()
+        #expect(ancien.premierMois == nil && ancien.puis == nil && ancien.dernierJour == Jour(annee: 2026, mois: 12, jour: 31))
+        let lire = { (quoi: String) in try Contrat.lire(Reponse.Quoi.self, Data(quoi.utf8)) }
+        let petits = try lire(#"{"sans_petits": {}}"#), chiffres = try lire(#"{"chiffres": {"stock": 500}}"#), geste = try lire(#"{"geste": {"id": "loyer", "etat": "demande"}}"#)
+        #expect(petits == .sansPetits(annee: nil) && chiffres == .chiffres(annee: nil, stock: Montant(euros: 5), caisse: nil) && geste == .geste(id: "loyer", etat: .demande))
+        let creance = try Contrat.lire(Creance.self, Data(#"{"id": "c", "client": "Studio", "objet": "Buffet", "montant": 100, "avant": "2027-02-08", "relance": true}"#.utf8))
+        #expect(creance.relance == true && creance.mail == nil)
     }
 
     /// « Partager » ne dit pas ce que c'est : seulement le nom du fichier, et chez qui il va.
@@ -36,7 +64,7 @@ struct ContratTests {
     @Test func aucunFichierOublie() throws {
         let noms = try FileManager.default.contentsOfDirectory(atPath: Exemples.dossier.appending(path: "contrat-v1").path())
         // Les messages sont relus par AvisTests, la gestion par GestionTests.
-        #expect(noms.filter { $0.hasSuffix(".json") }.count == 14)
+        #expect(noms.filter { $0.hasSuffix(".json") }.count == 18)
     }
 
     @Test func lesEtatsVoyagent() throws {

@@ -99,6 +99,16 @@ struct SourceExempleTests {
         #expect(vide == debut)
     }
 
+    /// Ses papiers sont dessinés : ils n'ont pas d'original. Un papier demandé, lui, va dans la conversation, une seule fois.
+    @Test func unPapierDemandeSansOriginal() async throws {
+        let source = try SourceExemple(dossier: Self.dossier, lenteur: 0), le = try Scenario(dossier: Self.dossier).maintenant
+        await #expect(throws: PasPris()) { _ = try await source.original(.document("kbis")) }
+        let avant = try await source.conversation().messages.count
+        for _ in 0..<2 { await source.repondre(Reponse(societe: nil, quoi: .message(id: "m", texte: "Un Kbis récent ?"), le: le)) }
+        let apres = try await source.conversation().messages
+        #expect(apres.count == avant + 2 && apres.contains { $0.auteur == .client && $0.texte == "Un Kbis récent ?" })
+    }
+
     @Test func laRechercheDitOuElleEtait() async throws {
         let source = try SourceExemple(dossier: Self.dossier, lenteur: 0)
         #expect(await source.chercher("primeurs-1").trouve != nil)
