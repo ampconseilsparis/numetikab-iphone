@@ -203,6 +203,15 @@ extension Espace {
         while file.part, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(300)) }
     }
 
+    /// L'iPhone réveille l'application sans l'ouvrir : ce qui attend part, sans rien montrer et sans visage. Vrai s'il ne reste rien.
+    public func envoyerSansOuvrir() async -> Bool {
+        guard connu else { return true }
+        relireReserve()
+        file.reprendre()
+        await finirDePartir()
+        return file.enAttente == 0
+    }
+
     /// Le cabinet n'a pas répondu : on y revient, de plus en plus rarement.
     private func programmer() {
         guard !fige, reseau, connu else { return }

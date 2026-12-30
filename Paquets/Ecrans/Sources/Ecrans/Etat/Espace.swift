@@ -44,6 +44,8 @@ public final class Espace {
     // MARK: Où on est
 
     public internal(set) var porte: Porte
+    /// Les rubriques que le cabinet sait remplir, et que cette personne a le droit de voir.
+    var rubriques: Set<Onglet> = [.factures, .documents, .questions]
     var onglet = Onglet.factures
     var chemins: [Onglet: [Page]] = [:]
     var panneau: Panneau?
@@ -98,6 +100,8 @@ public final class Espace {
     @ObservationIgnored let source: any Source
     @ObservationIgnored public let appareil: any Appareil
     @ObservationIgnored let services: Services
+    /// L'adresse d'exemple ouvre la société d'exemple. Vrai si c'était elle : le cabinet n'en sait rien.
+    @ObservationIgnored public var versExemple: @MainActor (String) -> Bool = { _ in false }
     /// Ce qui attend le réseau, gardé même si l'application se ferme.
     @ObservationIgnored let reserve: Reserve?
     @ObservationIgnored let horloge: () -> Moment
@@ -205,17 +209,20 @@ public final class Espace {
             let (accueil, manque, papiers, documents, conversation, gestion) = try await (a, m, p, d, c, g)
             // Une autre société a été choisie entre-temps : cette réponse ne la regarde pas.
             guard societe?.id == demandee, demandee == nil || ici(manque.societe) else { return }
-            self.accueil = accueil
-            societe = accueil.societes.first { $0.id == demandee } ?? accueil.societes.first
+            withAnimation(mouvement(.glisse)) {
+                self.accueil = accueil
+                societe = accueil.societes.first { $0.id == demandee } ?? accueil.societes.first
+            }
             rappel = rappelDit ?? accueil.rappel
             base = manque
             self.papiers = papiers
             self.documents = documents
             baseGestion = gestion
+            montrer(gestion)
             poser(conversation)
             etat = .pret
             // « Partager » saura chez qui va un papier.
-            if let societe { reserve?.retenir(Reserve.Ici(societe: societe.id, nom: societe.nom)) }
+            if let societe { reserve?.retenir(Reserve.Ici(societe: societe.id, nom: societe.nom, cabinet: accueil.cabinet.nom)) }
             recalculer()
             donnerAdresse()
             suivreAvis()
@@ -224,6 +231,16 @@ public final class Espace {
         } catch {
             if societe?.id == demandee, etat != .pret { etat = .panne }
         }
+    }
+
+    /// L'argent et l'équipe se montrent à la personne qui dirige, et seulement si le cabinet les suit.
+    private func montrer(_ g: Gestion) {
+        var r: Set<Onglet> = [.factures, .documents, .questions]
+        if voitTout, g.argent != nil { r.insert(.argent) }
+        if voitTout, g.equipe != nil { r.insert(.equipe) }
+        guard r != rubriques else { return }
+        rubriques = r
+        if !r.contains(onglet) { onglet = .factures }
     }
 
     /// Écoute le cabinet tant que l'application est ouverte.

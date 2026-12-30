@@ -15,6 +15,8 @@ public struct Envoi: Codable, Hashable, Sendable, Identifiable {
         case vide
         /// Répondu par le cabinet : la photo ne se lit pas.
         case illisible
+        /// Le cabinet n'en veut pas, et n'en voudra pas davantage plus tard : cette société n'est plus la sienne.
+        case pasPris = "pas_pris"
     }
 
     public let id: String

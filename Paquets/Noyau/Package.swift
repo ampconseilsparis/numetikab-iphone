@@ -9,12 +9,15 @@ let package = Package(
     platforms: [.iOS(.v26), .macOS(.v26)],
     products: [
         .library(name: "Noyau", targets: ["Noyau"]),
+        .library(name: "Liaison", targets: ["Liaison"]),
         .library(name: "Demonstration", targets: ["Demonstration"]),
     ],
     targets: [
         .target(name: "Noyau", swiftSettings: strict),
+        .target(name: "Liaison", dependencies: ["Noyau"], swiftSettings: strict),
         .target(name: "Demonstration", dependencies: ["Noyau"], swiftSettings: strict),
         .testTarget(name: "NoyauTests", dependencies: ["Noyau"], exclude: ["Visages.txt"], swiftSettings: strict),
+        .testTarget(name: "LiaisonTests", dependencies: ["Liaison"], swiftSettings: strict),
         .testTarget(name: "DemonstrationTests", dependencies: ["Demonstration"], swiftSettings: strict),
     ]
 )

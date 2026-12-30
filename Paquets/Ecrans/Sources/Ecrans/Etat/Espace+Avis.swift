@@ -15,6 +15,8 @@ extension Espace {
     func rentrer() {
         guard let depuis = sortie else { return }
         sortie = nil
+        // Le cabinet a pu lui rouvrir la porte entre-temps.
+        if porte == .fermee { return changerAdresse() }
         // Son rappel a pu passer entre-temps : il se repose.
         rappelPose = nil
         // Longtemps de côté : l'application redemande qui est là, puis elle ouvre la page.

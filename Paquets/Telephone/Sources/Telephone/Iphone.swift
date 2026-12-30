@@ -1,3 +1,4 @@
+import Liaison
 import LocalAuthentication
 import Noyau
 import Synchronization
@@ -49,6 +50,8 @@ public enum Iphone {
 
     /// L'iPhone laisse une trentaine de secondes à ce travail, même quand l'application n'est plus à l'écran.
     public static func finir(_ travail: @escaping @MainActor () async -> Void) {
+        // Et si ça ne suffit pas, il réveillera l'application plus tard.
+        Relance.demander()
         let sursis = Sursis()
         let tache = Task {
             await travail()

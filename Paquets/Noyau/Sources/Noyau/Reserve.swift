@@ -13,10 +13,13 @@ public struct Reserve: Sendable {
     public struct Ici: Codable, Hashable, Sendable {
         public var societe: Societe.ID
         public var nom: String
+        /// Le nom du cabinet : si l'accès se ferme, il faut encore pouvoir dire à qui écrire.
+        public var cabinet: String?
 
-        public init(societe: Societe.ID, nom: String) {
+        public init(societe: Societe.ID, nom: String, cabinet: String? = nil) {
             self.societe = societe
             self.nom = nom
+            self.cabinet = cabinet
         }
     }
 
@@ -37,13 +40,18 @@ public struct Reserve: Sendable {
     public func papiers(sauf connus: Set<Envoi.ID> = []) -> [Garde] {
         let fichiers = (try? FileManager.default.contentsOfDirectory(at: dossier, includingPropertiesForKeys: nil)) ?? []
         return fichiers.compactMap { f -> Garde? in
-            guard f.pathExtension == "fiche", !connus.contains(f.deletingPathExtension().lastPathComponent),
-                  let ecrit = try? Data(contentsOf: f), var garde = try? JSONDecoder().decode(Garde.self, from: ecrit),
-                  let papier = try? Data(contentsOf: original(garde.envoi.id), options: .alwaysMapped) else { return nil }
-            garde.depot.fichier = papier
-            return garde
+            let id = f.deletingPathExtension().lastPathComponent
+            return f.pathExtension == "fiche" && !connus.contains(id) ? papier(id) : nil
         }
         .sorted { ($0.le, $0.envoi.id) < ($1.le, $1.envoi.id) }
+    }
+
+    /// Un seul, avec son original.
+    public func papier(_ id: Envoi.ID) -> Garde? {
+        guard let ecrit = try? Data(contentsOf: fiche(id)), var garde = try? JSONDecoder().decode(Garde.self, from: ecrit),
+              let papier = try? Data(contentsOf: original(id), options: .alwaysMapped) else { return nil }
+        garde.depot.fichier = papier
+        return garde
     }
 
     public func oublier(_ id: Envoi.ID) {

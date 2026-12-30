@@ -78,13 +78,16 @@ public struct RacinePartage: View {
         Trajet(pas: [
             Trajet.Pas(id: 0, nom: Textes.Partage.iphone, sous: colis.pris > 1 ? Textes.Partage.combien(colis.pris) : ""),
             Trajet.Pas(id: 1, nom: Textes.Partage.cabinet, sous: colis.ici?.nom ?? ""),
-        ], faits: colis.etat == .parti ? 2 : 1)
+        ], faits: colis.etat == .parti ? 2 : 1, avance: enChemin ? 0.8 : nil, lent: enChemin)
         .padding(.horizontal, 20)
         .padding(.top, 42)
         .padding(.bottom, 24)
         .frame(maxWidth: .infinity)
         .background { FondPanneau() }
     }
+
+    /// Le cabinet n'a pas encore répondu. S'il ne répond pas, le petit robot revient à l'iPhone avec ses pages.
+    private var enChemin: Bool { colis.roule && [.arrive, .enRoute].contains(colis.etat) }
 
     private var explication: some View {
         PanneauBas {

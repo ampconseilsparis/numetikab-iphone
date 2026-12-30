@@ -17,6 +17,10 @@ actor SourceDEssai: Source {
     private(set) var deposes: [Depot] = []
     private(set) var reponses: [Reponse.Quoi] = []
     private(set) var iphones: [AdresseIphone] = []
+    private(set) var clesEffacees = false
+    /// Le vrai cabinet ne montre rien tant que son visage n'est pas reconnu.
+    private var verrouille = false
+    private var devantLaPorte: [CheckedContinuation<Void, Never>] = []
 
     init() throws {
         let exemples = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../../../../Exemples").standardizedFileURL
@@ -26,6 +30,13 @@ actor SourceDEssai: Source {
     func couper(_ oui: Bool) { coupee = oui }
     func refuser(_ r: Envoi.Refus?) { refus = r }
     func fermer() { ferme = true }
+    func oublier() { clesEffacees = true }
+    func verrouiller() { verrouille = true }
+    func reconnaitre() {
+        verrouille = false
+        devantLaPorte.forEach { $0.resume() }
+        devantLaPorte = []
+    }
     /// Le cabinet ne prend plus aucune réponse.
     func nePrendRien() { difficile = true }
     private func joindre() throws {
@@ -34,6 +45,7 @@ actor SourceDEssai: Source {
     }
 
     func accueil() async throws -> Accueil {
+        if verrouille { await withCheckedContinuation { devantLaPorte.append($0) } }
         try joindre()
         var a = try await cabinet.accueil()
         var autre = a.societes[0]

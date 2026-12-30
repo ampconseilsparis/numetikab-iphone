@@ -36,6 +36,9 @@ public struct Societe: Codable, Hashable, Sendable, Identifiable {
         case factures
     }
 
+    /// La société d'exemple. Elle vit dans l'application : aucun cabinet ne la connaît.
+    public static let exemple: ID = "pizza-soleil"
+
     public var id: String
     public var nom: String
     public var adressePapiers: String

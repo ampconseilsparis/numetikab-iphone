@@ -276,6 +276,62 @@ struct GestesTests {
         #expect(e.porte == .fermee && e.papiers.isEmpty && e.messages.isEmpty && e.carnet.isEmpty && e.societe == nil)
     }
 
+    /// Fermé pendant que l'application dormait : elle le dit en s'ouvrant, sans laisser entrer, et la clé s'efface.
+    @Test func lAccesFermePendantSonAbsence() async {
+        _ = await ouvrir()
+        await source.fermer()
+        let e = await ouvrir(.confirmer)
+        await e.entrer()
+        #expect(e.porte == .fermee && e.fermePar == "AMP CONSEILS PARIS")
+        var effacees = false
+        while !effacees, !Task.isCancelled { effacees = await source.clesEffacees }
+        #expect(effacees)
+        // Il revient plus tard : on a pu lui rouvrir la porte.
+        e.sortir()
+        e.rentrer()
+        #expect(e.porte == .mail)
+    }
+
+    /// Le cabinet ne montre rien avant son visage : le code mène quand même à la suite.
+    @Test func leCodeNAttendPasSesComptes() async {
+        await source.verrouiller()
+        var services = Services.demonstration
+        services.reconnaitre = { [source] in
+            await source.reconnaitre()
+            return true
+        }
+        let e = Espace(source: source, appareil: appareil, services: services, reserve: Reserve(dossier: dossier), horloge: { midi })
+        e.mail = "nadia@exemple.fr"
+        await e.recevoirCode()
+        e.code = "123456"
+        await e.essayerCode()
+        #expect(e.porte == .confirmer && e.accueil == nil)
+        await e.entrer()
+        #expect(e.porte == .ouverte && e.etat == .pret && e.prenom == "Nadia")
+    }
+
+    /// L'adresse d'exemple ouvre la société d'exemple : le cabinet n'écrit à personne.
+    @Test func lAdresseDExemple() async {
+        let e = await ouvrir(.mail)
+        e.versExemple = { $0 == Textes.Acces.exemple }
+        e.mail = " nadia@exemple.fr "
+        await e.recevoirCode()
+        #expect(e.porte == .mail)
+        e.mail = "une.autre@exemple.fr"
+        await e.recevoirCode()
+        #expect(e.porte == .code("une.autre@exemple.fr"))
+    }
+
+    /// Le cabinet ne suit ni l'argent ni l'équipe de cette société : ces rubriques ne se montrent pas.
+    @Test func lesRubriquesSuiventLeCabinet() async throws {
+        let e = await ouvrir()
+        #expect(e.rubriques.count == 5)
+        e.onglet = .equipe
+        e.changerSociete(try #require(e.accueil?.societes.last))
+        await attendre { e.etat == .pret }
+        #expect(e.rubriques == [.factures, .documents, .questions] && e.onglet == .factures)
+    }
+
     @Test func leStockEcritALaMainReste() async throws {
         let e = await ouvrir(), geste = try #require(e.geste("stock")), stock = Montant(euros: 2_340)
         e.stock = stock
@@ -650,14 +706,19 @@ struct GestesTests {
     // MARK: Depuis une autre application
 
     /// « Partager, puis NumetiKab » : la petite fenêtre garde les fichiers, et se ferme.
-    private func partager(_ fichiers: [(nom: String, texte: String)], reseau: Bool = true) async -> Colis {
-        let c = Colis(reserve: Reserve(dossier: dossier), fige: true) { [notes] in notes.fermetures += 1 }
+    private func partager(_ fichiers: [(nom: String, texte: String)], reseau: Bool = true, par voie: Colis.Voie = .exemple) async -> Colis {
+        let c = Colis(reserve: Reserve(dossier: dossier), voie: voie, fige: true) { [notes] in notes.fermetures += 1 }
         await c.recevoir(fichiers.map { f in { Colis.Document(Data(f.texte.utf8), nom: f.nom) } })
         await c.partir(reseau: reseau)
         return c
     }
 
     private var gardes: [Reserve.Garde] { Reserve(dossier: dossier).papiers() }
+
+    /// Chez le vrai cabinet, la petite fenêtre envoie elle-même.
+    private var cabinet: Colis.Voie {
+        .cabinet(Colis.Porteur(porter: { [source] id, depot in _ = try await source.deposer(id, depot) }, finir: { travail in Task { await travail() } }))
+    }
 
     /// Aucune question, ni dans la petite fenêtre, ni dans l'application : le cabinet trie.
     @Test func partagerNeDemandeRien() async throws {
@@ -692,7 +753,69 @@ struct GestesTests {
     @Test func partagerSansReseau() async {
         _ = await ouvrir()
         let c = await partager([("Facture.pdf", "un")], reseau: false)
-        #expect(c.etat == .garde && notes.fermetures == 1 && gardes.count == 1)
+        #expect(c.etat == .garde(reseau: false) && notes.fermetures == 1 && gardes.count == 1)
+    }
+
+    /// Tout part d'ici, sans attendre que l'application s'ouvre.
+    @Test func partagerAvecLeVraiCabinet() async {
+        _ = await ouvrir()
+        let c = await partager([("Releve decembre.pdf", "un"), ("Facture.pdf", "deux")], par: cabinet)
+        #expect(c.etat == .parti && c.recus == 2 && !c.annulable && gardes.isEmpty && notes.fermetures == 1)
+        let noms = await source.deposes.map(\.nom)
+        #expect(noms == ["Releve decembre.pdf", "Facture.pdf"])
+    }
+
+    /// Le cabinet ne répond pas : rien n'est perdu, et l'iPhone le renverra sans que personne ouvre l'application.
+    @Test func partagerQuandLeCabinetNeRepondPas() async {
+        _ = await ouvrir()
+        await source.couper(true)
+        let c = await partager([("Facture.pdf", "un")], par: cabinet)
+        #expect(c.etat == .garde(reseau: true) && gardes.count == 1 && notes.fermetures == 1)
+        let e = Espace(source: source, appareil: appareil, services: .demonstration, reserve: Reserve(dossier: dossier), porte: .confirmer, horloge: { midi })
+        let encore = await e.envoyerSansOuvrir()
+        #expect(!encore && gardes.count == 1)
+        await source.couper(false)
+        let fini = await e.envoyerSansOuvrir()
+        #expect(fini && gardes.isEmpty && e.porte == .confirmer && e.accueil == nil)
+        let deposes = await source.deposes.count
+        #expect(deposes == 1)
+    }
+
+    /// La fenêtre dit pourquoi, et l'application n'essaiera pas de le renvoyer.
+    @Test func partagerUnFichierQueLeCabinetRefuse() async {
+        _ = await ouvrir()
+        await source.refuser(.illisible)
+        let c = await partager([("Photo.jpg", "un")], par: cabinet)
+        #expect(c.etat == .explique && c.pris == 0 && c.laisses == [Colis.Laisse(nom: "Photo", raison: .illisible)] && gardes.isEmpty && notes.fermetures == 0)
+    }
+
+    @Test func partagerQuandLAccesEstFerme() async {
+        let e = await ouvrir()
+        await source.fermer()
+        let c = await partager([("Facture.pdf", "un")], par: cabinet)
+        #expect(c.etat == .explique && c.accesFerme && !c.annulable && gardes.isEmpty && notes.fermetures == 0)
+        #expect(c.pourquoi?.suite == Textes.Acces.rouvrir(e.cabinet))
+    }
+
+    /// L'iPhone n'a pas prêté la clé à la petite fenêtre : l'application enverra.
+    @Test func partagerSansLaCle() async {
+        _ = await ouvrir()
+        let c = await partager([("Facture.pdf", "un")], par: .application)
+        #expect(c.etat == .garde(reseau: nil) && gardes.count == 1 && notes.fermetures == 1)
+    }
+
+    /// Il annule pendant que ça part : l'envoi s'arrête, et rien ne reste.
+    @Test func annulerPendantLEnvoi() async {
+        _ = await ouvrir()
+        let lent = Colis.Porteur(porter: { _, _ in try await Task.sleep(for: .seconds(60)) }, finir: { _ in })
+        let c = Colis(reserve: Reserve(dossier: dossier), voie: .cabinet(lent), fige: true) { [notes] in notes.fermetures += 1 }
+        await c.recevoir([{ Colis.Document(Data("un".utf8), nom: "Photo.jpg") }])
+        let part = Task { await c.partir(reseau: true) }
+        await attendre { c.roule }
+        #expect(c.annulable)
+        c.annuler()
+        await part.value
+        #expect(gardes.isEmpty && c.recus == 0 && notes.fermetures == 1)
     }
 
     /// Un fichier vide n'arrête pas les autres, et il se dit.

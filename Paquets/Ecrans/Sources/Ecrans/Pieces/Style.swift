@@ -95,6 +95,8 @@ extension Animation {
     static let bref = Animation.timingCurve(0.22, 1, 0.36, 1, duration: 0.3)
     /// Le petit robot : il démarre, il roule, il freine.
     static let route = Animation.timingCurve(0.45, 0.05, 0.3, 1, duration: 1.1)
+    /// Il attend une réponse : il part vite, puis de plus en plus doucement, sans jamais arriver avant elle.
+    static let lente = Animation.timingCurve(0.1, 0.62, 0.3, 1, duration: 10)
 }
 
 // MARK: Les boutons

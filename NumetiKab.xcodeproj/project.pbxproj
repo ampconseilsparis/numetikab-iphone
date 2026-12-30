@@ -14,6 +14,8 @@
 		0A0000000000000000000174 /* Telephone in Frameworks */ = {isa = PBXBuildFile; productRef = 0A0000000000000000000074 /* Telephone */; };
 		0A0000000000000000000175 /* Noyau in Frameworks */ = {isa = PBXBuildFile; productRef = 0A0000000000000000000075 /* Noyau */; };
 		0A0000000000000000000176 /* Ecrans in Frameworks */ = {isa = PBXBuildFile; productRef = 0A0000000000000000000076 /* Ecrans */; };
+		0A0000000000000000000177 /* Liaison in Frameworks */ = {isa = PBXBuildFile; productRef = 0A0000000000000000000077 /* Liaison */; };
+		0A0000000000000000000178 /* Liaison in Frameworks */ = {isa = PBXBuildFile; productRef = 0A0000000000000000000078 /* Liaison */; };
 		0A0000000000000000000179 /* Noyau in Frameworks */ = {isa = PBXBuildFile; productRef = 0A0000000000000000000079 /* Noyau */; };
 		0A0000000000000000000140 /* Exemples in Resources */ = {isa = PBXBuildFile; fileRef = 0A0000000000000000000040 /* Exemples */; };
 		0A0000000000000000000121 /* Partage.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 0A0000000000000000000021 /* Partage.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
@@ -96,6 +98,7 @@
 				0A0000000000000000000172 /* Robot in Frameworks */,
 				0A0000000000000000000173 /* Ecrans in Frameworks */,
 				0A0000000000000000000174 /* Telephone in Frameworks */,
+				0A0000000000000000000177 /* Liaison in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -105,6 +108,7 @@
 			files = (
 				0A0000000000000000000175 /* Noyau in Frameworks */,
 				0A0000000000000000000176 /* Ecrans in Frameworks */,
+				0A0000000000000000000178 /* Liaison in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -170,6 +174,7 @@
 				0A0000000000000000000072 /* Robot */,
 				0A0000000000000000000073 /* Ecrans */,
 				0A0000000000000000000074 /* Telephone */,
+				0A0000000000000000000077 /* Liaison */,
 			);
 			productName = NumetiKab;
 			productReference = 0A0000000000000000000011 /* NumetiKab.app */;
@@ -195,6 +200,7 @@
 			packageProductDependencies = (
 				0A0000000000000000000075 /* Noyau */,
 				0A0000000000000000000076 /* Ecrans */,
+				0A0000000000000000000078 /* Liaison */,
 			);
 			productName = Partage;
 			productReference = 0A0000000000000000000021 /* Partage.appex */;
@@ -606,6 +612,14 @@
 		0A0000000000000000000076 /* Ecrans */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = Ecrans;
+		};
+		0A0000000000000000000077 /* Liaison */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = Liaison;
+		};
+		0A0000000000000000000078 /* Liaison */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = Liaison;
 		};
 		0A0000000000000000000079 /* Noyau */ = {
 			isa = XCSwiftPackageProductDependency;

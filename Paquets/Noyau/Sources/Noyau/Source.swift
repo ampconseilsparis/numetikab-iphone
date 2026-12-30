@@ -43,6 +43,8 @@ public protocol Source: Sendable {
     func envoyerCode(_ mail: String) async throws
     func entrer(_ mail: String, code: String) async throws(Refus)
     func fermerAcces(partout: Bool) async throws
+    /// Le cabinet a fermé l'accès : ce que cet iPhone gardait pour y entrer s'efface.
+    func oublier() async
 }
 
 /// Ce qui vient de changer chez le cabinet, et pour quelle société.

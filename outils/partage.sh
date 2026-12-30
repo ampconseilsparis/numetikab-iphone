@@ -1,5 +1,5 @@
 #!/bin/sh
-# Partage une photo, puis un PDF, avec NumetiKab : depuis Photos et Fichiers, dans un iPhone simulé. Et le filme.
+# Le premier jour : l'adresse, le code, le visage. Puis une photo et un PDF partagés avec NumetiKab, depuis Photos et Fichiers. Dans un iPhone simulé, et filmé.
 # Usage : partage.sh PRODUITS DOSSIER
 set -eu
 produits=$1 dossier=$2
@@ -16,7 +16,7 @@ xcrun simctl io "$iphone" recordVideo --codec=h264 --force "$dossier/film.mp4" 2
 film=$!
 resultat=0
 TEST_RUNNER_BOITE=$boite xcodebuild test-without-building -xctestrun "$(ls "$produits"/*.xctestrun)" -destination "id=$iphone" \
-  -only-testing:Parcours/Partage > "$dossier/journal.txt" 2>&1 || resultat=$?
+  -only-testing:Parcours/Entree -only-testing:Parcours/Partage > "$dossier/journal.txt" 2>&1 || resultat=$?
 kill -INT "$film" 2> /dev/null || true
 wait "$film" || true
 en_jpeg "$dossier"

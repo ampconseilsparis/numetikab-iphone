@@ -12,7 +12,7 @@ public enum Vitrine: String, CaseIterable, Sendable {
     case photo, photoSeule, lue, pages, reunies, rafale, enMain, lus, trajet
     case doute, inconnu, garde, deja, coupe, refuse
     case autrement, rappel, rappelBloque
-    case partage, partagePlusieurs, partageParti, partageSansAcces, partageRefus
+    case partage, partagePlusieurs, partageEnRoute, partageParti, partageSansAcces, partageRefus, partageFerme
     case annee, anneeMail, anneeSans, anneeEnvoye, anneeFichier, fichier, anneeChiffres, anneeDemandee
     case ticketCarte, ticketForce, bonne, commence
     case documents, rayon, courrier, claire, reponse
@@ -39,7 +39,7 @@ public enum Vitrine: String, CaseIterable, Sendable {
         let geste = { (g: Geste.Genre) in e.bilan?.gestes.first { $0.genre == g } }
 
         switch self {
-        case .acces, .envoyer, .miseAJour, .partage, .partagePlusieurs, .partageParti, .partageSansAcces, .partageRefus: break
+        case .acces, .envoyer, .miseAJour, .partage, .partagePlusieurs, .partageEnRoute, .partageParti, .partageSansAcces, .partageRefus, .partageFerme: break
         case .mail: e.mail = "nadia@exemple.fr"
         case .code, .codeFaux:
             e.mail = "nadia@exemple.fr"
@@ -231,7 +231,9 @@ public enum Vitrine: String, CaseIterable, Sendable {
         switch self {
         case .partage: return Colis(.arrive, chez: e.societe, pages: pages)
         case .partagePlusieurs: return Colis(.arrive, chez: e.societe, pages: pages, pris: pages.count)
+        case .partageEnRoute: return Colis(.enRoute, chez: e.societe, pages: pages)
         case .partageParti: return Colis(.parti, chez: e.societe, pages: pages)
+        case .partageFerme: return Colis(.explique, chez: e.societe, pages: pages, pris: 0, accesFerme: true)
         case .partageSansAcces: return Colis(.explique, chez: nil, pages: pages)
         case .partageRefus:
             let lourd = Colis.Laisse(nom: Textes.Factures.nom(.releve), raison: .tropLourd)
@@ -289,7 +291,7 @@ public enum Vitrine: String, CaseIterable, Sendable {
     }
 }
 
-private enum Exemple {
+enum Exemple {
     static let cabinet = "AMP CONSEILS PARIS"
 }
 #endif

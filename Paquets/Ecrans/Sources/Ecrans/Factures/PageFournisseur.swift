@@ -108,7 +108,8 @@ private struct LignePaiement: View {
                     Text(sous).texte(14.5, .regular, .gris)
                     Spacer(minLength: 8)
                     // Le relevé de la banque est obligatoire : il n'y a rien à répondre à sa place.
-                    if !Motif.proposes(pour: fournisseur.nature).isEmpty {
+                    // Et s'en passer se décide par la personne qui dirige, pas par celle qui envoie les factures.
+                    if espace.voitTout, !Motif.proposes(pour: fournisseur.nature).isEmpty {
                         Button(Textes.Factures.pasLa) { espace.montrer(.sansPapier(paiement.id)) }.buttonStyle(BoutonLien())
                     }
                 }
@@ -118,7 +119,7 @@ private struct LignePaiement: View {
                 HStack {
                     Text(Textes.SansPapier.etat(motif, collaborateur: espace.collaborateur)).texte(15, .medium, .encreDouce)
                     Spacer(minLength: 8)
-                    Button(Textes.changer) { espace.changer(paiement.id) }.buttonStyle(BoutonLien())
+                    if espace.voitTout { Button(Textes.changer) { espace.changer(paiement.id) }.buttonStyle(BoutonLien()) }
                 }
             }
         }

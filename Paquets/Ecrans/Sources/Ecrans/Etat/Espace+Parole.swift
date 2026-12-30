@@ -28,7 +28,7 @@ extension Espace {
             case .horsLigne: Paroles.pasParti
             case nil: Paroles.codeParti
             }
-        case .confirmer: Paroles.cEstVous
+        case .confirmer: occupe ? Paroles.ouvre : Paroles.cEstVous
         case .fermee: Paroles.ferme()
         case .miseAJour: Paroles.miseAJour
         case .ouverte: Paroles.ouvre

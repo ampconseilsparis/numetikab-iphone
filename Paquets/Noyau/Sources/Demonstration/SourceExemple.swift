@@ -285,6 +285,7 @@ public actor SourceExemple: Source {
     }
 
     public func joindre(_ iphone: AdresseIphone) async {}
+    public func oublier() async {}
 
     /// Partout, et effacer ses données : la démonstration repart du premier jour.
     public func fermerAcces(partout: Bool) async {

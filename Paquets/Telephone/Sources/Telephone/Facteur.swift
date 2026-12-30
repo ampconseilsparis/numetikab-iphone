@@ -1,4 +1,6 @@
+import BackgroundTasks
 import Ecrans
+import Liaison
 import Noyau
 import UIKit
 import UserNotifications
@@ -27,9 +29,25 @@ public final class Facteur: NSObject, UIApplicationDelegate, UNUserNotificationC
         // Avant la fin de cette fonction : le message qui vient d'ouvrir l'application arrive juste après.
         UNUserNotificationCenter.current().delegate = self
         Self.courant = self
+        for nom in [Relance.courte, Relance.longue] { BGTaskScheduler.shared.register(forTaskWithIdentifier: nom, using: nil, launchHandler: Self.reveiller) }
         Rappels.preparer()
         application.registerForRemoteNotifications()
         return true
+    }
+
+    // MARK: Sans être ouverte
+
+    /// Ce que fait l'application quand l'iPhone la réveille sans l'ouvrir. Faux s'il reste quelque chose.
+    public static var enFond: (@MainActor () async -> Bool)?
+
+    private nonisolated static func reveiller(_ tache: BGTask) {
+        nonisolated(unsafe) let tache = tache
+        let travail = Task { @MainActor in
+            let fini = await enFond?() ?? true
+            if !fini { Relance.demander() }
+            tache.setTaskCompleted(success: fini)
+        }
+        tache.expirationHandler = { travail.cancel() }
     }
 
     // MARK: Un raccourci

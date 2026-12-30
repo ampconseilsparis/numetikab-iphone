@@ -250,6 +250,8 @@ struct Trajet: View {
     let faits: Int
     /// Où il en est sur la route, de 0 à 1. Sans elle, il se tient sur la dernière étape franchie.
     var avance: Double?
+    /// Il y va doucement : personne ne sait encore quand il arrivera.
+    var lent = false
     @State private var roule = false
 
     private var part: CGFloat { CGFloat(avance ?? Double(max(0, faits - 1)) / Double(max(1, pas.count - 1))) }
@@ -262,7 +264,7 @@ struct Trajet: View {
         .onChange(of: part) {
             roule = true
             Task {
-                try? await Task.sleep(for: .seconds(1.1))
+                try? await Task.sleep(for: .seconds(lent ? 10 : 1.1))
                 roule = false
             }
         }
@@ -294,7 +296,7 @@ struct Trajet: View {
                     .offset(x: bord + long * part - 24, y: -1)
             }
         }
-        .animation(.route, value: part)
+        .animation(lent ? .lente : .route, value: part)
     }
 
     /// Deux étapes s'écartent jusqu'aux bords ; à partir de trois, chacune a la même place.

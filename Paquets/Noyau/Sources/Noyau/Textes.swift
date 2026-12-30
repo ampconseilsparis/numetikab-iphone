@@ -78,7 +78,7 @@ public enum Textes {
         }
         public static let raison = t("Pour ouvrir vos comptes.")
         public static let ferme = "Accès fermé"
-        public static func rouvrir(_ cabinet: String) -> String { t("Pour le rouvrir, écrivez à \(Textes.entier(cabinet)).") }
+        public static func rouvrir(_ cabinet: String) -> String { t("Pour le rouvrir, écrivez à \(cabinet.isEmpty ? "votre cabinet" : Textes.entier(cabinet)).") }
         public static let miseAJour = "Mettre à jour"
         public static let miseAJourPourquoi = t("Celle-ci ne sait plus parler avec le cabinet. La nouvelle est prête.")
     }
@@ -481,6 +481,7 @@ public enum Textes {
             case .tropDePages: t("Ce fichier a plus de 40 pages")
             case .vide: "Ce fichier est vide"
             case .illisible: t("On la reprend ?")
+            case .pasPris: t("Le cabinet ne l’a pas pris")
             }
         }
         public static func refusSuite(_ r: Noyau.Envoi.Refus) -> String {
@@ -489,6 +490,7 @@ public enum Textes {
             case .tropDePages: t("Coupez-le en deux, et envoyez les deux parties.")
             case .vide: t("Rouvrez-le là où vous l’avez trouvé, puis renvoyez-le.")
             case .illisible: t("C’est flou, ou un coin manque.")
+            case .pasPris: t("Demandez-lui pourquoi, il vous répondra.")
             }
         }
         public static let reprendre = "Reprendre la photo"

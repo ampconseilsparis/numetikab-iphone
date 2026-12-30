@@ -11,6 +11,6 @@ let package = Package(
     products: [.library(name: "Telephone", targets: ["Telephone"])],
     dependencies: [.package(path: "../Noyau"), .package(path: "../Ecrans")],
     targets: [
-        .target(name: "Telephone", dependencies: ["Noyau", "Ecrans"], swiftSettings: ecran),
+        .target(name: "Telephone", dependencies: ["Noyau", .product(name: "Liaison", package: "Noyau"), "Ecrans"], swiftSettings: ecran),
     ]
 )

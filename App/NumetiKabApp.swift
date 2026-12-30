@@ -6,12 +6,14 @@ import Telephone
 @main
 struct NumetiKabApp: App {
     @UIApplicationDelegateAdaptor(Facteur.self) private var facteur
-    @State private var espace: Espace
+    @State private var depart: Depart
     @State private var reseau = Reseau()
 
     init() {
         Polices.installer()
-        _espace = State(initialValue: Depart.espace())
+        let depart = Depart()
+        _depart = State(initialValue: depart)
+        Facteur.enFond = { await depart.espace.envoyerSansOuvrir() }
     }
 
     var body: some Scene {
@@ -25,9 +27,13 @@ struct NumetiKabApp: App {
     }
 
     private var application: some View {
-        Racine(espace)
+        Racine(depart.espace)
             .task { await reseau.guetter() }
-            .onChange(of: reseau.present) { espace.changerReseau(reseau.present) }
-            .onAppear { facteur.espace = espace }
+            .onChange(of: reseau.present) { depart.espace.changerReseau(reseau.present) }
+            .onChange(of: ObjectIdentifier(depart.espace), initial: true) {
+                facteur.espace = depart.espace
+                depart.espace.changerReseau(reseau.present)
+            }
+            .onChange(of: depart.espace.porte) { depart.revenir() }
     }
 }

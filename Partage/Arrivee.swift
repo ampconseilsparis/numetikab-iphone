@@ -1,6 +1,8 @@
 import Ecrans
 import Foundation
+import Liaison
 import Network
+import Noyau
 import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
@@ -11,7 +13,7 @@ final class Arrivee: UIViewController {
         super.viewDidLoad()
         view.backgroundColor = RacinePartage.fond
         Polices.installer()
-        let colis = Colis(reserve: .commune) { [weak self] in self?.extensionContext?.completeRequest(returningItems: nil) }
+        let colis = Colis(reserve: .commune, voie: Self.voie()) { [weak self] in self?.extensionContext?.completeRequest(returningItems: nil) }
         let vue = UIHostingController(rootView: RacinePartage(colis))
         addChild(vue)
         vue.view.backgroundColor = RacinePartage.fond
@@ -24,7 +26,30 @@ final class Arrivee: UIViewController {
         Task {
             await colis.recevoir(documents())
             isModalInPresentation = false
+            // Ce qui ne partira pas d'ici partira plus tard, sans que personne rouvre l'application.
+            Relance.demander()
             await colis.partir(reseau: Self.reseau())
+        }
+    }
+
+    /// Le vrai cabinet reçoit d'ici, tout de suite. Le cabinet de la société d'exemple, lui, est dans l'application.
+    private static func voie() -> Colis.Voie {
+        if Reserve.commune.ici?.societe == Societe.exemple { return .exemple }
+        let cles = ClesDeLaPuce(ensemble: Ensemble.nom)
+        guard (try? cles.appareil) != nil else { return .application }
+        let source = Cabinet.source(cles)
+        return .cabinet(Colis.Porteur(porter: { envoi, depot in _ = try await source.deposer(envoi, depot) }, finir: finir))
+    }
+
+    /// L'iPhone laisse à cette fenêtre le temps de finir, même refermée. S'il en a besoin avant, il reprend la main.
+    private static func finir(_ travail: @escaping @MainActor () async -> Void) {
+        let fini = DispatchSemaphore(value: 0)
+        Task {
+            await travail()
+            fini.signal()
+        }
+        ProcessInfo.processInfo.performExpiringActivity(withReason: "envoi") { rendre in
+            if rendre { fini.signal() } else { fini.wait() }
         }
     }
 

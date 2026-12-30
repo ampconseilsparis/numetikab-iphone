@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 import Noyau
 
 /// Le vrai cabinet, au bout du fil. Tant qu'une partie n'est pas encore branchée chez lui, elle est vide, jamais inventée.
@@ -9,12 +12,15 @@ public actor SourceCabinet: Source {
         case serveur(Int)
     }
 
+    /// Porte une demande jusqu'au cabinet, et rapporte sa réponse. Les essais y mettent un cabinet de poche.
+    public typealias Fil = @Sendable (URLRequest) async throws -> (Data, Int)
+
     private struct Session { var jeton: String, fin: Date }
 
     private let adresse: URL
     private let cles: any TrousseauCles
     private let telephone: Telephone
-    private let reseau: URLSession
+    private let fil: Fil
     private var sessions: [GenreCle: Session] = [:]
     /// Une seule ouverture à la fois : cinq demandes ensemble ne demandent pas cinq fois le visage.
     private var ouverture: [GenreCle: Task<String, any Error>] = [:]
@@ -33,21 +39,24 @@ public actor SourceCabinet: Source {
         }
     }
 
-    public init(adresse: URL, cles: any TrousseauCles, telephone: Telephone, reseau: URLSession = .init(configuration: SourceCabinet.discret)) {
+    public init(adresse: URL, cles: any TrousseauCles, telephone: Telephone, fil: @escaping Fil = SourceCabinet.internet()) {
         self.adresse = adresse.appending(path: "api/v1")
         self.cles = cles
         self.telephone = telephone
-        self.reseau = reseau
+        self.fil = fil
     }
 
     /// Rien de ce qui est lu ne reste sur le disque.
-    public static var discret: URLSessionConfiguration {
+    public static func internet() -> Fil {
         let c = URLSessionConfiguration.ephemeral
         c.urlCache = nil
         c.httpCookieStorage = nil
         c.timeoutIntervalForRequest = 30
-        c.waitsForConnectivity = false
-        return c
+        let reseau = URLSession(configuration: c)
+        return { demande in
+            let (donnees, reponse) = try await reseau.data(for: demande)
+            return (donnees, (reponse as? HTTPURLResponse)?.statusCode ?? 0)
+        }
     }
 
     // MARK: Entrer
@@ -85,12 +94,12 @@ public actor SourceCabinet: Source {
     }
 
     public func fermerAcces(partout: Bool) async throws {
-        guard let moi = cles.appareil else { return }
+        guard let moi = try cles.appareil else { return }
         _ = try await appeler("DELETE", partout ? "appareils?partout=1" : "appareils/\(moi)")
         oublier()
     }
 
-    private func oublier() {
+    public func oublier() {
         cles.oublier()
         sessions = [:]
         societe = nil
@@ -154,7 +163,7 @@ public actor SourceCabinet: Source {
         return flux
     }
 
-    private func guetter() async -> [Nouvelle] {
+    func guetter() async -> [Nouvelle] {
         // Personne n'a encore été reconnu : rien à demander.
         guard let s = societe else { return [] }
         var neuf: [Nouvelle] = []
@@ -180,7 +189,12 @@ public actor SourceCabinet: Source {
         if ou == nil { ou = try await ici() }
         guard let s = ou else { throw AccesFerme() }
         let (type, corps) = try Self.formulaire(Contrat.ecrire(depot), envoi, depot.fichier)
-        let d = try await appeler("POST", "societes/\(s)/papiers", corps: corps, type: type, avec: .envoyer)
+        let d: Data
+        do {
+            d = try await appeler("POST", "societes/\(s)/papiers", corps: corps, type: type, avec: .envoyer)
+        } catch is PasPris {
+            throw Envoi.Refus.pasPris
+        }
         return switch depot.genre {
         case .papier, .aTrier: try .papier(Contrat.lire(Papier.self, d))
         case .courrier: try .courrier(Contrat.lire(Courrier.self, d))
@@ -189,16 +203,20 @@ public actor SourceCabinet: Source {
     }
 
     /// La fiche d'abord, l'original ensuite : le cabinet sait ce qu'il reçoit avant de le recevoir.
+    /// L'original n'est copié qu'une fois : la fenêtre « Partager » a très peu de mémoire.
     private static func formulaire(_ fiche: Data, _ envoi: Envoi.ID, _ fichier: Data) -> (type: String, corps: Data) {
         let bord = "numetikab-" + UUID().uuidString
-        var corps = Data()
+        var corps = Data(capacity: fichier.count + fiche.count + 1_000)
         func partie(_ nom: String, _ suite: String, _ valeur: Data) {
-            corps += Data("--\(bord)\r\nContent-Disposition: form-data; name=\"\(nom)\"\(suite)\r\n\r\n".utf8) + valeur + Data("\r\n".utf8)
+            corps.append(contentsOf: "--\(bord)\r\nContent-Disposition: form-data; name=\"\(nom)\"\(suite)\r\n\r\n".utf8)
+            corps.append(valeur)
+            corps.append(contentsOf: "\r\n".utf8)
         }
         partie("fiche", "\r\nContent-Type: application/json", fiche)
         partie("envoi", "", Data(envoi.utf8))
         partie("fichier", "; filename=\"papier\"\r\nContent-Type: application/octet-stream", fichier)
-        return ("multipart/form-data; boundary=" + bord, corps + Data("--\(bord)--\r\n".utf8))
+        corps.append(contentsOf: "--\(bord)--\r\n".utf8)
+        return ("multipart/form-data; boundary=" + bord, corps)
     }
 
     public func repondre(_ r: Reponse) async throws {
@@ -283,7 +301,9 @@ public actor SourceCabinet: Source {
             let (donnees, statut) = try await demander(methode, route, corps, type: type, jeton: jeton)
             switch statut {
             case 200..<300: return donnees
-            case 401 where jeton != nil && essai == 0: if let genre { sessions[genre] = nil }
+            case 401 where jeton != nil && essai == 0:
+                // Une autre demande a pu la rouvrir pendant ce temps : on ne jette que celle qui vient d'être refusée.
+                if let genre, sessions[genre]?.jeton == jeton { sessions[genre] = nil }
             case 413: throw Envoi.Refus.tropLourd
             case 404, 409, 422: throw Self.refus(donnees)
             default: throw Panne.serveur(statut)
@@ -309,8 +329,7 @@ public actor SourceCabinet: Source {
         if corps != nil { r.setValue(type, forHTTPHeaderField: "Content-Type") }
         if let jeton { r.setValue("Bearer " + jeton, forHTTPHeaderField: "Authorization") }
         r.setValue(telephone.version, forHTTPHeaderField: "X-NumetiKab-Version")
-        let (donnees, reponse) = try await reseau.data(for: r)
-        return (donnees, (reponse as? HTTPURLResponse)?.statusCode ?? 0)
+        return try await fil(r)
     }
 
     private func session(_ genre: GenreCle) async throws -> String {
@@ -332,8 +351,7 @@ public actor SourceCabinet: Source {
                 return jeton
             }
         }
-        // Refusé deux fois de suite, avec un défi tout neuf : le cabinet ne connaît plus cet iPhone.
-        oublier()
+        // Refusé deux fois de suite, avec un défi tout neuf : le cabinet ne connaît plus cet iPhone. L'application efface tout quand elle peut le dire.
         throw AccesFerme()
     }
 
@@ -342,7 +360,7 @@ public actor SourceCabinet: Source {
         struct Defi: Decodable { var defi: String }
         struct Preuve: Encodable { var appareil, defi, genre: String, signature: String }
         struct Ouverte: Decodable { var session: String }
-        guard let moi = cles.appareil else { return nil }
+        guard let moi = try cles.appareil else { return nil }
         let (d, s1) = try await demander("POST", "session/defi", Contrat.ecrire(["appareil": moi]), jeton: nil)
         guard s1 == 200 else { throw Panne.serveur(s1) }
         let defi = try Contrat.lire(Defi.self, d).defi
@@ -351,6 +369,8 @@ public actor SourceCabinet: Source {
             signature = try await cles.signer(Data("numetikab-session-v1\n\(genre.rawValue)\n\(moi)\n\(defi)".utf8), genre)
         } catch CleAbsente.absente {
             return nil
+        } catch CleAbsente.sansCode {
+            throw Refus.sansCode
         }
         let (o, s2) = try await demander("POST", "session/ouvrir", Contrat.ecrire(Preuve(appareil: moi, defi: defi, genre: genre.rawValue, signature: signature.base64EncodedString())), jeton: nil)
         if s2 == 403 { return nil }

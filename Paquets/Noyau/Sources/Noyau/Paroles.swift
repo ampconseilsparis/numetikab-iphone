@@ -281,6 +281,8 @@ public enum Paroles {
 
     public static func jePrends(_ n: Int) -> Parole { Parole(t(n > 1 ? "Je prends vos \(n) documents." : "Je prends votre document."), .lire) }
     public static let cestParti = Parole(t("C’est parti. Je m’occupe du tri."), .content)
+    /// C'est long, un gros fichier ou peu de réseau : la fenêtre se ferme, et l'envoi se finit derrière.
+    public static let jeFinis = Parole(t("C’est en route. Je finis sans vous."), .content)
     /// Personne n'est encore entré sur cet iPhone.
     public static func sansAcces(_ n: Int) -> Parole { Parole(t(n > 1 ? "Je garde vos \(n) documents." : "Je garde votre document."), .yeux(.bas)) }
     /// Certains ne passent pas. Les autres sont pris.

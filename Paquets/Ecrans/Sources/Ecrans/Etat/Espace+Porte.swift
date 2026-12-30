@@ -11,9 +11,10 @@ extension Espace {
 
     func recevoirCode() async {
         guard mailValable, !occupe else { return }
+        let adresse = mail.trimmingCharacters(in: .whitespaces)
+        if versExemple(adresse) { return }
         occupe = true
         defer { occupe = false }
-        let adresse = mail.trimmingCharacters(in: .whitespaces)
         do {
             try await source.envoyerCode(adresse)
             refus = nil
@@ -34,8 +35,9 @@ extension Espace {
             try await source.entrer(adresse, code: code)
             refus = nil
             reussites += 1
-            await charger()
             withAnimation(mouvement(.glisse)) { porte = .confirmer }
+            // Le cabinet ne donne ses comptes qu'une fois son visage reconnu : on ne l'attend pas ici.
+            if etat != .pret { Task { await charger() } }
         } catch {
             code = ""
             withAnimation(mouvement(.glisse)) { refus = error }
@@ -61,8 +63,13 @@ extension Espace {
     }
 
     public func entrer() async {
+        guard !occupe else { return }
+        occupe = true
+        defer { occupe = false }
         guard await services.reconnaitre() else { return }
         if etat != .pret { await charger() }
+        // Le cabinet vient peut-être de dire que cet accès est fermé.
+        guard porte == .confirmer else { return }
         reussites += 1
         revient = false
         withAnimation(mouvement(.glisse)) { porte = .ouverte }
@@ -108,11 +115,13 @@ extension Espace {
             porte = .fermee
         }
         dire(Paroles.ferme())
+        Task { await source.oublier() }
     }
 
     /// Plus rien des comptes ne reste dans l'application.
     private func oublier() {
-        fermePar = cabinet
+        // Fermé avant même d'avoir pu lire son nom : il est aussi sur l'iPhone.
+        fermePar = cabinet.isEmpty ? reserve?.ici?.cabinet ?? "" : cabinet
         vider()
         taches[.reprise]?.cancel()
         taches[.reprise] = nil

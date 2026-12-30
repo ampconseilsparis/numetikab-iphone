@@ -47,7 +47,9 @@ public struct Racine: View {
         .preferredColorScheme(.light)
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in tasser(true) }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in tasser(false) }
-        .task { await espace.vivre() }
+        // De la porte du cabinet à la société d'exemple, tout glisse comme d'un écran à l'autre.
+        .animation(espace.mouvement(.glisse), value: ObjectIdentifier(espace))
+        .task(id: ObjectIdentifier(espace)) { await espace.vivre() }
         .task(id: espace.etat) { await espace.reessayer() }
         .onChange(of: phase) { changerPhase() }
         .photosPicker(isPresented: ouvert(.photos), selection: $photos, maxSelectionCount: 20, matching: .images)
@@ -134,8 +136,7 @@ private struct FeuilleBlanche: View {
                 Pile(espace: espace, onglet: .factures) { RubriqueFactures(espace: espace) } dessus: { page($0) }
             }
             .badge(espace.pastille)
-            // La gestion se montre à la personne qui dirige, pas à celle qui envoie seulement les factures.
-            if espace.voitTout {
+            if espace.rubriques.contains(.argent) {
                 Tab(Textes.Argent.rubrique, systemImage: Icone.argent.rawValue, value: Onglet.argent) {
                     Pile(espace: espace, onglet: .argent) { RubriqueArgent(espace: espace) } dessus: { page($0) }
                 }
@@ -143,7 +144,7 @@ private struct FeuilleBlanche: View {
             Tab(Textes.Papiers.rubrique, systemImage: Icone.documents.rawValue, value: Onglet.documents) {
                 Pile(espace: espace, onglet: .documents) { RubriqueDocuments(espace: espace) } dessus: { page($0) }
             }
-            if espace.voitTout {
+            if espace.rubriques.contains(.equipe) {
                 Tab(Textes.Equipe.rubrique, systemImage: Icone.equipe.rawValue, value: Onglet.equipe) {
                     Pile(espace: espace, onglet: .equipe) { RubriqueEquipe(espace: espace) } dessus: { page($0) }
                 }
