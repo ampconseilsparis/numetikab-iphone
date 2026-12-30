@@ -26,7 +26,7 @@ struct PilePhotos: View {
                     .padding(.horizontal, 7)
                     .frame(minWidth: 22, minHeight: 22)
                     .background(Color.jaune, in: .capsule)
-                    // En éventail, le dernier papier touche presque le bord : l'étiquette reste entière.
+                    // Le dernier papier est près du bord : l'étiquette reste entière.
                     .position(x: min(place.coin.x, g.size.width - 44), y: place.coin.y)
                     .opacity((vise ? f.papier >= f.sur - 3 : f.papier < 5) ? 1 : 0)
                     .zIndex(1_000)
@@ -88,7 +88,8 @@ private struct Place {
         let seul = f.sur == 1, i = seul ? f.page : f.papier, vues = min(seul ? f.pages : f.sur, 5), grand = FeuilletVue.grand
         let echelle = min(vues == 1 ? 0.85 : 0.76, max(0.42, (s.height - 315) / (grand.height * 1.12)))
         let t = vues == 1 ? 0 : CGFloat(min(i, vues - 1)) / CGFloat(vues - 1) * 2 - 1
-        let ecart = min(s.width / 2 - grand.width * echelle / 2 - 14, CGFloat(vues - 1) * 36)
+        // Une carte penchée prend plus de place, et ses pages dépassent encore : tout tient dans l'écran.
+        let ecart = min(s.width / 2 - (grand.width + grand.height * 0.18) * echelle / 2 - 14, CGFloat(vues - 1) * 36)
         let dessous = seul ? 0 : CGFloat(min(f.page, 2))
         return Place(
             centre: CGPoint(x: s.width / 2 + t * ecart + dessous * 4, y: 36 + grand.height * echelle / 2 + t * t * 12 - dessous * 5), echelle: echelle,
