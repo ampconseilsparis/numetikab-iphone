@@ -233,7 +233,8 @@ public actor SourceExemple: Source {
         await attendre(1.2)
         let mots = question.simplifie.replacing("\u{a0}", with: "").replacing("\u{202f}", with: "").replacing(" ", with: "")
         let sue = scenario.reponses.first { $0.mots.contains { mots.contains($0) } }, n = m.echanges.count
-        let reponse = Message(id: "reponse-\(n)", auteur: .robot, texte: sue?.texte ?? "", source: sue?.source)
+        // Chaque réponse est relue par le cabinet avant de partir ; le robot ne parle seul que pour dire qu’il a transmis.
+        let reponse = Message(id: "reponse-\(n)", auteur: sue == nil ? .robot : .cabinet, texte: sue?.texte ?? "", source: sue?.source)
         m.echanges += [Message(id: "question-\(n)", auteur: .client, texte: question), reponse]
         return reponse
     }

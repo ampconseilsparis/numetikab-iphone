@@ -206,7 +206,7 @@ extension Textes {
         public static let signer = "Signer"
         public static let titre = "Signez dans le cadre"
         public static let recommencer = "Recommencer"
-        public static let accord = t("En signant, vous acceptez ce document. Vous en recevez une copie par mail.")
+        public static let accord = t("En signant, vous acceptez ce document. Vous le retrouvez ensuite dans Documents.")
         public static let cadre = "Le cadre où signer"
         public static let gardee = t("L’original signé et sa preuve sont gardés. Vous le retrouvez dans vos documents.")
     }

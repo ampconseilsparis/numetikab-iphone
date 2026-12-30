@@ -54,37 +54,37 @@
     {
       "mots": [ "preleve", "1312", "urssaf", "cotisation" ],
       "texte": "Les cotisations de décembre de vos 4 salariés. Elles partent vendredi.",
-      "source": "Vu sur la déclaration à l’Urssaf"
+      "source": "Vu sur la déclaration à l’Urssaf, relu par Claire"
     },
     {
       "mots": [ "gaz", "electricite", "energie" ],
       "texte": "2 184 € en 2026, 12 % de plus qu’en 2025.",
-      "source": "Vu sur vos 12 factures"
+      "source": "Vu sur vos 12 factures, relu par Claire"
     },
     {
       "mots": [ "bail", "loyer", "proprietaire" ],
       "texte": "Votre bail finit le 30 septembre 2032.",
-      "source": "Vu sur votre bail, article 3"
+      "source": "Vu sur votre bail, article 3, relu par Claire"
     },
     {
       "mots": [ "tva" ],
       "texte": "1 842 €, à payer le 25 janvier.",
-      "source": "Vu sur votre déclaration de décembre"
+      "source": "Vu sur votre déclaration de décembre, relu par Claire"
     },
     {
       "mots": [ "kbis" ],
       "texte": "Il est bon jusqu’au 4 février.",
-      "source": "Vu sur votre Kbis du 4 novembre"
+      "source": "Vu sur votre Kbis du 4 novembre, relu par Claire"
     },
     {
       "mots": [ "ticketz" ],
       "texte": "Sur la caisse, touchez Clôture, puis Mois. Elle imprime un seul ticket pour tout décembre. Prenez-le en photo.",
-      "source": "Vu sur la notice de votre caisse"
+      "source": "Vu sur la notice de votre caisse, relu par Claire"
     },
     {
       "mots": [ "monreleve" ],
       "texte": "Dans l’application de votre banque, ouvrez Documents. Touchez celui de décembre, puis Partager, puis NumetiKab.",
-      "source": "Vu sur l’aide de votre banque"
+      "source": "Vu sur l’aide de votre banque, relu par Claire"
     }
   ]
 }
