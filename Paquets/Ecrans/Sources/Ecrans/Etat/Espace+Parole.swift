@@ -39,7 +39,7 @@ extension Espace {
         case .factures:
             if !reseau { return Paroles.sansReseau(attendent) }
             guard let mois else { return bilan.map { Paroles.bilan($0, collaborateur: collaborateur) } ?? Paroles.vide(prenom) }
-            return volet == .dejaLa && !papiers.isEmpty ? Paroles.toutEstIci : Paroles.mois(mois, prenom: prenom)
+            return Paroles.mois(mois, prenom: prenom)
         case .documents:
             if !voitTout { return Paroles.reserve }
             return documents.documents.isEmpty ? Paroles.documentsVides(collaborateur) : Paroles.prets
@@ -52,6 +52,8 @@ extension Espace {
         switch page {
         case .fournisseur(let id):
             return fournisseur(id).map(Paroles.fournisseur) ?? Paroles.merci
+        case .dejaLa:
+            return papiers.isEmpty ? Paroles.vide(prenom) : Paroles.toutEstIci
         case .sansVous:
             guard let mois else { return Paroles.merci }
             return Paroles.sansVous(mois.sansVous, mois: mois.mois, encore: mois.encoreAPrendre, aPrendre: mois.aPrendre)
@@ -168,7 +170,7 @@ extension Espace {
         }
         switch page {
         case .fournisseur(let id): return fournisseur(id)?.manquants.isEmpty == false ? .jaune : .verte
-        case .sansVous, .rayon: return .verte
+        case .dejaLa, .sansVous, .rayon: return .verte
         case .annee: return bilan?.fini == false ? .jaune : .verte
         case .geste(let id):
             let etat = geste(id)?.etat

@@ -28,6 +28,8 @@ nonisolated class Essai: XCTestCase {
     @MainActor func toucher(_ mots: String, file: StaticString = #filePath, line: UInt = #line) {
         let bouton = application.buttons.matching(NSPredicate(format: "label CONTAINS %@", mots)).firstMatch
         XCTAssert(bouton.waitForExistence(timeout: 12), mots + "\n" + application.debugDescription, file: file, line: line)
-        bouton.tap()
+        // Une page garde dessous le même bouton : c'est celui du dessus qui se touche.
+        let tous = application.buttons.matching(NSPredicate(format: "label CONTAINS %@", mots)).allElementsBoundByIndex
+        (tous.first(where: \.isHittable) ?? bouton).tap()
     }
 }

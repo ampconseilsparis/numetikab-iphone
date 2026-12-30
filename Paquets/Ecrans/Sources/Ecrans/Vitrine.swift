@@ -44,14 +44,14 @@ public enum Vitrine: String, CaseIterable, Sendable {
             if self == .codeFaux { await e.essayerCode() }
         case .fermee: e.fermePar = Exemple.cabinet
 
-        case .dejaLa: e.volet = .dejaLa
+        case .dejaLa: e.ouvrir(.dejaLa)
         case .sansVous: e.ouvrir(.sansVous)
         case .fini: await toutEnvoyer(e)
         case .fournisseur: if let f = e.mois?.fournisseurs.first { e.ouvrir(.fournisseur(f.id)) }
         case .releve, .releveLu, .mauvaisMois, .ouTrouver:
             guard let f = e.mois?.duMois.first(where: { $0.nature == .releve }), let p = f.manquants.first else { return }
             e.ouvrir(.fournisseur(f.id))
-            if self == .ouTrouver { await e.expliquer(p.id, .ouTrouver) }
+            if self == .ouTrouver { await e.montrerOu(p.jour, f) }
             if self == .mauvaisMois { a.erreur = .autreMois }
             if self == .releveLu || self == .mauvaisMois { await choisir(e, .papier(p.id)) }
         case .caisse, .caisseLue, .unSoir, .sansTicketZ:

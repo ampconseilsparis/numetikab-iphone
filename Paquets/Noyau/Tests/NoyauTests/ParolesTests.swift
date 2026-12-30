@@ -18,9 +18,9 @@ struct ParolesTests {
     @Test func unFournisseurAuBonGenre() throws {
         let m = try Exemples.mois(), dit = { (id: String) in net(Paroles.fournisseur(m.fournisseurs.first { $0.id == id }!)) }
         #expect(dit("primeurs") == "Il en manque 3 chez Primeurs Lacroix.")
-        #expect(dit("banque") == "Il me manque votre relevé.")
+        #expect(dit("banque") == "Il me manque votre relevé de décembre.")
         #expect(dit("froid") == "Il n’en manque qu’une.")
-        #expect(dit("caisse") == "Il me manque votre ticket Z.")
+        #expect(dit("caisse") == "Il me manque votre ticket Z de décembre.")
         let ticket = Fournisseur(id: "v", nom: "Le Verger", nature: .ticket, ou: "", paiements: [Paiement(id: "v1")])
         #expect(net(Paroles.fournisseur(ticket)) == "Il n’en manque qu’un.")
     }
@@ -35,9 +35,9 @@ struct ParolesTests {
     @Test func leRelevePlusieursMois() {
         let f = { (n: Nature, mois: [Int]) in Fournisseur(id: "f", nom: "Banque des Lilas", nature: n, ou: "", paiements: mois.map { Paiement(id: "\($0)", jour: Jour.fin(duMois: $0, 2026)) }) }
         let sous = { (f: Fournisseur) in Textes.Factures.resume(f, mois: 12).replacing("\u{a0}", with: " ") }
-        #expect(sous(f(.releve, [11])) == "Relevé de novembre")
-        #expect(sous(f(.releve, [11, 12])) == "Relevés de novembre et décembre")
-        #expect(sous(f(.ticketZ, [10, 11, 12])) == "3 tickets Z, depuis octobre")
+        #expect(sous(f(.releve, [11])) == "Banque des Lilas, du 1er au 30 novembre")
+        #expect(sous(f(.releve, [11, 12])) == "Banque des Lilas, novembre et décembre")
+        #expect(sous(f(.ticketZ, [10, 11, 12])) == "Depuis octobre" && Textes.Factures.genre(f(.releve, [11, 12])).hasPrefix("2"))
         #expect(net(Paroles.fournisseur(f(.ticketZ, [11, 12]))) == "Il me manque 2 tickets Z.")
     }
 
@@ -55,8 +55,8 @@ struct ParolesTests {
         var facture = papier(.facture, nil, "04/12/2026"), inconnu = papier(.document, nil, "13/01/2027")
         facture.fournisseur = "Primeurs Lacroix"
         facture.montant = Montant(centimes: 21_460)
-        #expect(net(Paroles.trie(facture, "Claire")) == "Primeurs Lacroix, 214,60 €. C’est rangé.")
-        #expect(net(Paroles.trie(papier(.releve, "01/12/2026", "31/12/2026"), "Claire")) == "Votre relevé de décembre. C’est rangé.")
+        #expect(net(Paroles.trie(facture, "Claire")) == "Primeurs Lacroix, 214,60 €. C’est bien reçu.")
+        #expect(net(Paroles.trie(papier(.releve, "01/12/2026", "31/12/2026"), "Claire")) == "Votre relevé de décembre. C’est bien reçu.")
         #expect(net(Paroles.trie(inconnu, "Claire")) == "Je ne sais pas ce que c’est. Claire regarde.")
         // Au bout de sa ligne : le robot le trie, puis la personne qui suit le dossier le regarde.
         inconnu.suivi = [Suivi(lieu: "")]
@@ -144,10 +144,10 @@ struct ParolesTests {
 
     @Test func lesLignesDeLaListe() throws {
         let m = try Exemples.mois(), sous = { (id: String) in Textes.Factures.resume(m.fournisseurs.first { $0.id == id }!, mois: m.mois).replacing("\u{a0}", with: " ") }
-        #expect(sous("banque") == "Relevé de décembre")
-        #expect(sous("primeurs") == "3 factures")
-        #expect(sous("froid") == "Facture du 12 décembre")
-        #expect(sous("caisse") == "Ticket Z de décembre")
+        #expect(sous("banque") == "Banque des Lilas, du 1er au 31 décembre")
+        #expect(sous("primeurs") == "3 factures, les 4, 11 et 18 décembre")
+        #expect(sous("froid") == "Le 12 décembre, par carte")
+        #expect(sous("caisse") == "Tout décembre")
     }
 
     @Test func lesEspacesNeSeCoupentPas() {

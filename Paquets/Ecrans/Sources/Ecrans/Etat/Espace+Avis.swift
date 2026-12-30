@@ -47,7 +47,6 @@ extension Espace {
             onglet = [.reponse, .tva].contains(a.sorte) ? .questions : .factures
             if onglet == .factures {
                 chemins[.factures] = []
-                volet = .aEnvoyer
             }
         }
         if let id = a.paiement, let f = mois?.aEnvoyer.first(where: { $0.paiements.contains { $0.id == id } }) { ouvrir(.fournisseur(f.id)) }

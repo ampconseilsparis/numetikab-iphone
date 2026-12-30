@@ -34,7 +34,8 @@ public enum Paroles {
         if f.nature.duMois {
             let z = f.nature == .ticketZ, nom = z ? "ticket Z" : "relevé"
             if n == 0 { return Parole(t("Votre \(nom) est là."), .content) }
-            return Parole(t(n > 1 ? "Il me manque \(n) \(z ? "tickets Z" : "relevés")." : "Il me manque votre \(nom)."))
+            return Parole(t(n > 1 ? "Il me manque \(n) \(z ? "tickets Z" : "relevés")."
+                : "Il me manque votre \(nom)\(f.manquants.first?.jour.map { " " + Textes.Factures.de($0.mois) } ?? "")."))
         }
         return switch n {
         case 2...: Parole(t("Il en manque \(n) chez \(f.nom)."))
@@ -56,9 +57,9 @@ public enum Paroles {
     public static func vide(_ prenom: String) -> Parole { Parole(t("Bonjour \(prenom) ! Rien ne presse."), .content) }
     public static let ouvre = Parole(t("J’ouvre vos comptes…"), .page)
     public static func sansReseau(_ enAttente: Int) -> Parole {
-        Parole(t(enAttente > 0 ? "Pas de réseau. Je garde tout, et j’envoie dès qu’il revient." : "Pas de réseau. Vos photos partiront plus tard."), .desole)
+        Parole(t(enAttente > 0 ? "Pas de réseau. J’envoie dès qu’il revient." : "Pas de réseau. Vos photos partiront plus tard."), .desole)
     }
-    public static let panne = Parole(t("Le cabinet ne répond pas. Je réessaie toutes les minutes."), .desole)
+    public static let panne = Parole(t("Le cabinet ne répond pas. Je réessaie."), .desole)
     /// Une question, une recherche : elle ne se garde pas, le client la refait.
     public static let pasParti = Parole(t("Ça n’est pas parti. Réessayez dans un moment."), .desole)
     /// Des papiers pris, mais pas encore arrivés.
@@ -175,7 +176,6 @@ public enum Paroles {
     public static func presque(_ n: Int) -> Parole { Parole(t(n > 1 ? "J’en ai pris \(n). Il en reste à refaire." : "J’en ai pris un. Il en reste à refaire."), .yeux(.bas)) }
     public static let camera = Parole(t("Je ne vois rien, l’appareil photo est coupé."), .desole)
     public static let adresseCopiee = Parole(t("L’adresse est copiée. Donnez-la aussi à vos fournisseurs."), .mail)
-    public static let dansLaListe = Parole(t("Je suis dans la liste, à côté de Mail."), .yeux(.papier))
 
     // MARK: Le ticket de carte
 
@@ -235,7 +235,7 @@ public enum Paroles {
 
     public static let stockManque = Parole(t("Il me faut votre stock, même à peu près."), .yeux(.bas))
     public static let caisseManque = Parole(t("Et les espèces de la caisse ?"), .yeux(.bas))
-    public static let jeLis = Parole(t("Parfait, je le lis et je le range."), .lire)
+    public static let jeLis = Parole(t("Parfait, je le lis."), .lire)
 
     public static let litTout = Parole(t("Je les lis toutes."), .lire)
     public static func toutLu(_ n: Int) -> Parole { Parole(t("Vos \(n) factures y sont toutes."), .content) }
@@ -289,8 +289,8 @@ public enum Paroles {
     /// Le tri est fait : on dit ce que c'était. Ce qui ne se reconnaît pas va chez la personne qui suit le dossier, jamais au client.
     public static func trie(_ p: Papier, _ collaborateur: String) -> Parole {
         if p.nature == .document { return Parole(t("Je ne sais pas ce que c’est. \(collaborateur) regarde."), .yeux(.bas)) }
-        if p.nature.duMois { return Parole(t("Votre \(Textes.Envoi.quoi(p.nature, p.debut, p.jour).minuscule). C’est rangé."), .content) }
-        return Parole(t("\(p.fournisseur)\(p.montant.map { ", " + $0.complet } ?? ""). C’est rangé."), .content)
+        if p.nature.duMois { return Parole(t("Votre \(Textes.Envoi.quoi(p.nature, p.debut, p.jour).minuscule). C’est bien reçu."), .content) }
+        return Parole(t("\(p.fournisseur)\(p.montant.map { ", " + $0.complet } ?? ""). C’est bien reçu."), .content)
     }
 
     /// « six », « deux » : à voix haute, un petit nombre se dit en lettres.

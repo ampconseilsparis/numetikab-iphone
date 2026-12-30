@@ -7,8 +7,8 @@ struct PanneauSansPapier: View {
     let paiement: Paiement.ID
 
     var body: some View {
-        if let (f, p) = espace.fournisseur(de: paiement), let mois = espace.mois {
-            let motifs = Motif.proposes(pour: f.nature), motif = espace.motif ?? motifs[0]
+        if let (f, p) = espace.fournisseur(de: paiement), let mois = espace.mois, let premier = Motif.proposes(pour: f.nature).first {
+            let motifs = Motif.proposes(pour: f.nature), motif = espace.motif ?? premier
             PanneauBas(fermer: { espace.montrer(nil) }, choix: AnyHashable(motif)) {
                 TitrePanneau(Textes.SansPapier.titre(f, p, mois: mois.mois)).padding(.bottom, 6)
                 ForEach(motifs, id: \.self) { m in
@@ -34,7 +34,7 @@ struct PanneauSansPapier: View {
         } else {
             let texte = Textes.SansPapier.suite(m, collaborateur: espace.collaborateur)
             if m.passeOutre {
-                Avertissement(alertes: [PasserOutre.sansReleve(texte)])
+                Avertissement(alertes: [PasserOutre.sansTicketZ(texte)])
             } else {
                 Text(texte).texte(15, .regular, .encreDouce).lineSpacing(2)
                     .padding(14)
@@ -57,8 +57,6 @@ struct PanneauAutrement: View {
             ligne(.fichier, Textes.Envoi.unFichier, Textes.Envoi.unFichierSous) { espace.choisir(.fichiers, pour: but) }
             Trait()
             ligne(.mail, Textes.Envoi.unMail, Textes.Envoi.unMailSous(espace.societe?.adressePapiers ?? "")) { espace.copierAdresse() }
-            Trait()
-            ligne(.partager, Textes.Envoi.autreApplication, Textes.Envoi.autreApplicationSous) { espace.montrerPartage() }
         } boutons: {}
     }
 

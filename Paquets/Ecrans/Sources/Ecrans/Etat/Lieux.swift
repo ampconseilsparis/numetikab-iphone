@@ -8,14 +8,10 @@ public enum Onglet: Hashable, Sendable, CaseIterable {
     case factures, documents, questions
 }
 
-/// Les deux moitiés de la première rubrique.
-enum Volet: Hashable {
-    case aEnvoyer, dejaLa
-}
-
 /// Une page ouverte par-dessus une rubrique. Elle glisse depuis la droite, et repart d'un balayage.
 enum Page: Hashable {
     case fournisseur(Fournisseur.ID)
+    case dejaLa
     case sansVous
     case annee
     case geste(Geste.ID)

@@ -100,7 +100,10 @@ extension MoisEnCours {
 
 /// La rampe sous la tête du robot : une diode par papier attendu.
 public struct Rampe: Hashable, Sendable {
-    public enum Diode: Hashable, Sendable { case pleine, neuve, expliquee, vide }
+    public enum Diode: Hashable, Sendable { case pleine, neuve, expliquee, promise, vide }
+    /// De quoi elle parle : quand le sujet change, l'une s'efface et l'autre arrive.
+    public enum Sujet: Hashable, Sendable { case papiers, argent }
+    public let sujet: Sujet
     public let diodes: [Diode]
     public let legende: String
 
@@ -110,12 +113,14 @@ public struct Rampe: Hashable, Sendable {
     /// `neufs` : ceux qui viennent d'arriver, ils brillent.
     public init(_ m: MoisEnCours, neufs: Int = 0) {
         diodes = Self.ranger(pleins: m.recus, neufs: neufs, expliques: m.expliques, sur: m.attendus)
+        sujet = .papiers
         legende = Textes.Factures.avancee(recus: m.recus, attendus: m.attendus, sansVous: m.sansVous, expliques: m.expliques)
     }
 
     /// Le mois prochain, si ces fournisseurs passent par l'application.
     public init(promesse m: MoisEnCours, mois: Int) {
         diodes = Self.ranger(pleins: m.sansVousBientot, neufs: m.sansVousBientot - m.sansVous, expliques: 0, sur: m.attendus)
+        sujet = .papiers
         legende = Textes.Factures.promesse(mois: mois, m.sansVousBientot, sur: m.attendus)
     }
 

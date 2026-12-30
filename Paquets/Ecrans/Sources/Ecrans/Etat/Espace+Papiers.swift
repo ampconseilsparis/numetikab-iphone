@@ -341,7 +341,7 @@ extension Espace {
         guard let (f, p) = fournisseur(de: paiement) else { return }
         switch motif {
         case .dejaEnvoyee: return await retrouver(paiement, f)
-        case .ouTrouver: return await montrerOu(f, p)
+        case .ouTrouver: return await montrerOu(p.jour, f)
         case .tousLesJours: return photographier(.papier(paiement), parJour: true)
         default: break
         }
@@ -359,8 +359,8 @@ extension Espace {
     }
 
     /// « Me montrer » : la question part toute seule chez le robot. La ligne, elle, attend toujours son papier.
-    private func montrerOu(_ f: Fournisseur, _ p: Paiement) async {
-        let quel = p.jour?.mois ?? mois?.mois ?? aujourdhui.mois
+    func montrerOu(_ jour: Jour?, _ f: Fournisseur) async {
+        let quel = jour?.mois ?? mois?.mois ?? aujourdhui.mois
         montrer(nil)
         withAnimation(mouvement(.glisse)) { onglet = .questions }
         await demander(Textes.Questions.ouTrouver(f.nature, quel, chez: f.nature == .releve ? f.nom : nil))
@@ -439,11 +439,6 @@ extension Espace {
         services.copier(societe?.adressePapiers ?? "")
         montrer(nil)
         dire(Paroles.adresseCopiee, pendant: 4.2)
-    }
-
-    func montrerPartage() {
-        montrer(nil)
-        dire(Paroles.dansLaListe, pendant: 4.2)
     }
 
     /// Les papiers déjà là, du plus récent au plus ancien, avec ce que cherche le client.

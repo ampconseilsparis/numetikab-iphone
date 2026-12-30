@@ -264,7 +264,10 @@ struct GestesTests {
     /// Le robot lui montre où, et la ligne attend toujours son papier.
     @Test func ouLeTrouverNeFermeRien() async throws {
         let e = await ouvrir(), avant = e.messages.count
-        await e.expliquer("releve-12", .ouTrouver)
+        let banque = try #require(e.mois?.duMois.first { $0.nature == .releve })
+        // Le relevé est obligatoire : aucune réponse ne le remplace.
+        #expect(Motif.proposes(pour: .releve).isEmpty)
+        await e.montrerOu(banque.manquants.first?.jour, banque)
         #expect(e.onglet == .questions && e.messages.count == avant + 2 && e.mois?.reste == 7)
         let reponses = await source.reponses.count
         #expect(reponses == 0)

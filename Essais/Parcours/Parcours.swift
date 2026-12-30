@@ -40,9 +40,9 @@ nonisolated final class Parcours: Essai {
         attendre(4.4)
         toucher(Textes.Envoi.terminer)
         attendre(1.4)
-        toucher(Textes.Bilan.caisse)
+        toucher(Textes.Factures.nom(.ticketZ))
         attendre(1.6)
-        toucher(Textes.Factures.uneSeulePhoto)
+        toucher(Textes.Factures.photo)
         photographier()
         attendre(1.6)
 

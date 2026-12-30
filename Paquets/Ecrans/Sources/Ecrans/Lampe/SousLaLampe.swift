@@ -74,22 +74,16 @@ struct LigneDetail: View {
 }
 
 extension Trajet {
-    /// Où en sont ces papiers : le plus en retard donne le rythme.
+    /// Où en sont ces papiers : le plus en retard donne le rythme. Le client voit « Reçue », puis « Rapprochée ».
     init(_ papiers: [Papier], aujourdhui: Jour) {
         let n = papiers.map(\.etape.rawValue).min() ?? 1, dernier = papiers.first { $0.etape.rawValue == n }
-        let nature: Nature = papiers.contains { !$0.nature.estFeminin } ? .ticket : .facture
-        self.init(pas: Etape.allCases.map { e in
-            let i = e.rawValue - 1
-            var sous = i == n ? Textes.Envoi.enCours : Textes.Envoi.ensuite
-            if let d = dernier {
-                if d.suivi.indices.contains(i) {
-                    sous = d.suivi[i].lieu ?? d.suivi[i].quand.map { Textes.Envoi.quand($0, aujourdhui: aujourdhui) } ?? ""
-                } else if e == .rapprochee, let prevu = d.prevuLe {
-                    sous = Textes.Envoi.prevu(prevu)
-                }
-            }
-            return Pas(id: i, nom: Textes.Envoi.etape(e, nature, plusieurs: papiers.count > 1), sous: sous)
-        }, faits: n)
+        let nature: Nature = papiers.contains { !$0.nature.estFeminin } ? .ticket : .facture, fini = n == Etape.rapprochee.rawValue
+        let quand = { (s: Suivi?) -> String? in s.flatMap { $0.lieu ?? $0.quand.map { Textes.Envoi.quand($0, aujourdhui: aujourdhui) } } }
+        let nom = { (e: Etape) in Textes.Envoi.etape(e, nature, plusieurs: papiers.count > 1) }
+        self.init(pas: [
+            Pas(id: 0, nom: nom(.recue), sous: quand(dernier?.suivi.first) ?? ""),
+            Pas(id: 1, nom: nom(.rapprochee), sous: fini ? quand(dernier?.suivi.last) ?? "" : dernier?.prevuLe.map(Textes.Envoi.prevu) ?? Textes.Envoi.enCours),
+        ], faits: fini ? 2 : 1, avance: Double(n - 1) / Double(Etape.allCases.count - 1))
     }
 }
 
@@ -204,15 +198,10 @@ private struct SceneFichier: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.top, 4)
-                    Trajet(pas: Etape.allCases.map { e in
-                        let sous = switch e {
-                        case .recue: Textes.Envoi.quand(espace.horloge(), aujourdhui: espace.aujourdhui)
-                        case .rangee: Textes.Envoi.achats(espace.bilan?.annee ?? espace.aujourdhui.annee)
-                        case .saisie: Textes.Envoi.enCours
-                        case .rapprochee: Textes.Envoi.ensuite
-                        }
-                        return .init(id: e.rawValue - 1, nom: Textes.Envoi.etapeFactures(e), sous: sous)
-                    }, faits: l.finie ? 2 : 1)
+                    Trajet(pas: [
+                        .init(id: 0, nom: Textes.Envoi.etapeFactures(.recue), sous: Textes.Envoi.quand(espace.horloge(), aujourdhui: espace.aujourdhui)),
+                        .init(id: 1, nom: Textes.Envoi.etapeFactures(.rapprochee), sous: Textes.Envoi.enCours),
+                    ], faits: 1, avance: l.finie ? 1.0 / 3 : 0)
                     .padding(.top, 10)
                 } boutons: {
                     Button(Textes.continuer) { espace.terminerFichier() }.buttonStyle(BoutonPrincipal()).disabled(!l.finie)

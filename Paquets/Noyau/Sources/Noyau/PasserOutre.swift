@@ -31,7 +31,7 @@ public enum PasserOutre {
     }
 
     /// Un relevé qui ne viendra pas : une seule phrase, elle dit tout.
-    public static func sansReleve(_ texte: String) -> Alerte { Alerte(genre: .perte, texte: texte) }
+    public static func sansTicketZ(_ texte: String) -> Alerte { Alerte(genre: .perte, texte: texte) }
 
     /// Fermer son accès pendant que des papiers attendent le réseau.
     public static func fermer(enAttente n: Int) -> [Alerte] { [Alerte(genre: .perte, texte: Textes.Compte.fermerAttente(n))] }

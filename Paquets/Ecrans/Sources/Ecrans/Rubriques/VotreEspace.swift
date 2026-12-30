@@ -16,10 +16,6 @@ struct PanneauEspace: View {
             }
             ligne(.cloche, Textes.Compte.rappel, espace.rappelEcrit) { espace.montrer(.rappel) }
             Trait()
-            if let ouvert = espace.accueil?.ouvertLe {
-                ligne(.telephone, Textes.Compte.telephone, Textes.Compte.ouvertLe(ouvert), nil)
-                Trait()
-            }
             ligne(.cadenas, Textes.Compte.confidentialite, "") { ouvrir(Adresses.confidentialite) }
             Trait()
             ligne(.question, Textes.Compte.aide, "") { ouvrir(Adresses.aide) }

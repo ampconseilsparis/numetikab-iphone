@@ -147,6 +147,7 @@ private struct FeuilleBlanche: View {
     @ViewBuilder private func page(_ p: Page) -> some View {
         switch p {
         case .fournisseur(let id): PageFournisseur(espace: espace, id: id)
+        case .dejaLa: PageDejaLa(espace: espace)
         case .sansVous: PageSansVous(espace: espace)
         case .annee: PageAnnee(espace: espace)
         case .geste(let id): PageGeste(espace: espace, id: id)

@@ -170,92 +170,7 @@ nonisolated struct Ticket: Shape {
     }
 }
 
-struct IconePapier: View {
-    enum Genre: Hashable {
-        /// En pointillés, avec le nombre qui manque.
-        case manque(Int)
-        /// Reçu : le cabinet s'en occupe.
-        case recu
-        /// Rapproché de son paiement.
-        case fini
-        /// Réglé sans papier.
-        case explique
-    }
-
-    let genre: Genre
-    var releve = false
-
-    var body: some View {
-        let forme = Ticket(releve: releve)
-        ZStack {
-            switch genre {
-            case .manque(let n):
-                forme.stroke(Color(0x7F91BC), style: StrokeStyle(lineWidth: 1.5, dash: [3, 2.6]))
-                Text(String(n)).font(.system(size: 14, weight: .semibold)).foregroundStyle(Color(0x3F4F78)).offset(y: -1)
-            case .recu:
-                forme.fill(Color.violetPale)
-                forme.stroke(Color.violet, lineWidth: 1.5)
-                VStack(alignment: .leading, spacing: 4) {
-                    Capsule().frame(width: 11, height: 1.8)
-                    Capsule().frame(width: 7, height: 1.8)
-                }
-                .foregroundStyle(Color.violetFonce)
-            case .fini:
-                forme.fill(Color(0xE6FAF6))
-                forme.stroke(Color.vert, lineWidth: 1.5)
-                Image(systemName: "checkmark").font(.system(size: 12, weight: .bold)).foregroundStyle(Color.vertFonce)
-            case .explique:
-                forme.fill(Color.fond)
-                forme.stroke(Color(0xA9B6D2), lineWidth: 1.5)
-                Capsule().frame(width: 10, height: 1.8).foregroundStyle(Color(0x3F4F78))
-            }
-        }
-        .frame(width: 26, height: 34)
-        .padding(1.5)
-        .accessibilityHidden(true)
-    }
-}
-
 // MARK: Choisir
-
-/// Deux moitiés, un curseur qui glisse.
-struct ChoixADeux<Valeur: Hashable>: View {
-    let choix: [(Valeur, String)]
-    @Binding var valeur: Valeur
-    @Namespace private var espace
-
-    init(_ choix: [(Valeur, String)], _ valeur: Binding<Valeur>) {
-        self.choix = choix
-        _valeur = valeur
-    }
-
-    var body: some View {
-        HStack(spacing: 0) {
-            ForEach(choix, id: \.0) { v, nom in
-                let la = v == valeur
-                Button {
-                    withAnimation(.bref) { valeur = v }
-                } label: {
-                    Text(nom).texte(15, .semibold, la ? .encre : Color(0x3F4F78))
-                        .padding(.vertical, 6)
-                        .frame(maxWidth: .infinity, minHeight: 38)
-                        .background {
-                            if la {
-                                RoundedRectangle(cornerRadius: 12).fill(.white)
-                                    .shadow(color: Color(0x14235A).opacity(0.22), radius: 3, y: 1)
-                                    .matchedGeometryEffect(id: "curseur", in: espace)
-                            }
-                        }
-                        .contentShape(.rect)
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(la ? .isSelected : [])
-            }
-        }
-        .padding(3)
-        .background(Color.bleuVoile, in: .rect(cornerRadius: 15))
-    }
-}
 
 /// Un rond à cocher et sa phrase.
 struct Rond: View {
@@ -307,7 +222,7 @@ struct Avertissement: View {
 
 // MARK: Le trajet d'un papier
 
-/// Reçue, rangée, saisie, rapprochée : le petit robot se tient sur la dernière étape franchie.
+/// Reçue, puis rapprochée : entre les deux, le petit robot avance avec le travail du cabinet, sans le raconter.
 struct Trajet: View {
     struct Pas: Identifiable {
         let id: Int
@@ -318,14 +233,18 @@ struct Trajet: View {
     let pas: [Pas]
     /// Combien d'étapes sont franchies.
     let faits: Int
+    /// Où il en est sur la route, de 0 à 1. Sans elle, il se tient sur la dernière étape franchie.
+    var avance: Double?
     @State private var roule = false
+
+    private var part: CGFloat { CGFloat(avance ?? Double(max(0, faits - 1)) / Double(max(1, pas.count - 1))) }
 
     var body: some View {
         VStack(spacing: 2) {
             route.frame(height: 57)
             noms.dynamicTypeSize(...(.xxxLarge))
         }
-        .onChange(of: faits) {
+        .onChange(of: part) {
             roule = true
             Task {
                 try? await Task.sleep(for: .seconds(1.1))
@@ -334,13 +253,11 @@ struct Trajet: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(pas.filter { $0.id < faits }.map { $0.nom + " " + $0.sous }.joined(separator: ", "))
-        .accessibilityValue(Etape(rawValue: faits).map { Textes.Envoi.trajet($0, sur: pas.count) } ?? "")
     }
 
     private var route: some View {
         GeometryReader { g in
-            let bord = g.size.width / CGFloat(pas.count * 2), long = g.size.width - bord * 2
-            let part = CGFloat(max(0, faits - 1)) / CGFloat(max(1, pas.count - 1))
+            let bord = bord(g.size.width), long = g.size.width - bord * 2
             ZStack(alignment: .topLeading) {
                 Color(0xDCE3F2).frame(width: long, height: 3).offset(x: bord, y: 44)
                 Color.vert.frame(width: long * part, height: 3).offset(x: bord, y: 44)
@@ -362,18 +279,22 @@ struct Trajet: View {
                     .offset(x: bord + long * part - 24, y: -1)
             }
         }
-        .animation(.route, value: faits)
+        .animation(.route, value: part)
     }
+
+    /// Deux étapes s'écartent jusqu'aux bords ; à partir de trois, chacune a la même place.
+    private func bord(_ largeur: CGFloat) -> CGFloat { pas.count == 2 ? 50 : largeur / CGFloat(max(1, pas.count) * 2) }
 
     private var noms: some View {
         HStack(alignment: .top, spacing: 0) {
             ForEach(pas) { p in
+                if pas.count == 2, p.id == pas.last?.id { Spacer(minLength: 0) }
                 VStack(spacing: 1) {
                     Text(p.nom).texte(14.5, p.id < faits ? .semibold : .medium, p.id < faits ? .encre : .encreDouce).lineLimit(1).minimumScaleFactor(0.7)
                     Text(p.sous).texte(12.5, .regular, .gris).lineLimit(2).minimumScaleFactor(0.8)
                 }
                 .multilineTextAlignment(.center)
-                .frame(maxWidth: .infinity)
+                .frame(maxWidth: pas.count == 2 ? 100 : .infinity)
             }
         }
     }

@@ -2,14 +2,14 @@ import Noyau
 import Robot
 import SwiftUI
 
-/// Le haut de l'écran : le robot, ce qu'il dit, et la rampe du mois. Elle ne bouge pas quand on change de rubrique.
+/// Le haut de l'écran : le robot, ce qu'il dit, et sa rampe de diodes. Elle garde la même hauteur partout : la feuille ne
+/// bouge jamais quand on change de rubrique, qu'on ouvre une page ou un papier.
 struct Bande: View {
     let espace: Espace
     /// Pendant qu'on écrit, la bande se tasse pour laisser la place au clavier.
     var tassee = false
 
     var body: some View {
-        let rampe = tassee ? nil : espace.rampe
         VStack(alignment: .leading, spacing: 0) {
             enTete
             HStack(spacing: 15) {
@@ -18,11 +18,10 @@ struct Bande: View {
             }
             .padding(.leading, 16)
             .padding(.trailing, 14)
-            if let rampe {
-                RampeDiodes(rampe: rampe, eclairee: espace.lampe != nil).padding(.horizontal, 22).padding(.top, 13).padding(.bottom, 12)
-                    .transition(.opacity)
-            } else {
+            if tassee {
                 Color.clear.frame(height: 18)
+            } else {
+                RampeDiodes(rampe: espace.rampe).padding(.horizontal, 22).padding(.top, 13).padding(.bottom, 12)
             }
         }
         .dynamicTypeSize(...(.accessibility1))
@@ -35,7 +34,7 @@ struct Bande: View {
             Spacer(minLength: 8)
             coin
         }
-        .frame(minHeight: 40)
+        .frame(minHeight: 44)
         .padding(.leading, 22)
         .padding(.trailing, 16)
     }
@@ -107,26 +106,30 @@ struct Dit: View {
     }
 }
 
-/// Une diode par papier attendu.
+/// La rampe sous le robot. Sa place reste réservée quand il n'y a rien à montrer.
 struct RampeDiodes: View {
-    let rampe: Rampe
-    /// La lumière du robot passe derrière : le texte s'éclaircit pour rester lisible.
-    var eclairee = false
+    let rampe: Rampe?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 3) {
-            HStack(spacing: 0) {
-                ForEach(Array(rampe.diodes.enumerated()), id: \.offset) { i, d in
-                    if i > 0 { Spacer(minLength: 0) }
-                    PointDiode(diode: d)
+        ZStack {
+            if let rampe {
+                HStack(spacing: 0) {
+                    ForEach(Array(rampe.diodes.enumerated()), id: \.offset) { i, d in
+                        if i > 0 { Spacer(minLength: 0) }
+                        PointDiode(diode: d)
+                    }
+                    if rampe.diodes.count < 24 { Spacer(minLength: 0) }
                 }
-                if rampe.diodes.count < 24 { Spacer(minLength: 0) }
+                .id(rampe.sujet)
+                .transition(.opacity)
             }
-            .frame(height: 14)
-            Text(rampe.legende).texte(13, .regular, eclairee ? .ciel : .brume).monospacedDigit().contentTransition(.numericText())
         }
+        .frame(maxWidth: .infinity)
+        .frame(height: 14)
+        .animation(.bref, value: rampe?.sujet)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(rampe.legende)
+        .accessibilityLabel(rampe?.legende ?? "")
+        .accessibilityHidden(rampe == nil)
     }
 }
 
@@ -146,6 +149,7 @@ private struct PointDiode: View {
         switch diode {
         case .pleine, .neuve: .menthe
         case .expliquee: .violet
+        case .promise: .jaune
         case .vide: .clear
         }
     }

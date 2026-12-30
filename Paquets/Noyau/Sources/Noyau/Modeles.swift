@@ -201,27 +201,23 @@ public enum Motif: String, Codable, Hashable, Sendable, CaseIterable {
     case remboursement
     case inconnue
     case sansFacture = "sans_facture"
-    // Pour un relevé de banque
-    case ouTrouver = "ou_trouver"
-    case pasEncoreSorti = "pas_encore_sorti"
-    case compteFerme = "compte_ferme"
-    case sansReleve = "sans_releve"
     // Pour le ticket Z de la caisse
+    case ouTrouver = "ou_trouver"
     case tousLesJours = "tous_les_jours"
     case sansCaisse = "sans_caisse"
     case sansTicketZ = "sans_ticket_z"
 
-    /// Les réponses proposées, dans l'ordre où elles se présentent le plus souvent.
+    /// Les réponses proposées, dans l'ordre où elles se présentent le plus souvent. Un relevé de banque est obligatoire : aucune.
     public static func proposes(pour nature: Nature) -> [Motif] {
         switch nature {
-        case .releve: [.dejaEnvoyee, .ouTrouver, .pasEncoreSorti, .compteFerme, .sansReleve]
+        case .releve: []
         case .ticketZ: [.dejaEnvoyee, .ouTrouver, .tousLesJours, .sansCaisse, .sansTicketZ]
         default: [.dejaEnvoyee, .perdue, .personnelle, .remboursement, .inconnue, .sansFacture]
         }
     }
 
     /// Une réponse qui se paie : elle demande d'avoir lu l'avertissement.
-    public var passeOutre: Bool { [.sansFacture, .sansReleve, .sansTicketZ].contains(self) }
+    public var passeOutre: Bool { [.sansFacture, .sansTicketZ].contains(self) }
 }
 
 /// Un paiement que le cabinet ne sait pas classer.

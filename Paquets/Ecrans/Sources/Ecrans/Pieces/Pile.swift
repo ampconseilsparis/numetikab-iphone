@@ -50,12 +50,14 @@ struct Pile<Racine: View, Dessus: View>: View {
 /// Le haut d'une page : revenir, et son nom.
 struct EnTetePage: View {
     let titre: String
+    var genre: Genre?
     let revenir: () -> Void
 
     var body: some View {
         Button(action: revenir) {
             HStack(spacing: 12) {
                 Image(systemName: Icone.retour.rawValue).font(.system(size: 18, weight: .semibold))
+                if let genre { PastilleGenre(genre, cote: 36) }
                 Text(titre).font(.titre(20)).lineLimit(2).multilineTextAlignment(.leading)
                 Spacer(minLength: 0)
             }

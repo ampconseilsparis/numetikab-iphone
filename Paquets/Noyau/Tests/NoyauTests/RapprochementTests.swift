@@ -115,7 +115,6 @@ struct RapprochementTests {
         var m = try Exemples.mois()
         m.noter(.explique(.perdue), pour: "froid-1")
         #expect(Rapprochement.chercher(papier("Froid Express", 28_417, "12/12/2026"), dans: m.fournisseurs) == .sur("froid-1"))
-        m.noter(.explique(.pasEncoreSorti), pour: "releve-12")
         #expect(Rapprochement.chercher(couvre(.releve, "01/12/2026", "31/12/2026", "Banque des Lilas"), dans: m.fournisseurs) == .sur("releve-12"))
     }
 

@@ -231,7 +231,7 @@ private struct PanneauBonne: View {
         PanneauBas {
             VStack(alignment: .leading, spacing: 4) {
                 TitrePanneau(g.map { Textes.Bilan.recues($0.recus ?? $0.nombre, sur: $0.nombre) } ?? (complete ? Textes.TicketCarte.complet : Textes.TicketCarte.recu))
-                Text(encore > 0 ? Textes.Bilan.encore(encore) : Textes.TicketCarte.suite(lecture.nature)).texte(15, .regular, .encreDouce)
+                Text(encore > 0 ? Textes.Bilan.encore(encore) : Textes.TicketCarte.suite).texte(15, .regular, .encreDouce)
             }
             if complete { Mentions(lecture: lecture).padding(.top, 12) }
             ResteDuLot(espace: espace)
@@ -303,7 +303,7 @@ private struct Suite: View {
         if espace.aPrendreEncore > 0 {
             CoteACote {
                 Button(Textes.Envoi.terminer) { espace.terminerGeste() }.buttonStyle(BoutonSecond())
-                Button(espace.enMorceaux != nil && espace.prise.origine == .fichier ? Textes.Envoi.fichierSuivant : Textes.Envoi.suivante) { espace.suivante() }.buttonStyle(BoutonPrincipal())
+                Button(espace.prise.origine == .fichier ? Textes.Envoi.fichierSuivant : Textes.Envoi.suivante) { espace.suivante() }.buttonStyle(BoutonPrincipal())
             }
         } else {
             Button(fin) { espace.terminerGeste() }.buttonStyle(BoutonPrincipal())

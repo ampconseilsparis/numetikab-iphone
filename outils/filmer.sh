@@ -1,15 +1,15 @@
 #!/bin/sh
-# Joue le parcours d'un client dans un iPhone simulé, et le filme.
-# Usage : filmer.sh PRODUITS DOSSIER
+# Joue un essai dans un iPhone simulé, et le filme. Sans rien préciser : le parcours d'un client.
+# Usage : filmer.sh PRODUITS DOSSIER [ESSAI]
 set -eu
-produits=$1 dossier=$2
+produits=$1 dossier=$2 lequel=${3:-Parcours/testDuPremierEcranAuxQuittances}
 . outils/iphone.sh
 ouvrir_iphone iPhone-17 large
 mkdir -p "$dossier"
 
 ouverte() { xcrun simctl spawn "$iphone" launchctl list | grep -q 'UIKitApplication:fr.numetikab.client\['; }
 
-xcodebuild test-without-building -xctestrun "$(ls "$produits"/*.xctestrun)" -destination "id=$iphone" -only-testing:Parcours/Parcours > "$dossier/journal.txt" 2>&1 &
+xcodebuild test-without-building -xctestrun "$(ls "$produits"/*.xctestrun)" -destination "id=$iphone" "-only-testing:Parcours/$lequel" > "$dossier/journal.txt" 2>&1 &
 essai=$!
 # Le film commence quand l'application s'ouvre, et finit quand elle se ferme.
 until ouverte || ! kill -0 "$essai" 2> /dev/null; do sleep 0.2; done

@@ -47,35 +47,6 @@ struct Route: View {
     }
 }
 
-/// Sur la première page : où en est le bilan, et par où continuer.
-struct CarteBilan: View {
-    let bilan: BilanEnCours
-    let ouvrir: () -> Void
-
-    var body: some View {
-        Button(action: ouvrir) {
-            Carte {
-                VStack(alignment: .leading, spacing: 9) {
-                    Route(bilan: bilan)
-                    HStack {
-                        Text(Textes.Bilan.titre(bilan.annee)).texte(16.5, .semibold, .encre)
-                        Spacer(minLength: 8)
-                        Text(Textes.Bilan.pret(bilan.pourcentage)).texte(15, .semibold, .vertFonce).monospacedDigit().contentTransition(.numericText())
-                        Chevron()
-                    }
-                }
-                .padding(.horizontal, 16)
-                .padding(.top, 14)
-                .padding(.bottom, 13)
-            }
-        }
-        .buttonStyle(BoutonDoux())
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Textes.Bilan.dit(bilan.annee, bilan.pourcentage))
-        .accessibilityAddTraits(.isButton)
-    }
-}
-
 /// Une carte entière qui se touche.
 struct BoutonDoux: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View { configuration.label.enfonce(configuration.isPressed) }

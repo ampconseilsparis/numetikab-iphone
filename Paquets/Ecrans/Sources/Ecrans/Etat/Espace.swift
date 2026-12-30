@@ -31,7 +31,6 @@ public final class Espace {
 
     public internal(set) var porte: Porte
     var onglet = Onglet.factures
-    var volet = Volet.aEnvoyer
     var chemins: [Onglet: [Page]] = [:]
     var panneau: Panneau?
     var lampe: Lampe?
@@ -318,7 +317,6 @@ public final class Espace {
         messages = []
         idees = []
         chemins = [:]
-        volet = .aEnvoyer
         panneau = nil
         lampe = nil
         mot = nil
