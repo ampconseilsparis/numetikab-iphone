@@ -1,3 +1,4 @@
+import Foundation
 import Noyau
 import SwiftUI
 
@@ -204,6 +205,11 @@ struct Courbe: View {
     var avant: Prevision?
     @State private var doigt: Int?
 
+    private struct Mois {
+        let rang: Int
+        let nom: String
+    }
+
     private var bleu: Color { Genre.banque.couleur }
 
     var body: some View {
@@ -247,11 +253,11 @@ struct Courbe: View {
     }
 
     /// Le premier jour, puis chaque début de mois. Un nom trop près du bord ne s'écrit pas.
-    private var mois: [(rang: Int, nom: String)] {
+    private var mois: [Mois] {
         (0...Prevision.jours).compactMap { r in
             let j = prevision.jour(r)
             guard r == 0 || j.jour == 1, r < Prevision.jours - 10 else { return nil }
-            return (r, Jour.nom(duMois: j.mois))
+            return Mois(rang: r, nom: Jour.nom(duMois: j.mois))
         }
     }
 

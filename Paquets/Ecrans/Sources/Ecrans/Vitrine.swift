@@ -1,4 +1,5 @@
 #if DEBUG
+import Foundation
 import Noyau
 import SwiftUI
 
