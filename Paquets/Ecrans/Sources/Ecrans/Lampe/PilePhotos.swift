@@ -26,7 +26,8 @@ struct PilePhotos: View {
                     .padding(.horizontal, 7)
                     .frame(minWidth: 22, minHeight: 22)
                     .background(Color.jaune, in: .capsule)
-                    .position(place.coin)
+                    // En éventail, le dernier papier touche presque le bord : l'étiquette reste entière.
+                    .position(x: min(place.coin.x, g.size.width - 44), y: place.coin.y)
                     .opacity((vise ? f.papier >= f.sur - 3 : f.papier < 5) ? 1 : 0)
                     .zIndex(1_000)
                     .transition(.opacity)
@@ -76,7 +77,7 @@ private struct Place {
     static func tas(_ f: Posable, _ s: CGSize) -> Place {
         let rang = max(0, f.papier - max(0, f.sur - 3))
         return Place(
-            centre: CGPoint(x: 41 + CGFloat(rang) * 37, y: s.height - 66), echelle: 0.2, angle: [0, 6, -6][f.page % 3],
+            centre: CGPoint(x: 39 + CGFloat(rang) * 41, y: s.height - 66), echelle: 0.2, angle: [0, 6, -6][f.page % 3],
             visible: f.papier >= f.sur - 3 && f.page >= f.pages - 3
         )
     }
