@@ -65,16 +65,16 @@ public struct Services {
     /// Ce que sait faire cet iPhone : le visage, le doigt, ou seulement son code.
     public var moyen: Textes.Acces.Moyen
     /// Reconnaît la personne. Faux si elle renonce.
-    public var reconnaitre: () async -> Bool
+    public var reconnaitre: @MainActor () async -> Bool
     /// Ouvre le mail tout prêt. Vrai s'il est parti.
-    public var ecrire: (Courriel) async -> Bool
+    public var ecrire: @MainActor (Courriel) async -> Bool
     /// Pose le rappel de la semaine, avec le nombre de papiers qui manquent.
-    public var rappeler: (Rappel, Int) async -> Void
-    public var copier: (String) -> Void
+    public var rappeler: @MainActor (Rappel, Int) async -> Void
+    public var copier: @MainActor (String) -> Void
 
     public init(
-        moyen: Textes.Acces.Moyen = .visage, reconnaitre: @escaping () async -> Bool, ecrire: @escaping (Courriel) async -> Bool,
-        rappeler: @escaping (Rappel, Int) async -> Void, copier: @escaping (String) -> Void
+        moyen: Textes.Acces.Moyen = .visage, reconnaitre: @escaping @MainActor () async -> Bool, ecrire: @escaping @MainActor (Courriel) async -> Bool,
+        rappeler: @escaping @MainActor (Rappel, Int) async -> Void, copier: @escaping @MainActor (String) -> Void
     ) {
         self.moyen = moyen
         self.reconnaitre = reconnaitre

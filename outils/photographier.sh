@@ -10,6 +10,11 @@ mkdir -p "$dossier"
 xcrun simctl install "$iphone" "$application"
 
 [ $# -gt 0 ] || set -- $(sed -n '/^public enum Vitrine/,/^ *\/\/\/ La porte/ s/^ *case //p' Paquets/Ecrans/Sources/Ecrans/Vitrine.swift | tr -d ,)
+# La toute première ouverture est lente : elle ne compte pas.
+xcrun simctl launch "$iphone" fr.numetikab.client -ecran "$1" > /dev/null
+sleep 8
+xcrun simctl terminate "$iphone" fr.numetikab.client 2> /dev/null || true
+
 for ecran in "$@"; do
   xcrun simctl launch "$iphone" fr.numetikab.client -ecran "$ecran" > /dev/null
   sleep 1.6
