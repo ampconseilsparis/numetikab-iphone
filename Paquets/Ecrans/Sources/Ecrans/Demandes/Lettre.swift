@@ -169,7 +169,7 @@ private final class LecteurPages: PDFView {
         }
         if debut > 0, let document, let p = document.page(at: min(debut, document.pageCount - 1)) { go(to: p) }
         defile = defileur?.observe(\.contentOffset) { [weak self] _, _ in
-            MainActor.assumeIsolated { self?.noter() }
+            Task { @MainActor in self?.noter() }
         }
         Task { [weak self] in self?.noter() }
     }

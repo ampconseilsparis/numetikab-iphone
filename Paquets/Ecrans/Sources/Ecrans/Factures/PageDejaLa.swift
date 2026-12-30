@@ -134,6 +134,7 @@ struct ChampRecherche: View {
                 .texte(16, .regular, .encre)
                 .autocorrectionDisabled()
                 .submitLabel(.search)
+                .accessibilityLabel(invite)
             if !texte.isEmpty {
                 Button { texte = "" } label: {
                     Image(systemName: Icone.effacer.rawValue).foregroundStyle(Color.chevron).frame(width: 36, height: 44)

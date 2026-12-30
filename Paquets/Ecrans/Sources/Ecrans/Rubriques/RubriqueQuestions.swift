@@ -41,6 +41,7 @@ struct RubriqueQuestions: View {
                     .lineLimit(1...4)
                     .focused($ecrit)
                     .submitLabel(.send)
+                    .accessibilityLabel(Textes.Questions.champ)
                     .padding(.horizontal, 17)
                     .padding(.vertical, 14)
                     .frame(minHeight: 56)

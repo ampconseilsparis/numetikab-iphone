@@ -786,7 +786,7 @@ struct GestesTests {
         _ = await ouvrir()
         await source.refuser(.illisible)
         let c = await partager([("Photo.jpg", "un")], par: cabinet)
-        #expect(c.etat == .explique && c.pris == 0 && c.laisses == [Colis.Laisse(nom: "Photo", raison: .illisible)] && gardes.isEmpty && notes.fermetures == 0)
+        #expect(c.etat == .explique && c.pris == 0 && c.laisses == [Colis.Laisse(nom: "Votre photo", raison: .illisible)] && gardes.isEmpty && notes.fermetures == 0)
     }
 
     @Test func partagerQuandLAccesEstFerme() async {

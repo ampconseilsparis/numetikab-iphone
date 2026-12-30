@@ -45,6 +45,7 @@ struct ChampTexte: View {
                 .autocorrectionDisabled(clavier == .emailAddress)
                 .submitLabel(.done)
                 .focused($ici)
+                .accessibilityLabel(nom)
                 .cadre(ici)
                 .onTapGesture { ici = true }
         }

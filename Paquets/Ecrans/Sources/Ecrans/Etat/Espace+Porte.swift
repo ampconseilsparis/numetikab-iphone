@@ -110,6 +110,8 @@ extension Espace {
 
     /// Le cabinet a fermé cet accès : l'application s'efface, et le dit.
     func refermer() {
+        // Dit deux fois, il ne s'efface qu'une.
+        guard porte != .fermee else { return }
         withAnimation(mouvement(.glisse)) {
             oublier()
             porte = .fermee

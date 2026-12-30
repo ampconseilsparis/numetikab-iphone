@@ -37,6 +37,7 @@ private struct PanneauMail: View {
                 .autocorrectionDisabled()
                 .submitLabel(.continue)
                 .focused($ecrit)
+                .accessibilityLabel(Textes.Acces.mail)
                 .onSubmit { Task { await espace.recevoirCode() } }
                 .padding(.horizontal, 17)
                 .frame(minHeight: 58)

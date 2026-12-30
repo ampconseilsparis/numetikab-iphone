@@ -35,7 +35,7 @@ struct ParolesTests {
     @Test func leRelevePlusieursMois() {
         let f = { (n: Nature, mois: [Int]) in Fournisseur(id: "f", nom: "Banque des Lilas", nature: n, ou: "", paiements: mois.map { Paiement(id: "\($0)", jour: Jour.fin(duMois: $0, 2026)) }) }
         let sous = { (f: Fournisseur) in Textes.Factures.resume(f, mois: 12).replacing("\u{a0}", with: " ") }
-        #expect(sous(f(.releve, [11])) == "Banque des Lilas, du 1er au 30 novembre")
+        #expect(sous(f(.releve, [11])) == "Banque des Lilas, tout novembre")
         #expect(sous(f(.releve, [11, 12])) == "Banque des Lilas, novembre et décembre")
         #expect(sous(f(.ticketZ, [10, 11, 12])) == "Depuis octobre" && Textes.Factures.genre(f(.releve, [11, 12])).hasPrefix("2"))
         #expect(net(Paroles.fournisseur(f(.ticketZ, [11, 12]))) == "Il me manque 2 tickets Z.")
