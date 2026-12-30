@@ -6,9 +6,14 @@ let strict: [SwiftSetting] = [.treatAllWarnings(as: .error)]
 let package = Package(
     name: "Noyau",
     platforms: [.iOS(.v26), .macOS(.v26)],
-    products: [.library(name: "Noyau", targets: ["Noyau"])],
+    products: [
+        .library(name: "Noyau", targets: ["Noyau"]),
+        .library(name: "Demonstration", targets: ["Demonstration"]),
+    ],
     targets: [
         .target(name: "Noyau", swiftSettings: strict),
-        .testTarget(name: "NoyauTests", dependencies: ["Noyau"], swiftSettings: strict),
+        .target(name: "Demonstration", dependencies: ["Noyau"], swiftSettings: strict),
+        .testTarget(name: "NoyauTests", dependencies: ["Noyau"], exclude: ["Visages.txt"], swiftSettings: strict),
+        .testTarget(name: "DemonstrationTests", dependencies: ["Demonstration"], swiftSettings: strict),
     ]
 )

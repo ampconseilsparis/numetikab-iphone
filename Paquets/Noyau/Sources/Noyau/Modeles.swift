@@ -265,6 +265,7 @@ public struct Papier: Codable, Hashable, Sendable, Identifiable {
     public var nature: Nature
     public var jour: Jour
     public var montant: Montant?
+    public var tva: Montant?
     public var origine: Origine
     public var sens: Sens
     /// Un mot par étape franchie : l'heure, le jour, ou l'endroit où il est rangé.
@@ -281,6 +282,27 @@ public struct Papier: Codable, Hashable, Sendable, Identifiable {
     public var dit: Parole?
 
     public var etape: Etape { Etape(rawValue: suivi.count) ?? .recue }
+
+    public init(
+        id: String, fournisseur: String, nature: Nature, jour: Jour, montant: Montant? = nil, tva: Montant? = nil, origine: Origine, sens: Sens = .achat,
+        suivi: [Suivi], prevuLe: Jour? = nil, comptee: String? = nil, reglement: String? = nil, reglementNom: String? = nil, etat: String? = nil, dit: Parole? = nil
+    ) {
+        self.id = id
+        self.fournisseur = fournisseur
+        self.nature = nature
+        self.jour = jour
+        self.montant = montant
+        self.tva = tva
+        self.origine = origine
+        self.sens = sens
+        self.suivi = suivi
+        self.prevuLe = prevuLe
+        self.comptee = comptee
+        self.reglement = reglement
+        self.reglementNom = reglementNom
+        self.etat = etat
+        self.dit = dit
+    }
 }
 
 public enum Etape: Int, Codable, Hashable, Sendable, CaseIterable, Comparable {
