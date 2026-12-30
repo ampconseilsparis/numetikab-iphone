@@ -55,7 +55,7 @@ extension Visage {
     }
 
     /// Le moment où un visage animé est complet : c'est l'image fixe quand les mouvements sont coupés.
-    static let pose = 2.6
+    public static let pose = 2.6
 
     /// Les diodes allumées après `temps` secondes.
     public func diodes(temps: Double = pose, regard: Regard = .droit, cligne: Bool = false) -> [Diode] {
