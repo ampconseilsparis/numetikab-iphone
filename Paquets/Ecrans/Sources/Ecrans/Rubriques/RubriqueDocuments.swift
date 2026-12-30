@@ -14,7 +14,7 @@ struct RubriqueDocuments: View {
                 CarteVide(titre: Textes.Papiers.videTitre, texte: Textes.Papiers.vide(espace.collaborateur))
             } else {
                 if !prets.isEmpty {
-                    TitreGroupe(Textes.Papiers.prets).padding(.bottom, -5)
+                    TitreGroupe(Textes.Papiers.prets).padding(.top, 8).padding(.bottom, -5)
                     Lignes(prets) { LigneDocument(espace: espace, document: $0, pret: true) }
                 }
                 if !d.rayons.isEmpty {

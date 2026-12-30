@@ -252,6 +252,7 @@ struct Groupe: Identifiable {
 struct LignePapier: View {
     let papier: Papier
     let ouvrir: () -> Void
+    @Environment(\.dynamicTypeSize) private var taille
 
     var body: some View {
         let fini = papier.etape == .rapprochee && papier.etat == nil
@@ -261,7 +262,7 @@ struct LignePapier: View {
                 DeuxBouts {
                     NomEtSous(nom: papier.fournisseur, sous: Textes.Factures.sousPapier(papier))
                 } droite: {
-                    VStack(alignment: .trailing, spacing: 1) {
+                    VStack(alignment: taille.isAccessibilitySize ? .leading : .trailing, spacing: 1) {
                         if let m = papier.montant { Text(m.complet).texte(16, .semibold, .encre).monospacedDigit() }
                         Text(papier.etat ?? Textes.Envoi.etape(papier.etape, papier.nature)).texte(13.5, .medium, fini ? .vertFonce : .lien)
                             .contentTransition(.opacity)

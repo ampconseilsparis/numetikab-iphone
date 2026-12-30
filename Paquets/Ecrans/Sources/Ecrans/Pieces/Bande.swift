@@ -79,13 +79,12 @@ private struct Dit: View {
     let vite: Bool
 
     var body: some View {
-        Equilibre {
-            Text(Typo.afficher(parole.texte))
-                .accessibilityLabel(parole.texte)
-                .font(.titre(19.5))
-                .tracking(-0.23)
-                .lineSpacing(1)
-                .foregroundStyle(.white)
+        // Un mot trop long pour la place ne se coupe pas : c'est la phrase qui rapetisse.
+        ViewThatFits(in: .horizontal) {
+            phrase(1)
+            phrase(0.9)
+            phrase(0.8)
+            phrase(0.7)
         }
         .frame(maxWidth: .infinity, minHeight: 78, alignment: .leading)
         .id(parole.texte)
@@ -93,6 +92,18 @@ private struct Dit: View {
         .animation(vite ? nil : .timingCurve(0.22, 1, 0.36, 1, duration: 0.4), value: parole.texte)
         .accessibilityAddTraits(.updatesFrequently)
         .onChange(of: parole.texte) { AccessibilityNotification.Announcement(parole.texte).post() }
+    }
+
+    private func phrase(_ echelle: CGFloat) -> some View {
+        let ecrit = Typo.afficher(parole.texte)
+        return Equilibre {
+            ecrire(ecrit, echelle).accessibilityLabel(parole.texte)
+            ecrire(ecrit.replacing(" ", with: "\n"), echelle).hidden()
+        }
+    }
+
+    private func ecrire(_ s: String, _ echelle: CGFloat) -> some View {
+        Text(s).font(.titre(19.5 * echelle)).tracking(-0.23).lineSpacing(1).foregroundStyle(.white)
     }
 }
 

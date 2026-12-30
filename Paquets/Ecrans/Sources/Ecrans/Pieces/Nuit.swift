@@ -49,19 +49,24 @@ private nonisolated struct FormeFaisceau: Shape {
 nonisolated struct Equilibre: Layout {
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         guard let texte = subviews.first else { return .zero }
-        return texte.sizeThatFits(ProposedViewSize(width: largeur(texte, proposal.width), height: nil))
+        return texte.sizeThatFits(ProposedViewSize(width: largeur(texte, proposal.width, mot: mot(subviews)), height: nil))
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         guard let texte = subviews.first else { return }
-        texte.place(at: bounds.origin, proposal: ProposedViewSize(width: largeur(texte, bounds.width), height: bounds.height))
+        texte.place(at: bounds.origin, proposal: ProposedViewSize(width: largeur(texte, bounds.width, mot: mot(subviews)), height: bounds.height))
+        subviews.dropFirst().first?.place(at: bounds.origin, proposal: .unspecified)
     }
 
-    /// La plus petite largeur qui ne demande pas une ligne de plus.
-    private func largeur(_ texte: LayoutSubview, _ offerte: CGFloat?) -> CGFloat? {
-        guard let offerte, offerte.isFinite, offerte > 0 else { return offerte }
+    /// La place du plus long mot. La même phrase, un mot par ligne, est posée cachée derrière la première.
+    private func mot(_ subviews: Subviews) -> CGFloat { (subviews.dropFirst().first?.sizeThatFits(.unspecified).width ?? 0).rounded(.up) }
+
+    /// La plus petite largeur qui ne demande pas une ligne de plus, et ne coupe aucun mot. Sans largeur offerte, celle du plus long mot.
+    private func largeur(_ texte: LayoutSubview, _ offerte: CGFloat?, mot: CGFloat) -> CGFloat? {
+        guard let offerte else { return mot > 0 ? mot : nil }
+        guard offerte.isFinite, offerte > mot else { return offerte }
         let haut = texte.sizeThatFits(ProposedViewSize(width: offerte, height: nil)).height
-        var petit = offerte * 0.45, grand = offerte
+        var petit = max(offerte * 0.45, mot), grand = offerte
         for _ in 0..<7 {
             let milieu = (petit + grand) / 2
             if texte.sizeThatFits(ProposedViewSize(width: milieu, height: nil)).height > haut + 0.5 { petit = milieu } else { grand = milieu }

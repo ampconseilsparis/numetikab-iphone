@@ -99,7 +99,7 @@ private struct BulleMessage: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(sait ? Typo.afficher(message.texte) : Textes.Questions.parti(collaborateur)).texte(16, .semibold, .encre)
                     if let d = message.detail { Text(Typo.afficher(d)).texte(16, .regular, .encreDouce).lineSpacing(3) }
-                    if let s = sait ? message.source : Textes.Questions.ici { Text(s).texte(13.5, .regular, .gris) }
+                    if let s = sait ? message.source : Textes.Questions.ici { Text(Typo.afficher(s)).texte(13.5, .regular, .gris) }
                 }
                 .padding(.horizontal, 16)
                 .padding(.vertical, 12)

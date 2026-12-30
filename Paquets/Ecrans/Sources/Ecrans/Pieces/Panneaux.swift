@@ -26,7 +26,7 @@ struct PanneauBas<Contenu: View, Boutons: View>: View {
                         LinearGradient(colors: [.white.opacity(0), .white], startPoint: .top, endPoint: .bottom).frame(height: 14).allowsHitTesting(false)
                     }
             }
-            VStack(spacing: 2) { boutons }.padding(.horizontal, 16).padding(.top, 6).padding(.bottom, 10)
+            Entier { VStack(spacing: 2) { boutons }.padding(.horizontal, 16).padding(.top, 6).padding(.bottom, 10) }
         }
         .frame(maxWidth: .infinity)
         .background {
@@ -46,12 +46,14 @@ struct PanneauBas<Contenu: View, Boutons: View>: View {
     }
 
     private func interieur(serre: Bool) -> some View {
-        VStack(alignment: .leading, spacing: 0) { contenu }
-            .padding(.horizontal, 20)
-            .padding(.top, serre ? 16 : 22)
-            .padding(.bottom, serre ? 4 : 8)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .environment(\.serre, serre)
+        Entier {
+            VStack(alignment: .leading, spacing: 0) { contenu }
+                .padding(.horizontal, 20)
+                .padding(.top, serre ? 16 : 22)
+                .padding(.bottom, serre ? 4 : 8)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .environment(\.serre, serre)
     }
 
     private var glisser: some Gesture {
@@ -61,6 +63,18 @@ struct PanneauBas<Contenu: View, Boutons: View>: View {
                 if g.predictedEndTranslation.height > 160 { fermer?() }
                 withAnimation(.bref) { tire = 0 }
             }
+    }
+}
+
+/// Une hauteur ronde. Sans elle, ce qui tient tout juste à la mesure ne tient plus au dessin.
+private nonisolated struct Entier: Layout {
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard let t = subviews.first?.sizeThatFits(proposal) else { return .zero }
+        return CGSize(width: t.width, height: t.height.rounded(.up))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
     }
 }
 
@@ -92,13 +106,19 @@ struct CoteACote<Boutons: View>: View {
     }
 }
 
-/// Le bas d'une page : les boutons restent sous le pouce, la liste passe dessous.
+/// Le bas d'une page : les boutons restent sous le pouce, la liste s'efface derrière eux.
 extension View {
     func bas(@ViewBuilder _ boutons: () -> some View) -> some View {
-        safeAreaBar(edge: .bottom, spacing: 0) {
+        safeAreaInset(edge: .bottom, spacing: 0) {
             boutons().padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 10)
+                .background {
+                    VStack(spacing: 0) {
+                        LinearGradient(colors: [.fond.opacity(0), .fond], startPoint: .top, endPoint: .bottom).frame(height: 22)
+                        Color.fond
+                    }
+                    .padding(.top, -14)
+                    .ignoresSafeArea(edges: .bottom)
+                }
         }
-        // La liste s'estompe sous les boutons, sans trait, sur tous les iOS.
-        .scrollEdgeEffectStyle(.soft, for: .bottom)
     }
 }

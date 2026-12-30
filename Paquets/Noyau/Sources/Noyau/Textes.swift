@@ -18,10 +18,9 @@ func t(_ texte: String) -> String {
 
 /// Vrai si un nombre commence ici et finit la phrase : « J'en vois 4, ».
 private func finit(_ c: [Character], _ debut: Int) -> Bool {
-    let apres = c[debut...].drop { $0.isNumber }
-    guard apres.startIndex > debut else { return false }
-    guard let signe = apres.first else { return true }
-    return ",.;:!?".contains(signe) && apres.dropFirst().first?.isNumber != true
+    var fin = debut
+    while fin < c.count, c[fin].isNumber || (fin > debut && c[fin] == "," && fin + 1 < c.count && c[fin + 1].isNumber) { fin += 1 }
+    return fin > debut && (fin == c.count || ",.;:!?".contains(c[fin]))
 }
 
 public enum Textes {
