@@ -433,6 +433,11 @@ public struct Conversation: Codable, Hashable, Sendable {
     public var messages: [Message]
     /// Des questions toutes prêtes, à toucher.
     public var idees: [String]
+
+    public init(messages: [Message] = [], idees: [String] = []) {
+        self.messages = messages
+        self.idees = idees
+    }
 }
 
 public struct Message: Codable, Hashable, Sendable, Identifiable {

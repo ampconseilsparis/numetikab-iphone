@@ -2,29 +2,35 @@ import Noyau
 import Testing
 
 @Suite struct DeclicTests {
+    /// Combien de papiers sont nets, et à quelle seconde.
+    private func regard(premier: Bool) -> (Int, Double) -> Bool {
+        var d = DeclicSeul(premier: premier)
+        return { d.voir($0, a: $1) }
+    }
+
     @Test func laPremierePhotoPartDesQueLePapierEstNet() {
-        var d = DeclicSeul(premier: true)
-        #expect(!d.voir(0, a: 0))
-        #expect(d.voir(1, a: 0.3))
+        let voir = regard(premier: true)
+        #expect(!voir(0, 0))
+        #expect(voir(1, 0.3))
     }
 
     @Test func leMemePapierNeSePrendPasDeuxFois() {
-        var d = DeclicSeul(premier: false)
-        #expect(!d.voir(0, a: 10))
-        #expect(!d.voir(1, a: 10.3))
+        let voir = regard(premier: false)
+        #expect(!voir(0, 10))
+        #expect(!voir(1, 10.3))
         // La main tremble : c'est toujours lui.
-        #expect(!d.voir(0, a: 11))
-        #expect(!d.voir(1, a: 11.4))
+        #expect(!voir(0, 11))
+        #expect(!voir(1, 11.4))
         // Il a changé de papier.
-        #expect(!d.voir(0, a: 13))
-        #expect(d.voir(1, a: 13.8))
+        #expect(!voir(0, 13))
+        #expect(voir(1, 13.8))
     }
 
     @Test func leCompteReprendSurLeMemePapierTantQuIlNEstPasPris() {
-        var d = DeclicSeul(premier: true)
-        #expect(d.voir(1, a: 1))
-        #expect(!d.voir(0, a: 1.2))
-        #expect(d.voir(1, a: 1.5))
+        let voir = regard(premier: true)
+        #expect(voir(1, 1))
+        #expect(!voir(0, 1.2))
+        #expect(voir(1, 1.5))
     }
 
     @Test func laMemePageDeuxFois() {

@@ -132,7 +132,7 @@ public actor SourceCabinet: Source {
 
     public func manque() async throws -> Manque { Manque(societe: try await ici()) }
     public func papiers() -> [Papier] { [] }
-    public func conversation() -> Conversation { Conversation(messages: [], idees: []) }
+    public func conversation() -> Conversation { Conversation() }
     public func deposer(_ envoi: Envoi.ID, _ depot: Depot) throws -> Recu { throw Panne.pasEncore }
     public func suivre(_ papier: Papier.ID) -> AsyncStream<Papier> { AsyncStream { $0.finish() } }
     public func nouvelles() -> AsyncStream<Manque> { AsyncStream { $0.finish() } }
