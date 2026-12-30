@@ -123,7 +123,7 @@ struct GestionTests {
         #expect(!p.avecVentes && p.soldes.last == 8_420 - 214 - 1_210 - 1_850 && p.auPlusBas.solde == p.solde(Prevision.jours))
         #expect(net(Paroles.idee(p).texte) == "Sans compter vos ventes, il resterait 5 146 €.")
         #expect(net(Paroles.idee(Prevision(a, aujourdhui: le, avec: Idee(.acheter))).texte) == "Sans compter vos ventes, il manquerait 4 654 €.")
-        #expect(Textes.Argent.estimation(ventes: false).contains("sans compter vos ventes"))
+        #expect(Textes.Argent.estimation(p).contains("sans compter vos ventes") && !Textes.Argent.estimation(p).contains("TVA"))
         let lot = try #require(vrai.lots.first)
         #expect(net(Paroles.lot(lot).texte) == "1 papier sur 3 est déjà prêt.")
     }
@@ -139,6 +139,28 @@ struct GestionTests {
         let vrai: Gestion = try Exemples.lire("contrat-v1/argent.json"), creances = try #require(vrai.argent).aEncaisser
         let corps = creances.map { net(Textes.Argent.corpsRelance($0, aujourdhui: le, signature: "Nadia Ferrand, Pizza Soleil")) }
         #expect(corps[0].contains("« Buffet des vœux », de 640,00 €") && corps[0].contains("Elle était à payer avant le 8 janvier 2027.") && corps[0].hasSuffix("Pizza Soleil"))
-        #expect(corps[1].contains("Elle est à payer avant le 4 février 2027."))
+        #expect(corps[2].contains("Elle est à payer avant le 4 février 2027."))
+        // Trois factures chez le même client : un seul mail, qui les cite, et le total juste.
+        #expect(corps[1].contains("Goûter de Noël, 410,00 €, à payer avant le 20 décembre 2026\nRepas du personnel, 350,00 €, à payer avant le 15 janvier 2027\nLes autres, 200,00 €"))
+        #expect(corps[1].contains("Cela fait 960,00 € en tout.") && !corps[1].contains("«"))
+    }
+
+    /// On sait qu'il paie la TVA, pas encore combien : rien ne fait croire que tout est compté.
+    @Test func quandLaTVAEstInconnue() throws {
+        var a = try #require(g.argent)
+        let avant = Prevision(a, aujourdhui: le)
+        #expect(Paroles.idee(avant).texte == "Oui, vous pouvez." && !Paroles.aVous(a, le).texte.contains("TVA"))
+        a.sansTva = true
+        let p = Prevision(a, aujourdhui: le)
+        #expect(!p.avecTVA && p.soldes == avant.soldes && Textes.Argent.estimation(p).contains("La TVA à payer"))
+        #expect(net(Paroles.aVous(a, le).texte).hasSuffix("sont à vous, moins la TVA à payer.") && net(Paroles.idee(p).texte) == "Oui, si vous gardez de quoi payer la TVA.")
+    }
+
+    /// Son adresse, tapée une fois, ne se redemande plus.
+    @Test func lAdresseSeRetient() throws {
+        var vrai: Gestion = try Exemples.lire("contrat-v1/argent.json")
+        let f = FactureFaite(id: "f", client: Client(nom: "École des Tilleuls", mail: "ecole@exemple.fr"), objet: "Goûter", montant: Montant(euros: 90), taux: 100, avant: le)
+        vrai.appliquer(Reponse(societe: vrai.societe, quoi: .facture(f), le: Moment(jour: le, heure: 9, minute: 0)))
+        #expect(vrai.argent?.clients.map(\.mail) == ["comptabilite@exemple.fr", "ecole@exemple.fr"])
     }
 }

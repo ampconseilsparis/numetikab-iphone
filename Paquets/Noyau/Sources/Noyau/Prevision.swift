@@ -9,10 +9,13 @@ public struct Prevision: Hashable, Sendable {
     public let soldes: [Double]
     /// Faux quand on ne connaît pas ses ventes habituelles : la courbe ne montre que ce qui part.
     public let avecVentes: Bool
+    /// Faux quand la TVA à payer n'est pas connue : elle n'est pas dans la courbe.
+    public let avecTVA: Bool
 
     public init(_ a: Argent, aujourdhui: Jour, avec idee: Idee? = nil) {
         self.aujourdhui = aujourdhui
         avecVentes = !a.rythme.isEmpty && a.semaine.count == 7
+        avecTVA = a.sansTva != true
         var sorties = Array(repeating: 0.0, count: Self.jours + 1)
         for e in a.aPayer + a.ensuite {
             let d = e.jour.depuis(aujourdhui)

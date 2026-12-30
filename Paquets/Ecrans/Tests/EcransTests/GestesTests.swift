@@ -48,7 +48,10 @@ struct GestesTests {
         e.facture.nouveau = true
         e.facture.nom = "Studio Neuf "
         e.facture.mail = "bonjour"
-        #expect(e.facturePrete == nil)
+        #expect(e.facturePrete == nil && e.mailIncomplet)
+        // Sans adresse, elle peut partir : le cabinet la demandera.
+        e.facture.mail = " "
+        #expect(e.facturePrete != nil && e.facturePrete?.client.mail == nil && !e.mailIncomplet)
         e.facture.mail = "bonjour@exemple.fr"
         e.envoyerFacture()
         // Demandée, pas encore faite : personne ne la doit.

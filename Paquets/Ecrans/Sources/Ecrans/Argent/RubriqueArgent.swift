@@ -16,13 +16,13 @@ struct RubriqueArgent: View {
                         TitreCarte(Textes.Argent.aEncaisser, a.aEncaisser.map(\.montant).reduce(.zero, +), couleur: Color(0x178A5B))
                         ForEach(a.aEncaisser) { c in
                             Trait()
-                            LigneCreance(creance: c) { Task { await espace.relancer(c) } }
+                            LigneCreance(creance: c, aujourdhui: espace.aujourdhui) { Task { await espace.relancer(c) } }
                         }
                     }
                 }
                 if let demandees = a.factures, !demandees.isEmpty { CarteDemandees(factures: demandees, collaborateur: espace.collaborateur) }
                 if a.aPayer.isEmpty {
-                    CarteVide(titre: Textes.Argent.aPayer, texte: Textes.Argent.rienAPayer)
+                    CarteVide(titre: Textes.Argent.aPayer, texte: a.sansTva == true ? Textes.Argent.sansTVA : Textes.Argent.rienAPayer)
                 } else {
                     CarteAPayer(argent: a, aujourdhui: espace.aujourdhui)
                 }
@@ -129,11 +129,14 @@ private struct CarteDoublon: View {
 
 private struct LigneCreance: View {
     let creance: Creance
+    let aujourdhui: Jour
     let relancer: () -> Void
+    @State private var ouverte = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            LigneGenre(genre: .vente, nom: creance.client, sous: creance.objet + ", " + Textes.Argent.avant(creance.avant), ouvrir: nil, droite: { Somme(montant: creance.montant) })
+            LigneGenre(genre: .vente, nom: creance.client, sous: creance.objet + ", " + Textes.Argent.avant(creance.avant, aujourdhui: aujourdhui), ouvrir: nil, droite: { Somme(montant: creance.montant) })
+            if let factures = creance.factures, factures.count > 1 { detail(factures) }
             Group {
                 if creance.relance == true {
                     Label(Textes.Argent.relance, systemImage: Icone.coche.rawValue).texte(14.5, .semibold, .vertFonce).frame(minHeight: 40)
@@ -145,6 +148,21 @@ private struct LigneCreance: View {
             .padding(.top, -8)
             .padding(.bottom, 4)
         }
+    }
+
+    /// Un client qui doit plusieurs factures n'a qu'une ligne : elles se lisent dessous.
+    private func detail(_ factures: [FactureDue]) -> some View {
+        let reste = creance.montant.centimes - factures.map(\.montant.centimes).reduce(0, +)
+        return VStack(alignment: .leading, spacing: 0) {
+            if ouverte {
+                ForEach(Array(factures.enumerated()), id: \.offset) { _, f in LigneDetail(nom: f.objet, valeur: f.montant.rond) }
+                if reste > 0 { LigneDetail(nom: Textes.Argent.lesAutres, valeur: Montant(centimes: reste).rond) }
+            }
+            Button(ouverte ? Textes.Argent.cacherFactures : Textes.Argent.voirFactures) { withAnimation(.bref) { ouverte.toggle() } }.buttonStyle(BoutonLien())
+        }
+        .padding(.leading, 70)
+        .padding(.trailing, 15)
+        .padding(.top, -8)
     }
 }
 
@@ -201,6 +219,10 @@ private struct CarteAPayer: View {
                     .accessibilityElement(children: .combine)
                     if let lignes = e.calcul { calcul(e, lignes) }
                 }
+            }
+            if argent.sansTva == true {
+                Trait()
+                Text(Textes.Argent.sansTVA).texte(14.5, .regular, .encreDouce).padding(.horizontal, 16).padding(.vertical, 12)
             }
         }
     }

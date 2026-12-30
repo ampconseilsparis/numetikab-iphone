@@ -4,6 +4,7 @@ extension Paroles {
         let m = a.aVous(aujourdhui)
         guard m > .zero else { return Parole(t("Attention, tout votre compte est déjà promis."), .desole) }
         // Ce qui va partir est en partie estimé : ce qui reste l'est aussi.
+        if a.sansTva == true { return Parole(t("Environ \(m.rond) sont à vous, moins la TVA à payer."), .somme(m.arrondi)) }
         return Parole(t("Sur votre compte, environ \(m.rond) sont à vous."), .somme(m.arrondi))
     }
     public static let argentVide = Parole(t("Votre compte arrive bientôt ici."), .page)
@@ -21,7 +22,7 @@ extension Paroles {
             return Parole(t("Il manquerait \(manque.rond) le \(p.jour(rang).long)."), .somme(manque.arrondi))
         }
         guard bas.centimes >= 200_000 else { return Parole(t("Oui, mais ce serait juste : \(bas.rond) au plus bas."), .somme(bas.arrondi)) }
-        return Parole(t("Oui, vous pouvez."), .content)
+        return Parole(t(p.avecTVA ? "Oui, vous pouvez." : "Oui, si vous gardez de quoi payer la TVA."), .content)
     }
     public static func leMois(_ b: BilanDuMois) -> Parole {
         guard let reste = b.parts.first(where: { $0.reste == true }) else { return Parole(t("Voilà où est allé votre argent.")) }

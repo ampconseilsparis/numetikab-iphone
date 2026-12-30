@@ -4,8 +4,10 @@ import SwiftUI
 
 /// Entrer, et fermer son accès.
 extension Espace {
-    var mailValable: Bool {
-        let bouts = mail.trimmingCharacters(in: .whitespaces).split(separator: "@", omittingEmptySubsequences: false)
+    var mailValable: Bool { Self.estAdresse(mail) }
+
+    static func estAdresse(_ texte: String) -> Bool {
+        let bouts = texte.trimmingCharacters(in: .whitespacesAndNewlines).split(separator: "@", omittingEmptySubsequences: false)
         return bouts.count == 2 && !bouts[0].isEmpty && bouts[1].contains(".") && !bouts[1].hasPrefix(".") && !bouts[1].hasSuffix(".")
     }
 

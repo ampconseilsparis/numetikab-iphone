@@ -187,6 +187,24 @@ struct VraiClientTests {
         #expect(notes.mails.map(\.a) == ["Studio Mirabelle", "Studio Mirabelle", "comptabilite@exemple.fr"])
     }
 
+    /// Un client dont personne n'a l'adresse : on la lui demande, sans l'y obliger.
+    @Test func facturerUnClientSansAdresse() async throws {
+        let e = try await ouvrir()
+        e.facture.objet = "Goûter"
+        e.facture.montant = Montant(euros: 90)
+        e.facture.client = "Mairie de Valbourg"
+        #expect(!e.clientSansMail && e.facturePrete?.client.mail == "comptabilite@exemple.fr")
+        e.facture.client = "École des Tilleuls"
+        #expect(e.clientSansMail && e.facturePrete != nil)
+        e.facture.mail = "ecole@"
+        #expect(e.mailIncomplet && e.facturePrete == nil)
+        e.facture.mail = "ecole@exemple.fr"
+        #expect(e.facturePrete?.client == Client(nom: "École des Tilleuls", mail: "ecole@exemple.fr"))
+        // Repassé à un client connu, ce qu'il a tapé pour l'autre ne sert plus.
+        e.facture.client = "Mairie de Valbourg"
+        #expect(e.facturePrete?.client.mail == "comptabilite@exemple.fr" && !e.mailIncomplet)
+    }
+
     /// Le cabinet ne connaît pas la distance : il l'écrit.
     @Test func sesKilometres() async throws {
         let e = try await ouvrir()

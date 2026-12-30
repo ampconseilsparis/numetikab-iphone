@@ -576,13 +576,13 @@ public enum Textes {
             t(p.nombre > 0 ? "Ensuite viendra \(p.annee), avec \(Textes.nombre(p.nombre, "facture", "factures")) à retrouver." : "Ensuite viendra \(p.annee).")
         }
 
-        /// « 12 mois, un seul relevé », « 28 factures, un seul fichier »
+        /// « 12 mois, un seul relevé », « 28 factures à télécharger »
         public static func resume(_ g: Geste) -> String {
             switch (g.piece, g.genre) {
             case (.releve, _): t("\(g.nombre) mois, un seul relevé")
             case (.echeancier, _): t("\(g.nombre) mois, l’échéancier suffit")
             case (.chiffres, _): t("Deux chiffres à donner")
-            case (_, .fichier): t("\(Textes.nombre(g.manquent, "facture", "factures")), un seul fichier")
+            case (_, .fichier): t("\(Textes.nombre(g.manquent, "facture", "factures")) à télécharger")
             case (_, _) where g.nombre > 1: t("\(Textes.nombre(g.manquent, "facture", "factures")), un seul mail")
             default: g.jour.map { t("Facture du \($0.long)") } ?? "Une facture"
             }

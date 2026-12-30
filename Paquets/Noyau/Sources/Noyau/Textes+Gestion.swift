@@ -52,17 +52,34 @@ extension Textes {
             case .embaucher: t("Est-ce que je peux embaucher quelqu’un à \(m) net par mois ?")
             }
         }
-        public static func estimation(ventes: Bool) -> String { t(ventes ? "C’est une estimation, avec vos ventes habituelles." : "C’est une estimation, sans compter vos ventes.") }
+        public static func estimation(_ p: Prevision) -> String {
+            let ventes = p.avecVentes ? "C’est une estimation, avec vos ventes habituelles." : "C’est une estimation, sans compter vos ventes."
+            return t(p.avecTVA ? ventes : ventes + " La TVA à payer n’y est pas.")
+        }
 
         public static let aEncaisser = "À encaisser"
         public static let aPayer = "À payer"
         public static let rienAPayer = t("Rien de connu pour le mois qui vient.")
-        public static func avant(_ j: Jour) -> String { t("avant le \(j.long)") }
+        public static let sansTVA = t("Votre TVA n’est pas comptée ici : son montant n’est pas encore connu.")
+        /// « avant le 4 février », puis « à payer depuis le 8 janvier » une fois le jour passé.
+        public static func avant(_ j: Jour, aujourdhui: Jour) -> String { t(j < aujourdhui ? "à payer depuis le \(j.long)" : "avant le \(j.long)") }
+        public static let voirFactures = "Voir les factures"
+        public static let cacherFactures = "Cacher les factures"
+        /// La liste s'arrête à trente : le total compte tout.
+        public static let lesAutres = "Les autres"
         public static let relancer = "Relancer"
         public static let relance = "Relancé"
         /// Le mail que le client envoie lui-même à celui qui lui doit de l'argent.
         public static func objetRelance(_ c: Creance) -> String { t("Rappel : \(c.objet)") }
         public static func corpsRelance(_ c: Creance, aujourdhui: Jour, signature: String) -> String {
+            if let factures = c.factures, factures.count > 1 {
+                let reste = c.montant.centimes - factures.map(\.montant.centimes).reduce(0, +)
+                let lignes = factures.map { t("\($0.objet), \($0.montant.complet), à payer avant le \($0.avant.complet)") } + (reste > 0 ? [t("\(lesAutres), \(Montant(centimes: reste).complet)")] : [])
+                return [
+                    Bilan.bonjourMail, t("Sauf erreur de ma part, ces factures ne sont pas encore payées :"), lignes.joined(separator: "\n"),
+                    t("Cela fait \(c.montant.complet) en tout. Pouvez-vous me dire quand vous pensez les régler ?"), signature,
+                ].joined(separator: "\n\n")
+            }
             let quand = c.avant < aujourdhui ? "Elle était à payer" : "Elle est à payer"
             return [
                 Bilan.bonjourMail, t("Sauf erreur de ma part, la facture « \(c.objet) », de \(c.montant.complet), n’est pas encore payée. \(quand) avant le \(c.avant.complet)."),
@@ -96,8 +113,10 @@ extension Textes {
         public static let nouvelleFacture = "Nouvelle facture"
         public static let client = "Client"
         public static let nouveauClient = "Nouveau"
+        public static func autresClients(_ n: Int) -> String { t("Voir les \(n) autres") }
         public static let nomDuClient = "Son nom"
-        public static let mailDuClient = "Son adresse mail"
+        public static let mailDuClient = t("Son adresse mail, si vous l’avez")
+        public static let mailIncomplet = t("Cette adresse n’est pas complète.")
         public static let objetFacture = "Ce que vous avez vendu"
         public static let montantTTC = t("Montant à payer, TVA comprise")
         public static let tauxTVA = "TVA"

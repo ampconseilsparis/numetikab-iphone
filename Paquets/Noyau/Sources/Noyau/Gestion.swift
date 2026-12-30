@@ -28,6 +28,8 @@ public struct Argent: Codable, Hashable, Sendable {
     public var aPayer: [Echeance]
     /// Ce qui partira plus tard, sans être encore une vraie ligne : il ne sert qu'à la courbe.
     public var ensuite: [Echeance]
+    /// La société paie la TVA, mais on ne sait pas encore combien : elle n'est pas dans ce qui part.
+    public var sansTva: Bool?
     public var aEncaisser: [Creance]
     /// Ce que rapporte d'habitude une journée, selon le mois, et la part de chaque jour, du dimanche au samedi. Vides quand on ne le sait pas.
     public var rythme: [Rythme]
@@ -71,16 +73,27 @@ public struct LigneCalcul: Codable, Hashable, Sendable {
     public var montant: Montant
 }
 
+/// Une des factures qu'un même client doit.
+public struct FactureDue: Codable, Hashable, Sendable {
+    public var objet: String
+    public var montant: Montant
+    public var avant: Jour
+}
+
+/// Ce qu'un client doit : une seule ligne, même pour plusieurs factures.
 public struct Creance: Codable, Hashable, Sendable, Identifiable {
-    private enum CodingKeys: String, CodingKey { case id, client, mail, objet, montant, avant, relance }
+    private enum CodingKeys: String, CodingKey { case id, client, mail, objet, montant, avant, relance, factures }
 
     public var id: String
     public var client: String
     public var mail: String?
     public var objet: String
     public var montant: Montant
+    /// Pour plusieurs factures, le jour de la plus ancienne.
     public var avant: Jour
     public var relance: Bool?
+    /// Leur détail, quand il y en a plusieurs. Les plus anciennes seulement, s'il y en a beaucoup.
+    public var factures: [FactureDue]?
 }
 
 extension Creance {
@@ -92,6 +105,7 @@ extension Creance {
         objet = try c.decode(String.self, forKey: .objet)
         montant = try c.decode(Montant.self, forKey: .montant)
         avant = try c.decode(Jour.self, forKey: .avant)
+        factures = try c.decodeIfPresent([FactureDue].self, forKey: .factures)
         // Le cabinet écrit quand il a été relancé. Ce que l'iPhone gardait n'est qu'un oui.
         if let oui = try? c.decodeIfPresent(Bool.self, forKey: .relance) {
             relance = oui
@@ -145,10 +159,11 @@ public struct Hausse: Codable, Hashable, Sendable, Identifiable {
 
 public struct Client: Codable, Hashable, Sendable, Identifiable {
     public var nom: String
-    public var mail: String
+    /// Vide tant que personne ne l'a donnée : la comptabilité ne la connaît pas.
+    public var mail: String?
     public var id: String { nom }
 
-    public init(nom: String, mail: String) {
+    public init(nom: String, mail: String? = nil) {
         self.nom = nom
         self.mail = mail
     }
@@ -327,7 +342,11 @@ extension Gestion {
         case .facture(let f):
             guard let deja = argent.map({ $0.factures ?? [] }), !deja.contains(where: { $0.id == f.id }) else { return }
             argent?.factures = [FactureDemandee(id: f.id, client: f.client.nom, objet: f.objet, montant: f.montant, etat: .demandee, le: r.le.jour)] + deja
-            if argent?.clients.contains(where: { $0.nom == f.client.nom }) == false { argent?.clients.append(f.client) }
+            if let i = argent?.clients.firstIndex(where: { $0.nom == f.client.nom }) {
+                if let mail = f.client.mail { argent?.clients[i].mail = mail }
+            } else {
+                argent?.clients.append(f.client)
+            }
         case .avance(let a):
             if argent?.avances.contains(where: { $0.id == a.id }) == false { argent?.avances.append(a) }
         case .rembourse(let ids):

@@ -18,11 +18,22 @@
     "ensuite": [ { "id": "loyer-2027-03", "jour": "2027-03-01", "nom": "Loyer", "sous": "", "montant": 185000 } ],
     "a_encaisser": [
       { "id": "mairie", "client": "Mairie de Valbourg", "mail": "comptabilite@exemple.fr", "objet": "Buffet des vœux", "montant": 64000, "avant": "2027-01-08", "relance": "2027-01-11T10:05" },
+      {
+        "id": "ecole",
+        "client": "École des Tilleuls",
+        "objet": "3 factures",
+        "montant": 96000,
+        "avant": "2026-12-20",
+        "factures": [
+          { "objet": "Goûter de Noël", "montant": 41000, "avant": "2026-12-20" },
+          { "objet": "Repas du personnel", "montant": 35000, "avant": "2027-01-15" }
+        ]
+      },
       { "id": "studio", "client": "Studio Mirabelle", "objet": "Plateaux du 5 janvier", "montant": 18600, "avant": "2027-02-04" }
     ],
     "rythme": [],
     "semaine": [],
-    "clients": [ { "nom": "Mairie de Valbourg", "mail": "comptabilite@exemple.fr" } ],
+    "clients": [ { "nom": "Mairie de Valbourg", "mail": "comptabilite@exemple.fr" }, { "nom": "École des Tilleuls" } ],
     "factures": [
       { "id": "f2", "client": "Studio Mirabelle", "objet": "Buffet de printemps", "montant": 33000, "etat": "demandee", "le": "2027-01-12" },
       { "id": "f1", "client": "Mairie de Valbourg", "objet": "Buffet des vœux", "montant": 64000, "etat": "faite", "le": "2026-12-14" }

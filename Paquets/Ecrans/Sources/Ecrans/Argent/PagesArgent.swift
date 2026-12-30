@@ -27,7 +27,7 @@ struct PageEtSi: View {
                         Text(Textes.Argent.detail(i)).texte(14.5, .regular, .encreDouce)
                         let avant = Prevision(a, aujourdhui: espace.aujourdhui)
                         Courbe(prevision: Prevision(a, aujourdhui: espace.aujourdhui, avec: i), avant: avant)
-                        Text(Textes.Argent.estimation(ventes: avant.avecVentes)).texte(13.5, .regular, .gris)
+                        Text(Textes.Argent.estimation(avant)).texte(13.5, .regular, .gris)
                     }
                     .padding(16)
                 }
@@ -106,27 +106,32 @@ private struct Barre: View {
 /// Une facture en quatre réponses.
 struct PageFacture: View {
     @Bindable var espace: Espace
+    @State private var tous = false
 
     var body: some View {
-        let clients = espace.argent?.clients ?? []
+        let clients = espace.argent?.clients ?? [], montres = tous || clients.count <= 6 ? clients : Array(clients.prefix(5))
         Feuille {
             EnTetePage(titre: Textes.Argent.nouvelleFacture, genre: .vente) { espace.revenir() }
             Carte {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(Textes.Argent.client).texte(15, .semibold, .encreDouce)
-                    ForEach(clients) { c in
+                    ForEach(montres) { c in
                         Rond(texte: c.nom, coche: !espace.facture.nouveau && espace.facture.client == c.id) {
                             espace.facture.client = c.id
                             espace.facture.nouveau = false
                         }
                     }
+                    if montres.count < clients.count {
+                        Button(Textes.Argent.autresClients(clients.count - montres.count)) { withAnimation(.bref) { tous = true } }.buttonStyle(BoutonLien())
+                    }
                     if !clients.isEmpty {
                         Rond(texte: Textes.Argent.nouveauClient, coche: espace.facture.nouveau) { withAnimation(.bref) { espace.facture.nouveau = true } }
                     }
-                    if espace.clientNouveau {
-                        VStack(spacing: 12) {
-                            ChampTexte(nom: Textes.Argent.nomDuClient, texte: $espace.facture.nom)
+                    if espace.clientNouveau || espace.clientSansMail {
+                        VStack(alignment: .leading, spacing: 12) {
+                            if espace.clientNouveau { ChampTexte(nom: Textes.Argent.nomDuClient, texte: $espace.facture.nom) }
                             ChampTexte(nom: Textes.Argent.mailDuClient, texte: $espace.facture.mail, clavier: .emailAddress)
+                            if espace.mailIncomplet { Text(Textes.Argent.mailIncomplet).texte(13.5, .medium, .ambreFonce) }
                         }
                         .padding(.top, 6)
                     }

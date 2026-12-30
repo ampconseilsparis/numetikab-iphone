@@ -80,12 +80,19 @@ extension Espace {
     /// Sans client connu, il écrit le premier.
     var clientNouveau: Bool { facture.nouveau || argent?.clients.isEmpty != false }
 
+    private var clientConnu: Client? { clientNouveau ? nil : argent?.clients.first { $0.nom == facture.client } }
+    /// La comptabilité ne connaît pas toujours l'adresse d'un client : il peut la donner, une seule fois.
+    var clientSansMail: Bool { clientConnu.map { $0.mail == nil } ?? false }
+    /// Ce qu'il a tapé ne peut pas être une adresse. Vide, elle l'est : le cabinet la demandera.
+    var mailIncomplet: Bool { (clientNouveau || clientSansMail) && !facture.mail.allSatisfy(\.isWhitespace) && !Self.estAdresse(facture.mail) }
+
     /// La facture, dès qu'elle est complète.
     var facturePrete: FactureFaite? {
-        let b = facture, connu = argent?.clients.first { $0.nom == b.client }
+        let b = facture
         let propre = { (s: String) in s.trimmingCharacters(in: .whitespacesAndNewlines) }
-        let qui = clientNouveau ? Client(nom: propre(b.nom), mail: propre(b.mail)) : connu
-        guard let qui, !qui.nom.isEmpty, qui.mail.contains("@"), !propre(b.objet).isEmpty, let m = b.montant, m > .zero else { return nil }
+        let mail = propre(b.mail), dite = mail.isEmpty ? nil : mail
+        let qui = clientNouveau ? Client(nom: propre(b.nom), mail: dite) : clientConnu.map { Client(nom: $0.nom, mail: $0.mail ?? dite) }
+        guard let qui, !qui.nom.isEmpty, !mailIncomplet, !propre(b.objet).isEmpty, let m = b.montant, m > .zero else { return nil }
         return FactureFaite(id: b.id, client: qui, objet: propre(b.objet), montant: m, taux: b.taux, avant: b.avant ?? aujourdhui.plus(30))
     }
 

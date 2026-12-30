@@ -37,7 +37,8 @@ struct ContratTests {
         #expect(b.gestes.map(\.etat) == [.lecture, .demande, nil, nil] && b.gestes[1].mail == "factures@exemple.fr")
         let gestion: Gestion = try Exemples.lire("contrat-v1/argent.json"), a = try #require(gestion.argent)
         #expect(a.calculeLe == Jour(annee: 2027, mois: 1, jour: 12) && a.trajet == nil && a.rythme.isEmpty)
-        #expect(a.aEncaisser.map(\.relance) == [true, nil] && a.factures?.map(\.etat) == [.demandee, .faite])
+        #expect(a.aEncaisser.map(\.relance) == [true, nil, nil] && a.aEncaisser[1].factures?.count == 2 && a.clients.last?.mail == nil && a.sansTva == nil)
+        #expect(a.factures?.map(\.etat) == [.demandee, .faite])
         #expect(gestion.lots.first?.pieces.map(\.etat) == [.prete, .aDemander, .photo] && gestion.signatures.first?.pages == 4)
         let documents: Documents = try Exemples.lire("contrat-v1/originaux.json"), recu: FichierLu = try Exemples.lire("contrat-v1/fichier-recu.json")
         #expect(documents.documents.count { $0.fichier == true } == 2 && recu.lues == 0 && recu.pages == 34)
@@ -51,7 +52,7 @@ struct ContratTests {
         let petits = try lire(#"{"sans_petits": {}}"#), chiffres = try lire(#"{"chiffres": {"stock": 500}}"#), geste = try lire(#"{"geste": {"id": "loyer", "etat": "demande"}}"#)
         #expect(petits == .sansPetits(annee: nil) && chiffres == .chiffres(annee: nil, stock: Montant(euros: 5), caisse: nil) && geste == .geste(id: "loyer", etat: .demande))
         let creance = try Contrat.lire(Creance.self, Data(#"{"id": "c", "client": "Studio", "objet": "Buffet", "montant": 100, "avant": "2027-02-08", "relance": true}"#.utf8))
-        #expect(creance.relance == true && creance.mail == nil)
+        #expect(creance.relance == true && creance.mail == nil && creance.factures == nil)
     }
 
     /// « Partager » ne dit pas ce que c'est : seulement le nom du fichier, et chez qui il va.
