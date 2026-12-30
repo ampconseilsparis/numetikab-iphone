@@ -178,7 +178,7 @@ extension Textes {
         public static let premierJour = "Premier jour, et à quelle heure"
         public static let net = "Salaire net par mois"
         public static func envoyerA(_ c: String) -> String { t("Envoyer à \(c)") }
-        public static func avantDeCommencer(_ c: String) -> String { t("\(c) le déclare avant son premier jour, puis prépare le contrat.") }
+        public static func avantDeCommencer(_ c: String) -> String { t("Je prépare la déclaration et le contrat. \(c) les valide avant son premier jour.") }
     }
 
     public enum Demandes {

@@ -74,7 +74,7 @@ public enum Paroles {
     public static let cherche = Parole(t("Je cherche…"), .lire)
     public static func trouve(_ n: Nature) -> Parole { Parole(t("\(n.estFeminin ? "La" : "Le") voilà, je l’avais déjà !"), .content) }
     public static func pasTrouve(_ n: Nature, _ collaborateur: String) -> Parole {
-        Parole(t("Je ne \(n.estFeminin ? "la" : "le") trouve pas. \(collaborateur) regarde."), .desole)
+        Parole(t("Je ne \(n.estFeminin ? "la" : "le") trouve pas. Je cherche encore, et je vous dis."), .desole)
     }
     public static let mailPret = Parole(t("Le mail est prêt."), .mail)
 
@@ -181,7 +181,7 @@ public enum Paroles {
 
     public static let ticketCarte = Parole(t("C’est le ticket de carte. Il me faut la facture."), .desole)
     public static let mefiance = Parole(t("Je peux le prendre, mais attention."), .yeux(.bas))
-    public static func pris(_ collaborateur: String) -> Parole { Parole(t("D’accord, je le prends. \(collaborateur) le voit aussi."), .content) }
+    public static func pris(_ collaborateur: String) -> Parole { Parole(t("D’accord, je le prends."), .content) }
     public static let bonne = Parole(t("C’est la bonne, merci."), .content)
     /// Une facture de l'année sur plusieurs : on continue.
     public static func encore(_ n: Int) -> Parole { Parole(t(n > 1 ? "Merci ! Encore \(n), et c’est complet." : "Merci ! Encore une, et c’est complet."), .calcul(String(n))) }
@@ -231,7 +231,7 @@ public enum Paroles {
     public static func stockLu(_ m: Montant) -> Parole { Parole(t("J’ai lu \(m.rond) sur votre liste."), Visage.somme(m)) }
     public static let demande = Parole(t("C’est parti. La réponse arrivera chez moi."), .mail)
     public static func aRepondu(_ destinataire: String) -> Parole { Parole(t("\(destinataire) a répondu."), .content) }
-    public static func continueSans(_ collaborateur: String) -> Parole { Parole(t("D’accord, on continue sans. \(collaborateur) le voit aussi."), .content) }
+    public static func continueSans(_ collaborateur: String) -> Parole { Parole(t("D’accord, on continue sans."), .content) }
 
     public static let stockManque = Parole(t("Il me faut votre stock, même à peu près."), .yeux(.bas))
     public static let caisseManque = Parole(t("Et les espèces de la caisse ?"), .yeux(.bas))
@@ -245,12 +245,12 @@ public enum Paroles {
 
     public static let prets = Parole(t("Tout est là, prêt à envoyer."), .content)
     public static func rayon(_ r: Rayon) -> Parole { Parole(t("Tout est rangé, jusqu’à vos statuts."), .content) }
-    public static func documentsVides(_ c: String) -> Parole { Parole(t("\(c) prépare vos papiers."), .page) }
+    public static func documentsVides(_ c: String) -> Parole { Parole(t("Je prépare vos papiers."), .page) }
     public static let reserve = Parole(t("Ici, vous envoyez les factures."), .yeux(.bas))
 
     // MARK: Questions
 
-    public static func questions(_ collaborateur: String) -> Parole { Parole(t("Demandez-moi. \(collaborateur) relit mes réponses."), .content) }
+    public static func questions(_ collaborateur: String) -> Parole { Parole(t("Demandez-moi. Si je ne sais pas, je vois avec \(collaborateur)."), .content) }
     public static let regarde = Parole(t("Je regarde…"), .lire)
     public static let trouveReponse = Parole(t("J’ai trouvé."), .content)
 

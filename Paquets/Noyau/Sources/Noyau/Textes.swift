@@ -294,13 +294,13 @@ public enum Textes {
             switch m {
             case .dejaEnvoyee: t("Je cherche dans tout ce que vous m’avez envoyé : photos, mails et fichiers.")
             case .perdue: t("Je prépare un mail pour demander un double. Vous n’aurez qu’à l’envoyer.")
-            case .personnelle: t("\(c) la note en dépense personnelle. Rien d’autre à envoyer.")
-            case .remboursement: t("\(c) le classe comme remboursement. Rien d’autre à envoyer.")
+            case .personnelle: t("Je la note en dépense personnelle. Rien d’autre à envoyer.")
+            case .remboursement: t("Je le classe en remboursement. Rien d’autre à envoyer.")
             case .inconnue: t("\(c) est au courant. Si c’est une fraude, prévenez aussi votre banque.")
             case .sansFacture: t("Attention, la TVA ne pourra pas être récupérée. En cas de contrôle, la dépense peut être refusée.")
             case .ouTrouver: t("Je vous montre où, étape par étape.")
             case .tousLesJours: t("Ils suffisent. Prenez-les tous en photo, je fais le total.")
-            case .sansCaisse: t("\(c) le note, et je ne vous demande plus ce ticket.")
+            case .sansCaisse: t("Je le note, et je ne vous demande plus ce ticket.")
             case .sansTicketZ: t("Ce ticket prouve vos ventes. Sans lui, en cas de contrôle, les impôts peuvent les recalculer. \(c) regarde avec vous.")
             }
         }
@@ -309,8 +309,8 @@ public enum Textes {
             switch m {
             case .dejaEnvoyee: "Chercher"
             case .perdue: "Préparer le mail"
-            case .personnelle, .remboursement: "C’est noté"
-            case .inconnue, .sansCaisse: t("Prévenir \(c)")
+            case .personnelle, .remboursement, .sansCaisse: "C’est noté"
+            case .inconnue: t("Prévenir \(c)")
             case .sansFacture, .sansTicketZ: "Je sais, continuer sans"
             case .tousLesJours: "Les prendre en photo"
             case .ouTrouver: "Me montrer"
@@ -329,7 +329,7 @@ public enum Textes {
         /// Ce qui reste écrit sur la ligne ensuite.
         public static func etat(_ m: Motif, collaborateur c: String) -> String {
             switch m {
-            case .dejaEnvoyee: t("\(c) cherche")
+            case .dejaEnvoyee: "Je cherche encore"
             case .perdue: "Double à demander"
             case .personnelle: "Dépense personnelle"
             case .remboursement: "Remboursement"
