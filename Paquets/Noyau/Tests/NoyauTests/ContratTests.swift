@@ -1,0 +1,47 @@
+import Foundation
+import Testing
+@testable import Noyau
+
+/// L'application et le serveur relisent les mêmes fichiers.
+struct ContratTests {
+    /// Lire, récrire, relire : rien ne se perd en route.
+    private func allerRetour<T: Codable & Hashable>(_ nom: String, _ type: T.Type) throws {
+        let lu = try Exemples.lire(nom, type)
+        #expect(try Contrat.lire(type, Contrat.ecrire(lu)) == lu)
+    }
+
+    @Test func chaqueReponseSeLit() throws {
+        try allerRetour("contrat-v1/accueil.json", Accueil.self)
+        try allerRetour("contrat-v1/manque.json", Manque.self)
+        try allerRetour("contrat-v1/papiers.json", [Papier].self)
+        try allerRetour("contrat-v1/depot.json", Papier.self)
+        try allerRetour("contrat-v1/recherche.json", Recherche.self)
+        try allerRetour("contrat-v1/fichier.json", FichierLu.self)
+        try allerRetour("contrat-v1/documents.json", Documents.self)
+        try allerRetour("contrat-v1/courrier.json", Courrier.self)
+        try allerRetour("contrat-v1/conversation.json", Conversation.self)
+        try allerRetour("contrat-v1/message.json", Message.self)
+    }
+
+    /// Un fichier ajouté aux exemples sans être relu ici passerait inaperçu.
+    @Test func aucunFichierOublie() throws {
+        let noms = try FileManager.default.contentsOfDirectory(atPath: Exemples.dossier.appending(path: "contrat-v1").path())
+        #expect(noms.filter { $0.hasSuffix(".json") }.count == 10)
+    }
+
+    @Test func lesEtatsVoyagent() throws {
+        for etat in [EtatPaiement.recu(papier: "p1"), .explique(.sansFacture)] {
+            #expect(try Contrat.lire(EtatPaiement.self, Contrat.ecrire(etat)) == etat)
+        }
+        for visage in [Visage.yeux(), .lire, .page, .mail, .content, .desole, .date(20), .calcul("612 €"), .calcul()] {
+            let parole = Parole("Oui", visage)
+            #expect(try Contrat.lire(Parole.self, Contrat.ecrire(parole)) == parole)
+        }
+    }
+
+    /// Le serveur peut apprendre un nouveau visage avant l'application.
+    @Test func unVisageInconnuRegarde() throws {
+        let parole = try Contrat.lire(Parole.self, Data(#"{"dit": "Oui", "visage": "danse"}"#.utf8))
+        #expect(parole == Parole("Oui"))
+    }
+}

@@ -1,0 +1,9 @@
+{
+  "personne": { "prenom": "Nadia", "nom": "Ferrand", "depuis": 2023 },
+  "cabinet": { "nom": "AMP CONSEILS PARIS", "collaborateur": "Claire" },
+  "societes": [
+    { "id": "pizza-soleil", "nom": "Pizza Soleil", "adresse_papiers": "pizza-soleil@numetikab.fr", "droits": "tout" }
+  ],
+  "verifie": "2027-01-13T06:00",
+  "rappel": "lundi"
+}

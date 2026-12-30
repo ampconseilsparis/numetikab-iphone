@@ -1,0 +1,179 @@
+[
+  {
+    "id": "halles-0112",
+    "fournisseur": "Halles Moreau",
+    "nature": "facture",
+    "jour": "2027-01-12",
+    "montant": 42816,
+    "origine": "photo",
+    "sens": "achat",
+    "suivi": [
+      { "quand": "2027-01-13T08:05" },
+      { "lieu": "Achats 2027" },
+      { "quand": "2027-01-13T08:11" }
+    ],
+    "tva": 2650,
+    "prevu_le": "2027-01-20",
+    "comptee": "Marchandises",
+    "reglement_nom": "Prélevée",
+    "reglement": "le 20 janvier",
+    "dit": { "dit": "Halles Moreau la prélève le 20 janvier.", "visage": "date", "jour": 20 }
+  },
+  {
+    "id": "mairie-0109",
+    "fournisseur": "Mairie de Valbourg",
+    "nature": "facture",
+    "jour": "2027-01-09",
+    "montant": 64000,
+    "origine": "vous",
+    "sens": "vente",
+    "suivi": [
+      { "quand": "2027-01-09T18:20" },
+      { "lieu": "Ventes 2027" },
+      { "quand": "2027-01-09T18:21" }
+    ],
+    "tva": 5818,
+    "comptee": "Ventes, buffet des vœux",
+    "reglement_nom": "À encaisser",
+    "reglement": "avant le 8 février",
+    "etat": "À encaisser",
+    "dit": { "dit": "La mairie vous doit 640 €.", "visage": "calcul", "montant": "640 €" }
+  },
+  {
+    "id": "delmas-0108",
+    "fournisseur": "Boissons Delmas",
+    "nature": "facture",
+    "jour": "2027-01-08",
+    "montant": 31240,
+    "origine": "site",
+    "sens": "achat",
+    "suivi": [
+      { "quand": "2027-01-08T06:10" },
+      { "lieu": "Achats 2027" },
+      { "quand": "2027-01-08T06:12" },
+      { "quand": "2027-01-11T06:00" }
+    ],
+    "tva": 5207,
+    "comptee": "Boissons",
+    "reglement_nom": "Payée",
+    "reglement": "par prélèvement, le 11 janvier",
+    "dit": { "dit": "Je l’ai prise sur son site.", "visage": "content" }
+  },
+  {
+    "id": "primeurs-0108",
+    "fournisseur": "Primeurs Lacroix",
+    "nature": "facture",
+    "jour": "2027-01-08",
+    "montant": 24190,
+    "origine": "photo",
+    "sens": "achat",
+    "suivi": [
+      { "quand": "2027-01-08T09:40" },
+      { "lieu": "Achats 2027" },
+      { "quand": "2027-01-08T09:43" },
+      { "quand": "2027-01-09T06:00" }
+    ],
+    "tva": 1261,
+    "comptee": "Marchandises",
+    "reglement_nom": "Payée",
+    "reglement": "par carte, le 8 janvier"
+  },
+  {
+    "id": "telecom-0104",
+    "fournisseur": "Télécom Belleville",
+    "nature": "facture",
+    "jour": "2027-01-04",
+    "montant": 4200,
+    "origine": "electronique",
+    "sens": "achat",
+    "suivi": [
+      { "quand": "2027-01-04T07:00" },
+      { "lieu": "Achats 2027" },
+      { "quand": "2027-01-04T07:01" },
+      { "quand": "2027-01-05T06:00" }
+    ],
+    "tva": 700,
+    "comptee": "Téléphone et internet",
+    "reglement_nom": "Payée",
+    "reglement": "deux fois, le 4 janvier",
+    "dit": { "dit": "Télécom Belleville l’a prise deux fois.", "visage": "calcul", "montant": "42 €" }
+  },
+  {
+    "id": "caisse-1231",
+    "fournisseur": "Votre caisse",
+    "nature": "releve",
+    "jour": "2026-12-31",
+    "montant": 3231980,
+    "origine": "caisse",
+    "sens": "vente",
+    "suivi": [
+      { "quand": "2027-01-01T04:00" },
+      { "lieu": "Ventes 2026" },
+      { "quand": "2027-01-01T04:02" },
+      { "quand": "2027-01-04T06:00" }
+    ],
+    "tva": 293816,
+    "comptee": "Ventes sur place",
+    "reglement_nom": "Encaissée",
+    "reglement": "cartes et espèces de décembre",
+    "dit": { "dit": "Vos ventes de décembre, en caisse.", "visage": "calcul", "montant": "32 320 €" }
+  },
+  {
+    "id": "vite-1231",
+    "fournisseur": "Vite Livré",
+    "nature": "releve",
+    "jour": "2026-12-31",
+    "montant": 184620,
+    "origine": "mail",
+    "sens": "vente",
+    "suivi": [
+      { "quand": "2027-01-02T08:00" },
+      { "lieu": "Ventes 2026" },
+      { "quand": "2027-01-02T08:02" },
+      { "quand": "2027-01-06T06:00" }
+    ],
+    "tva": 16784,
+    "comptee": "Ventes en livraison",
+    "reglement_nom": "Versée",
+    "reglement": "en 4 fois, sur votre compte",
+    "dit": { "dit": "Vos ventes de décembre chez Vite Livré.", "visage": "calcul", "montant": "1 846 €" }
+  },
+  {
+    "id": "gaz-1228",
+    "fournisseur": "Gaz et Lumière",
+    "nature": "facture",
+    "jour": "2026-12-28",
+    "montant": 18200,
+    "origine": "electronique",
+    "sens": "achat",
+    "suivi": [
+      { "quand": "2026-12-28T07:00" },
+      { "lieu": "Achats 2026" },
+      { "quand": "2026-12-28T07:01" },
+      { "quand": "2027-01-05T06:00" }
+    ],
+    "tva": 3033,
+    "comptee": "Gaz et électricité",
+    "reglement_nom": "Payée",
+    "reglement": "par prélèvement, le 5 janvier"
+  },
+  {
+    "id": "halles-1222",
+    "fournisseur": "Halles Moreau",
+    "nature": "facture",
+    "jour": "2026-12-22",
+    "montant": 61135,
+    "origine": "photo",
+    "sens": "achat",
+    "suivi": [
+      { "quand": "2026-12-22T08:30" },
+      { "lieu": "Achats 2026" },
+      { "quand": "2026-12-22T08:34" },
+      { "quand": "2026-12-30T06:00" }
+    ],
+    "tva": 3840,
+    "comptee": "Marchandises",
+    "reglement_nom": "Payée",
+    "reglement": "par prélèvement, le 30 décembre"
+  }
+]

@@ -1,0 +1,396 @@
+// Ce que le serveur envoie. `Exemples/contrat-v1` contient une réponse type par route :
+// les essais relisent ces fichiers, l'application et le serveur ne peuvent donc pas diverger sans que ça se voie.
+
+public struct Accueil: Codable, Hashable, Sendable {
+    public var personne: Personne
+    public var cabinet: Cabinet
+    public var societes: [Societe]
+    /// La dernière fois que le cabinet a refait la liste de ce qui manque.
+    public var verifie: Moment
+    public var rappel: Rappel
+}
+
+public struct Personne: Codable, Hashable, Sendable {
+    public var prenom: String
+    public var nom: String
+    /// L'année où le cabinet a commencé à suivre la société.
+    public var depuis: Int?
+
+    public var entier: String { prenom + " " + nom }
+}
+
+public struct Cabinet: Codable, Hashable, Sendable {
+    public var nom: String
+    /// Le prénom de la personne qui suit le dossier : c'est aussi le nom de la troisième rubrique.
+    public var collaborateur: String
+}
+
+public struct Societe: Codable, Hashable, Sendable, Identifiable {
+    public enum Droits: String, Codable, Hashable, Sendable {
+        case tout
+        /// Pour une personne qui photographie les tickets : elle ne voit aucun document.
+        case factures
+    }
+
+    public var id: String
+    public var nom: String
+    public var adressePapiers: String
+    public var droits: Droits
+}
+
+public enum Rappel: String, Codable, Hashable, Sendable, CaseIterable {
+    case lundi, dimanche, premier, jamais
+}
+
+/// Un moment à l'heure de Paris, tel qu'il s'affiche : « 2027-01-13T14:02 ».
+public struct Moment: Hashable, Comparable, Sendable {
+    public var jour: Jour
+    public var heure: Int
+    public var minute: Int
+
+    public init(jour: Jour, heure: Int, minute: Int) {
+        self.jour = jour
+        self.heure = heure
+        self.minute = minute
+    }
+
+    public static func < (a: Moment, b: Moment) -> Bool { a.rang < b.rang }
+    var rang: Int { (jour.rang * 24 + heure) * 60 + minute }
+
+    /// « 14 h 02 », ou « 9 h » quand l'heure est ronde.
+    public var horloge: String {
+        let h = String(heure) + Typo.fixe + "h"
+        return minute == 0 ? h : h + Typo.fixe + (minute < 10 ? "0" : "") + String(minute)
+    }
+}
+
+extension Moment: Codable {
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.singleValueContainer()
+        let texte = try c.decode(String.self), p = texte.split(separator: "T")
+        let h = p.count == 2 ? p[1].split(separator: ":").compactMap { Int($0) } : []
+        let j = p.first.map { $0.split(separator: "-").compactMap { Int($0) } } ?? []
+        guard texte.count == 16, j.count == 3, h.count == 2, let jour = Jour(annee: j[0], mois: j[1], jour: j[2]),
+              (0..<24).contains(h[0]), (0..<60).contains(h[1]) else {
+            throw DecodingError.dataCorruptedError(in: c, debugDescription: "« \(texte) » n'est pas un moment")
+        }
+        self.init(jour: jour, heure: h[0], minute: h[1])
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        var c = encoder.singleValueContainer()
+        let deux = { (n: Int) in (n < 10 ? "0" : "") + String(n) }
+        try c.encode("\(jour.annee)-\(deux(jour.mois))-\(deux(jour.jour))T\(deux(heure)):\(deux(minute))")
+    }
+}
+
+// MARK: Ce qui manque
+
+public struct Manque: Codable, Hashable, Sendable {
+    public var mois: MoisEnCours?
+    public var bilan: BilanEnCours?
+}
+
+public enum Nature: String, Codable, Hashable, Sendable {
+    case facture, ticket, releve, devis, courrier
+    /// Le ticket du terminal de carte : il prouve le paiement, pas l'achat.
+    case ticketCarte = "ticket_carte"
+
+    public var estFeminin: Bool { self == .facture }
+}
+
+/// Les papiers du mois, pour la TVA.
+public struct MoisEnCours: Codable, Hashable, Sendable {
+    public var annee: Int
+    public var mois: Int
+    /// Combien de papiers fait un mois complet, et combien sont venus sans le client.
+    public var attendus: Int
+    public var sansVous: Int
+    public var tvaLe: Jour?
+    public var fournisseurs: [Fournisseur]
+    public var question: Question?
+    public var sources: [Arrivage]
+    public var propositions: [Proposition]
+}
+
+/// Une ligne de la liste : tout ce qui manque chez un même fournisseur.
+public struct Fournisseur: Codable, Hashable, Sendable, Identifiable {
+    public var id: String
+    public var nom: String
+    public var nature: Nature
+    /// Où trouver le papier, en une phrase.
+    public var ou: String
+    public var paiements: [Paiement]
+}
+
+public struct Paiement: Codable, Hashable, Sendable, Identifiable {
+    public var id: String
+    /// Vide pour un relevé de banque, qui couvre tout le mois.
+    public var jour: Jour?
+    public var montant: Montant?
+    /// « par carte », « par virement »
+    public var moyen: String?
+    public var etat: EtatPaiement?
+}
+
+public enum EtatPaiement: Hashable, Sendable {
+    case recu(papier: String)
+    case explique(Motif)
+}
+
+extension EtatPaiement: Codable {
+    enum Cles: String, CodingKey { case papier, motif }
+
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: Cles.self)
+        if let papier = try c.decodeIfPresent(String.self, forKey: .papier) {
+            self = .recu(papier: papier)
+        } else {
+            self = .explique(try c.decode(Motif.self, forKey: .motif))
+        }
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        var c = encoder.container(keyedBy: Cles.self)
+        switch self {
+        case .recu(let papier): try c.encode(papier, forKey: .papier)
+        case .explique(let motif): try c.encode(motif, forKey: .motif)
+        }
+    }
+}
+
+/// Ce que le client répond quand il n'a pas le papier.
+public enum Motif: String, Codable, Hashable, Sendable, CaseIterable {
+    case dejaEnvoyee = "deja_envoyee"
+    case perdue
+    case personnelle
+    case remboursement
+    case inconnue
+    case sansFacture = "sans_facture"
+    // Pour un relevé de banque
+    case ouTrouver = "ou_trouver"
+    case pasEncoreSorti = "pas_encore_sorti"
+    case compteFerme = "compte_ferme"
+    case sansReleve = "sans_releve"
+
+    /// Les réponses proposées, dans l'ordre où elles se présentent le plus souvent.
+    public static func proposes(pour nature: Nature) -> [Motif] {
+        nature == .releve ? [.dejaEnvoyee, .ouTrouver, .pasEncoreSorti, .compteFerme, .sansReleve]
+            : [.dejaEnvoyee, .perdue, .personnelle, .remboursement, .inconnue, .sansFacture]
+    }
+
+    /// Une réponse qui se paie : elle demande d'avoir lu l'avertissement.
+    public var passeOutre: Bool { self == .sansFacture || self == .sansReleve }
+}
+
+/// Un paiement que le cabinet ne sait pas classer.
+public struct Question: Codable, Hashable, Sendable, Identifiable {
+    public var id: String
+    public var texte: String
+    /// Le même paiement en deux mots, une fois la réponse donnée.
+    public var court: String
+    public var choix: [String]
+    public var reponse: String?
+}
+
+/// Des papiers venus tout seuls : facture électronique, boîte mail, caisse.
+public struct Arrivage: Codable, Hashable, Sendable, Identifiable {
+    public var id: String
+    public var nom: String
+    public var sous: String
+    public var nombre: Int
+}
+
+/// Un fournisseur dont l'application peut s'occuper, si le client le veut.
+public struct Proposition: Codable, Hashable, Sendable, Identifiable {
+    public var id: String
+    public var nom: String
+    public var sous: String
+    public var parMois: Int
+    public var acceptee: Bool
+}
+
+// MARK: Le bilan
+
+public struct BilanEnCours: Codable, Hashable, Sendable {
+    public var annee: Int
+    /// Toutes les dépenses de l'année, avec ou sans facture.
+    public var total: Montant
+    public var gestes: [Geste]
+    public var petits: PetitsTickets?
+    /// Ce que valaient le stock et la caisse un an plus tôt.
+    public var stockPrecedent: Montant?
+    public var caissePrecedente: Montant?
+}
+
+public struct PetitsTickets: Codable, Hashable, Sendable {
+    public var nombre: Int
+    public var montant: Montant
+}
+
+/// Un geste qui règle d'un coup toute l'année d'un fournisseur.
+public struct Geste: Codable, Hashable, Sendable, Identifiable {
+    public enum Genre: String, Codable, Hashable, Sendable { case mail, fichier, chiffres }
+    public enum Etat: String, Codable, Hashable, Sendable { case demande, recu, force }
+    /// Ce qu'on attend : le mot juste pour en parler.
+    public enum Piece: String, Codable, Hashable, Sendable { case releve, factures, facture, echeancier, chiffres }
+
+    public var id: String
+    public var nom: String
+    /// Le même, au milieu d'une phrase : « le loyer ».
+    public var enPhrase: String?
+    public var genre: Genre
+    public var piece: Piece
+    public var nombre: Int
+    public var montant: Montant
+    public var parMois: [Int]
+    public var jour: Jour?
+    public var destinataire: String?
+    public var objet: String?
+    public var corps: String?
+    public var etapes: [String]?
+    public var ensuite: String?
+    public var etat: Etat?
+    public var demandeLe: Moment?
+}
+
+// MARK: Les papiers reçus
+
+public struct Papier: Codable, Hashable, Sendable, Identifiable {
+    public enum Origine: String, Codable, Hashable, Sendable { case photo, mail, fichier, partage, electronique, site, caisse, vous }
+    public enum Sens: String, Codable, Hashable, Sendable { case achat, vente }
+
+    public var id: String
+    public var fournisseur: String
+    public var nature: Nature
+    public var jour: Jour
+    public var montant: Montant?
+    public var origine: Origine
+    public var sens: Sens
+    /// Un mot par étape franchie : l'heure, le jour, ou l'endroit où il est rangé.
+    public var suivi: [Suivi]
+    /// Le jour où il sera payé, tant que ce n'est pas fait.
+    public var prevuLe: Jour?
+    public var comptee: String?
+    public var reglement: String?
+    /// « Prélevée », « Encaissée » : le mot qui va avec `reglement`.
+    public var reglementNom: String?
+    /// Un état qui l'emporte sur l'étape : « À encaisser ».
+    public var etat: String?
+    /// Ce que dit le robot quand on ouvre ce papier.
+    public var dit: Parole?
+
+    public var etape: Etape { Etape(rawValue: suivi.count) ?? .recue }
+}
+
+public enum Etape: Int, Codable, Hashable, Sendable, CaseIterable, Comparable {
+    case recue = 1, rangee, saisie, rapprochee
+    public static func < (a: Etape, b: Etape) -> Bool { a.rawValue < b.rawValue }
+}
+
+public struct Suivi: Codable, Hashable, Sendable {
+    public var quand: Moment?
+    /// Pour « rangée » : dans quel dossier.
+    public var lieu: String?
+
+    public init(quand: Moment? = nil, lieu: String? = nil) {
+        self.quand = quand
+        self.lieu = lieu
+    }
+}
+
+/// Ce que donne « Je l'ai déjà envoyée » : l'endroit où elle était, ou une explication.
+public struct Recherche: Codable, Hashable, Sendable {
+    public var trouve: String?
+    public var dit: String?
+
+    public init(trouve: String? = nil, dit: String? = nil) {
+        self.trouve = trouve
+        self.dit = dit
+    }
+}
+
+/// Un fichier qui contient toute une année de factures.
+public struct FichierLu: Codable, Hashable, Sendable {
+    public var lues: Int
+    /// Les rangs, à partir de zéro, de celles que le cabinet avait déjà.
+    public var deja: [Int]
+    public var montant: Montant?
+
+    public var nouvelles: Int { lues - deja.count }
+}
+
+// MARK: Les documents
+
+public struct Documents: Codable, Hashable, Sendable {
+    public var rayons: [Rayon]
+    public var documents: [DocumentClient]
+}
+
+public struct Rayon: Codable, Hashable, Sendable, Identifiable {
+    public var id: String
+    public var nom: String
+    public var sous: String
+}
+
+public struct DocumentClient: Codable, Hashable, Sendable, Identifiable {
+    public var id: String
+    public var nom: String
+    public var sous: String
+    public var rayon: String
+    /// Redemandé tout seul avant de périmer : il figure dans « Toujours prêts ».
+    public var pret: Bool
+    public var lignes: [LigneDocument]
+    public var dit: Parole
+}
+
+public struct LigneDocument: Codable, Hashable, Sendable {
+    public var nom: String
+    public var valeur: String
+}
+
+// MARK: Les questions
+
+public struct Conversation: Codable, Hashable, Sendable {
+    public var messages: [Message]
+    /// Des questions toutes prêtes, à toucher.
+    public var idees: [String]
+}
+
+public struct Message: Codable, Hashable, Sendable, Identifiable {
+    public enum Auteur: String, Codable, Hashable, Sendable { case client, robot, cabinet }
+
+    public var id: String
+    public var auteur: Auteur
+    public var texte: String
+    public var detail: String?
+    /// D'où vient la réponse : « Vu sur votre bail, article 3 ».
+    public var source: String?
+    public var courrier: Courrier?
+
+    public init(id: String, auteur: Auteur, texte: String, detail: String? = nil, source: String? = nil, courrier: Courrier? = nil) {
+        self.id = id
+        self.auteur = auteur
+        self.texte = texte
+        self.detail = detail
+        self.source = source
+        self.courrier = courrier
+    }
+}
+
+/// Un courrier photographié, et ce que le cabinet en a compris.
+public struct Courrier: Codable, Hashable, Sendable {
+    public var expediteur: String
+    public var objet: String
+    public var jour: Jour
+    public var sujet: String
+    public var montant: Montant?
+    public var points: [PointCompris]
+    public var dit: Parole
+}
+
+public struct PointCompris: Codable, Hashable, Sendable {
+    public var titre: String
+    public var detail: String
+    public var montant: Montant?
+}

@@ -1,0 +1,79 @@
+{
+  "maintenant": "2027-01-13T14:02",
+  "papiers": [
+    {
+      "paiement": "primeurs-1",
+      "lecture": { "nature": "facture", "fournisseur": "Primeurs Lacroix", "jour": "2026-12-04", "montant": 21460, "tva": 1119, "numero": "1204" }
+    },
+    {
+      "paiement": "primeurs-2",
+      "lecture": { "nature": "facture", "fournisseur": "Primeurs Lacroix", "jour": "2026-12-11", "montant": 38620, "tva": 2013, "numero": "1231" }
+    },
+    {
+      "paiement": "primeurs-3",
+      "lecture": { "nature": "facture", "fournisseur": "Primeurs Lacroix", "jour": "2026-12-18", "montant": 29845, "tva": 1556, "numero": "1257" }
+    },
+    {
+      "paiement": "froid-1",
+      "lecture": { "nature": "facture", "fournisseur": "Froid Express", "jour": "2026-12-12", "montant": 28417, "tva": 4736, "numero": "2612-204" }
+    },
+    {
+      "paiement": "four-1",
+      "lecture": { "nature": "facture", "fournisseur": "Location du four", "jour": "2026-12-15", "montant": 18000, "tva": 3000, "numero": "88-1512" }
+    },
+    {
+      "paiement": "verger-1",
+      "lecture": { "nature": "ticket", "fournisseur": "Le Verger", "jour": "2026-12-19", "montant": 6480, "tva": 338, "numero": "0419" }
+    },
+    {
+      "paiement": "releve-12",
+      "lecture": { "nature": "releve", "fournisseur": "Banque des Lilas", "jour": "2026-12-31" }
+    }
+  ],
+  "comptes": {
+    "primeurs-1": "Marchandises",
+    "primeurs-2": "Marchandises",
+    "primeurs-3": "Marchandises",
+    "froid-1": "Réparations",
+    "four-1": "Location de matériel",
+    "verger-1": "Marchandises",
+    "releve-12": "Banque"
+  },
+  "recherches": {
+    "primeurs-1": { "trouve": "dans votre mail du 7 décembre" },
+    "primeurs-2": { "trouve": "dans votre mail du 14 décembre" },
+    "primeurs-3": { "trouve": "dans vos photos du 19 décembre" },
+    "froid-1": { "trouve": "au nom de F.E. Dépannage" },
+    "four-1": { "trouve": "dans votre mail du 15 décembre" },
+    "releve-12": { "dit": "Le 4 janvier, c’était celui de novembre." }
+  },
+  "ticket_carte": { "nature": "ticket_carte", "fournisseur": "Froid Express", "jour": "2026-07-08", "montant": 124000 },
+  "facture_retrouvee": { "nature": "facture", "fournisseur": "Froid Express", "jour": "2026-07-08", "montant": 124000, "tva": 20667, "numero": "2607-118" },
+  "reponses": [
+    {
+      "mots": [ "preleve", "1312", "urssaf", "cotisation" ],
+      "texte": "Les cotisations de décembre de vos 4 salariés. Elles partent vendredi.",
+      "source": "Vu sur la déclaration à l’Urssaf"
+    },
+    {
+      "mots": [ "gaz", "electricite", "energie" ],
+      "texte": "2 184 € en 2026, 12 % de plus qu’en 2025.",
+      "source": "Vu sur vos 12 factures"
+    },
+    {
+      "mots": [ "bail", "loyer", "proprietaire" ],
+      "texte": "Votre bail finit le 30 septembre 2032.",
+      "source": "Vu sur votre bail, article 3"
+    },
+    {
+      "mots": [ "tva" ],
+      "texte": "1 842 €, à payer le 25 janvier.",
+      "source": "Vu sur votre déclaration de décembre"
+    },
+    {
+      "mots": [ "kbis" ],
+      "texte": "Il est bon jusqu’au 4 février.",
+      "source": "Vu sur votre Kbis du 4 novembre"
+    }
+  ]
+}

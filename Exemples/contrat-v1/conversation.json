@@ -1,0 +1,30 @@
+{
+  "messages": [
+    {
+      "id": "m1",
+      "auteur": "client",
+      "texte": "J’ai reçu ça, c’est grave ?",
+      "courrier": {
+        "expediteur": "Service des impôts",
+        "objet": "Rappel de paiement",
+        "jour": "2027-01-06",
+        "sujet": "CFE 2026",
+        "montant": 61200,
+        "points": [
+          { "titre": "Un rappel pour la CFE", "detail": "L’impôt du local, chaque année", "montant": 61200 },
+          { "titre": "Vous l’avez déjà payée", "detail": "Le 15 décembre, depuis votre compte" },
+          { "titre": "Claire répond aux impôts", "detail": "Vous n’avez rien à faire" }
+        ],
+        "dit": { "dit": "Pas d’inquiétude, c’est déjà payé.", "visage": "content" }
+      }
+    },
+    {
+      "id": "m2",
+      "auteur": "cabinet",
+      "texte": "Non, c’est déjà payé.",
+      "detail": "Les 612 € sont partis de votre compte le 15 décembre, avant ce courrier. Vous n’avez rien à faire.",
+      "source": "Vérifié par Claire à 9 h 40"
+    }
+  ],
+  "idees": [ "C’est quoi ce prélèvement de 1 312 € ?", "Combien m’a coûté le gaz ?" ]
+}

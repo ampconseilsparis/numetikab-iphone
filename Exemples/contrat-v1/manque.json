@@ -1,0 +1,162 @@
+{
+  "mois": {
+    "annee": 2026,
+    "mois": 12,
+    "attendus": 36,
+    "sans_vous": 22,
+    "tva_le": "2027-01-25",
+    "fournisseurs": [
+      {
+        "id": "primeurs",
+        "nom": "Primeurs Lacroix",
+        "nature": "facture",
+        "ou": "Un papier glissé dans la première cagette, à chaque livraison du vendredi.",
+        "paiements": [
+          { "id": "primeurs-1", "jour": "2026-12-04", "montant": 21460, "moyen": "par carte" },
+          { "id": "primeurs-2", "jour": "2026-12-11", "montant": 38620, "moyen": "par carte" },
+          { "id": "primeurs-3", "jour": "2026-12-18", "montant": 29845, "moyen": "par carte" }
+        ]
+      },
+      {
+        "id": "banque",
+        "nom": "Banque des Lilas",
+        "nature": "releve",
+        "ou": "Dans l’application de votre banque, rubrique Documents. Touchez Partager, puis NumetiKab.",
+        "paiements": [
+          { "id": "releve-12" }
+        ]
+      },
+      {
+        "id": "verger",
+        "nom": "Le Verger",
+        "nature": "ticket",
+        "ou": "C’est un ticket de caisse. S’il est perdu, dites-le ici, Claire s’en occupe.",
+        "paiements": [
+          { "id": "verger-1", "jour": "2026-12-19", "montant": 6480, "moyen": "par carte" }
+        ]
+      },
+      {
+        "id": "four",
+        "nom": "Location du four",
+        "nature": "facture",
+        "ou": "Elle arrive par mail chaque mois. Ouvrez le mail, touchez Partager, puis NumetiKab.",
+        "paiements": [
+          { "id": "four-1", "jour": "2026-12-15", "montant": 18000, "moyen": "par prélèvement" }
+        ]
+      },
+      {
+        "id": "froid",
+        "nom": "Froid Express",
+        "nature": "facture",
+        "ou": "Le réparateur la laisse sur place le jour du dépannage, souvent agrafée au bon de passage.",
+        "paiements": [
+          { "id": "froid-1", "jour": "2026-12-12", "montant": 28417, "moyen": "par carte" }
+        ]
+      }
+    ],
+    "question": {
+      "id": "virement-600",
+      "texte": "Virement de 600 € le 8 décembre, c’était pour quoi ?",
+      "court": "Virement du 8 décembre",
+      "choix": [ "Un salaire", "Un remboursement", "Un achat", "Autre chose" ]
+    },
+    "sources": [
+      { "id": "electroniques", "nom": "Factures électroniques", "sous": "Gaz, téléphone, titres-restaurant", "nombre": 13 },
+      { "id": "mail", "nom": "Votre boîte mail", "sous": "Livraisons, assurance, comptes clients", "nombre": 7 },
+      { "id": "caisse", "nom": "Votre caisse", "sous": "Le résumé du mois et les espèces", "nombre": 2 }
+    ],
+    "propositions": [
+      { "id": "delmas", "nom": "Boissons Delmas", "sous": "4 par mois, il les met sur son site", "par_mois": 4, "acceptee": false },
+      { "id": "lacroix", "nom": "Primeurs Lacroix", "sous": "3 par mois, je lui écris", "par_mois": 3, "acceptee": false },
+      { "id": "comptoir", "nom": "Comptoir du Nord", "sous": "1 par mois, il lui manque votre SIREN", "par_mois": 1, "acceptee": false },
+      { "id": "lilas", "nom": "Relevé de la banque", "sous": "1 par mois, avec votre accord", "par_mois": 1, "acceptee": false }
+    ]
+  },
+  "bilan": {
+    "annee": 2026,
+    "total": 12240000,
+    "gestes": [
+      {
+        "id": "loyer",
+        "nom": "Loyer",
+        "en_phrase": "le loyer",
+        "genre": "mail",
+        "piece": "releve",
+        "nombre": 12,
+        "montant": 2220000,
+        "par_mois": [ 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 ],
+        "destinataire": "SCI des Lilas",
+        "objet": "Loyers 2026 de Pizza Soleil",
+        "corps": "Pouvez-vous m’envoyer le relevé de mes loyers de 2026, de janvier à décembre, avec la TVA ?"
+      },
+      {
+        "id": "halles",
+        "nom": "Halles Moreau",
+        "genre": "fichier",
+        "piece": "factures",
+        "nombre": 28,
+        "montant": 1423600,
+        "par_mois": [ 3, 3, 2, 3, 3, 2, 3, 1, 3, 3, 2, 0 ],
+        "destinataire": "Halles Moreau",
+        "objet": "Factures 2026 de Pizza Soleil",
+        "corps": "Pouvez-vous m’envoyer le double de mes factures de 2026 ? Il m’en manque 28, de janvier à novembre.",
+        "etapes": [
+          "Ouvrez votre espace client Halles Moreau, rubrique Factures.",
+          "Prenez toute l’année 2026 dans un seul fichier.",
+          "Touchez Partager, puis NumetiKab."
+        ]
+      },
+      {
+        "id": "primeurs",
+        "nom": "Primeurs Lacroix",
+        "genre": "mail",
+        "piece": "factures",
+        "nombre": 17,
+        "montant": 493000,
+        "par_mois": [ 2, 1, 2, 2, 1, 2, 1, 2, 1, 1, 2, 0 ],
+        "destinataire": "Primeurs Lacroix",
+        "objet": "Factures 2026 de Pizza Soleil",
+        "corps": "Pouvez-vous m’envoyer le double de mes factures de 2026 ? Il m’en manque 17, de janvier à novembre."
+      },
+      {
+        "id": "froid",
+        "nom": "Froid Express",
+        "genre": "mail",
+        "piece": "facture",
+        "nombre": 1,
+        "montant": 124000,
+        "par_mois": [ 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0 ],
+        "jour": "2026-07-08",
+        "destinataire": "Froid Express",
+        "objet": "Facture du 8 juillet 2026",
+        "corps": "Pouvez-vous m’envoyer un double de la facture du 8 juillet 2026, d’un montant de 1 240 € ?"
+      },
+      {
+        "id": "lave",
+        "nom": "Lave-vaisselle loué",
+        "en_phrase": "le lave-vaisselle",
+        "genre": "mail",
+        "piece": "echeancier",
+        "nombre": 12,
+        "montant": 106800,
+        "par_mois": [ 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 ],
+        "destinataire": "Loc Cuisine Pro",
+        "objet": "Échéancier 2026 du lave-vaisselle",
+        "corps": "Pouvez-vous m’envoyer l’échéancier 2026 de mon contrat de location, avec la TVA de chaque mois ?"
+      },
+      {
+        "id": "stock",
+        "nom": "Stock et caisse",
+        "en_phrase": "le stock et la caisse",
+        "genre": "chiffres",
+        "piece": "chiffres",
+        "nombre": 0,
+        "montant": 0,
+        "par_mois": [ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 ]
+      }
+    ],
+    "petits": { "nombre": 14, "montant": 31200 },
+    "stock_precedent": 218000,
+    "caisse_precedente": 36500
+  }
+}

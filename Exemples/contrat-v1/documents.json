@@ -1,0 +1,202 @@
+{
+  "rayons": [
+    { "id": "comptes", "nom": "Comptes et impôts", "sous": "Bilans, TVA, impôts" },
+    { "id": "contrats", "nom": "Contrats", "sous": "Bail, prêt, assurance, énergie" },
+    { "id": "societe", "nom": "La société", "sous": "Statuts, Kbis, assemblées" },
+    { "id": "equipe", "nom": "L’équipe", "sous": "Contrats et bulletins" }
+  ],
+  "documents": [
+    {
+      "id": "kbis",
+      "nom": "Kbis",
+      "sous": "Du 4 novembre, bon jusqu’au 4 février",
+      "rayon": "societe",
+      "pret": true,
+      "lignes": [
+        { "nom": "Société", "valeur": "Pizza Soleil" },
+        { "nom": "Gérante", "valeur": "Nadia Ferrand" }
+      ],
+      "dit": { "dit": "La carte d’identité de votre société.", "visage": "yeux" }
+    },
+    {
+      "id": "urssaf",
+      "nom": "Attestation Urssaf",
+      "sous": "Du 2 décembre, bonne 6 mois",
+      "rayon": "equipe",
+      "pret": true,
+      "lignes": [
+        { "nom": "Cotisations", "valeur": "À jour" },
+        { "nom": "Bonne jusqu’au", "valeur": "2 juin" }
+      ],
+      "dit": { "dit": "Oui, vos cotisations sont à jour.", "visage": "content" }
+    },
+    {
+      "id": "fiscale",
+      "nom": "Attestation fiscale",
+      "sous": "Refaite le 4 janvier",
+      "rayon": "comptes",
+      "pret": true,
+      "lignes": [
+        { "nom": "Impôts", "valeur": "À jour" },
+        { "nom": "Datée du", "valeur": "4 janvier" }
+      ],
+      "dit": { "dit": "Vos impôts sont à jour.", "visage": "content" }
+    },
+    {
+      "id": "rib",
+      "nom": "RIB",
+      "sous": "Banque des Lilas",
+      "rayon": "societe",
+      "pret": true,
+      "lignes": [
+        { "nom": "Banque", "valeur": "Banque des Lilas" },
+        { "nom": "Au nom de", "valeur": "Pizza Soleil" }
+      ],
+      "dit": { "dit": "Le RIB de la société.", "visage": "yeux" }
+    },
+    {
+      "id": "bilan-2025",
+      "nom": "Bilan 2025",
+      "sous": "Les comptes de l’année",
+      "rayon": "comptes",
+      "pret": false,
+      "lignes": [
+        { "nom": "Ventes", "valeur": "312 400 €" },
+        { "nom": "Bénéfice", "valeur": "18 260 €" }
+      ],
+      "dit": { "dit": "En 2025, vous avez gagné 18 260 €.", "visage": "calcul", "montant": "18 260 €" }
+    },
+    {
+      "id": "bilan-2024",
+      "nom": "Bilan 2024",
+      "sous": "Les comptes de l’année",
+      "rayon": "comptes",
+      "pret": false,
+      "lignes": [
+        { "nom": "Ventes", "valeur": "287 900 €" },
+        { "nom": "Bénéfice", "valeur": "14 120 €" }
+      ],
+      "dit": { "dit": "En 2024, vous aviez gagné 14 120 €.", "visage": "calcul", "montant": "14 120 €" }
+    },
+    {
+      "id": "tva-11",
+      "nom": "TVA de novembre",
+      "sous": "Déclarée le 21 décembre",
+      "rayon": "comptes",
+      "pret": false,
+      "lignes": [
+        { "nom": "Reçue de vos clients", "valeur": "2 940 €" },
+        { "nom": "Payée", "valeur": "1 705 €" }
+      ],
+      "dit": { "dit": "Vous avez payé 1 705 € de TVA.", "visage": "calcul", "montant": "1 705 €" }
+    },
+    {
+      "id": "cfe",
+      "nom": "CFE 2026",
+      "sous": "L’impôt du local, payé le 15 décembre",
+      "rayon": "comptes",
+      "pret": false,
+      "lignes": [
+        { "nom": "Payée le", "valeur": "15 décembre" },
+        { "nom": "Montant", "valeur": "612 €" }
+      ],
+      "dit": { "dit": "Payée le 15 décembre, 612 €.", "visage": "calcul", "montant": "612 €" }
+    },
+    {
+      "id": "bail",
+      "nom": "Bail du restaurant",
+      "sous": "Signé le 1er octobre 2023",
+      "rayon": "contrats",
+      "pret": false,
+      "lignes": [
+        { "nom": "Loyer par mois", "valeur": "1 850 €" },
+        { "nom": "Se termine le", "valeur": "30 septembre 2032" }
+      ],
+      "dit": { "dit": "Votre bail finit le 30 septembre 2032.", "visage": "date", "jour": 30 }
+    },
+    {
+      "id": "pret",
+      "nom": "Prêt de 2023",
+      "sous": "486 € par mois jusqu’en mars 2028",
+      "rayon": "contrats",
+      "pret": false,
+      "lignes": [
+        { "nom": "Par mois", "valeur": "486 €" },
+        { "nom": "Reste à payer", "valeur": "7 290 €" }
+      ],
+      "dit": { "dit": "Il vous reste 7 290 € à payer.", "visage": "calcul", "montant": "7 290 €" }
+    },
+    {
+      "id": "assurance",
+      "nom": "Assurance du local",
+      "sous": "Se renouvelle le 31 mars",
+      "rayon": "contrats",
+      "pret": false,
+      "lignes": [
+        { "nom": "Assuré", "valeur": "Le restaurant" },
+        { "nom": "Jusqu’au", "valeur": "31 mars" }
+      ],
+      "dit": { "dit": "Le restaurant est assuré jusqu’au 31 mars.", "visage": "date", "jour": 31 }
+    },
+    {
+      "id": "energie",
+      "nom": "Contrat de gaz",
+      "sous": "Gaz et électricité",
+      "rayon": "contrats",
+      "pret": false,
+      "lignes": [
+        { "nom": "Prix bloqué", "valeur": "Jusqu’en août" },
+        { "nom": "Par mois", "valeur": "182 €" }
+      ],
+      "dit": { "dit": "Le prix est bloqué jusqu’en août.", "visage": "yeux" }
+    },
+    {
+      "id": "statuts",
+      "nom": "Statuts",
+      "sous": "Signés le 3 mars 2023",
+      "rayon": "societe",
+      "pret": false,
+      "lignes": [
+        { "nom": "Société", "valeur": "Pizza Soleil" },
+        { "nom": "Signés le", "valeur": "3 mars 2023" }
+      ],
+      "dit": { "dit": "Les règles de votre société.", "visage": "yeux" }
+    },
+    {
+      "id": "assemblee",
+      "nom": "Assemblée 2025",
+      "sous": "Signée le 28 juin",
+      "rayon": "societe",
+      "pret": false,
+      "lignes": [
+        { "nom": "Comptes 2025", "valeur": "Approuvés" },
+        { "nom": "Signée le", "valeur": "28 juin" }
+      ],
+      "dit": { "dit": "Vos comptes ont été approuvés.", "visage": "yeux" }
+    },
+    {
+      "id": "contrats",
+      "nom": "Contrats de travail",
+      "sous": "4 contrats signés",
+      "rayon": "equipe",
+      "pret": false,
+      "lignes": [
+        { "nom": "Contrats", "valeur": "4" },
+        { "nom": "Signés", "valeur": "Tous" }
+      ],
+      "dit": { "dit": "Les 4 contrats sont signés.", "visage": "content" }
+    },
+    {
+      "id": "paie-12",
+      "nom": "Bulletins de décembre",
+      "sous": "4 salariés",
+      "rayon": "equipe",
+      "pret": false,
+      "lignes": [
+        { "nom": "Bulletins", "valeur": "4" },
+        { "nom": "Mois", "valeur": "Décembre" }
+      ],
+      "dit": { "dit": "Les 4 bulletins sont prêts.", "visage": "content" }
+    }
+  ]
+}

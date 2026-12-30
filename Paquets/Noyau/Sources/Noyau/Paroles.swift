@@ -1,0 +1,205 @@
+/// Ce que dit le robot, et la tête qu'il fait. Une phrase par situation : c'est elle qui explique l'écran.
+public enum Paroles {
+    // MARK: Entrer
+
+    public static let bienvenue = Parole(t("Bonjour ! À quelle adresse je vous écris ?"))
+    public static let codeParti = Parole(t("Je vous ai écrit. Le code est dans vos mails."), .mail)
+    public static func codeFaux(reste: Int) -> Parole {
+        Parole(t(reste > 1 ? "Ce n’est pas ce code. Encore \(reste) essais." : "Ce n’est pas ce code. Encore un essai."), .desole)
+    }
+    public static let codePerime = Parole(t("Ce code est trop vieux. J’en envoie un autre ?"), .desole)
+    public static let essaisFinis = Parole(t("Trop d’essais. Attendez dix minutes, puis redemandez un code."), .desole)
+    public static let cEstVous = Parole(t("C’est bien vous ?"), .yeux(.papier))
+    public static func entre(_ prenom: String) -> Parole { Parole(t("Bienvenue \(prenom) !"), .content) }
+    public static func ferme() -> Parole { Parole(t("Votre accès est fermé."), .desole) }
+    public static let miseAJour = Parole(t("Il y a une nouvelle version."), .yeux(.bas))
+
+    // MARK: Factures
+
+    public static func mois(_ m: MoisEnCours, prenom: String) -> Parole {
+        let mois = Jour.nom(duMois: m.mois)
+        return switch m.reste {
+        case 2...: Parole(t("Il me manque \(m.reste) papiers pour \(mois)."))
+        case 1: Parole(t("Plus qu’un papier pour \(mois) !"))
+        default: m.questionOuverte ? Parole(t("Plus qu’une question pour \(mois)."), .yeux(.bas)) : Parole(t("Tout y est. Merci \(prenom) !"), .content)
+        }
+    }
+
+    public static func fournisseur(_ f: Fournisseur) -> Parole {
+        let n = f.manquants.count
+        if f.nature == .releve { return Parole(t(n > 0 ? "Il me manque votre relevé." : "Votre relevé est là."), n > 0 ? .yeux() : .content) }
+        return switch n {
+        case 2...: Parole(t("Il en manque \(n) chez \(f.nom)."))
+        case 1: Parole(t(f.nature.estFeminin ? "Il n’en manque qu’une." : "Il n’en manque qu’un."))
+        default: Parole(t("\(f.nom), tout est là."), .content)
+        }
+    }
+
+    public static let toutEstIci = Parole(t("Tout ce que j’ai reçu est ici."), .content)
+    public static func sansVous(_ n: Int, mois: Int, encore: Int, aPrendre: Int) -> Parole {
+        encore < aPrendre ? Parole(t("Vous n’en aurez plus que \(encore) par mois."), .calcul(String(encore)))
+            : Parole(t("En \(Jour.nom(duMois: mois)), \(n) papiers sont venus tout seuls."), .calcul(String(n)))
+    }
+    public static let rappel = Parole(t("Une fois par semaine, pas plus."))
+    public static func rappelGarde(_ r: Rappel) -> Parole { Parole(t(r == .jamais ? "D’accord, je ne dirai rien." : "C’est noté, une seule fois."), .content) }
+    public static let autrement = Parole(t("Comme vous voulez. Tout arrive au même endroit."), .yeux(Regard(0, 3)))
+    public static let merci = Parole(t("C’est noté, merci."), .content)
+
+    public static func vide(_ prenom: String) -> Parole { Parole(t("Bonjour \(prenom) ! Rien ne presse."), .content) }
+    public static let ouvre = Parole(t("J’ouvre vos comptes…"), .page)
+    public static func sansReseau(_ enAttente: Int) -> Parole {
+        Parole(t(enAttente > 0 ? "Pas de réseau. Je garde tout, et j’envoie dès qu’il revient." : "Pas de réseau. Vous pouvez quand même prendre vos photos."), .desole)
+    }
+    public static let panne = Parole(t("Le cabinet ne répond pas. Je réessaie toutes les minutes."), .desole)
+
+    // MARK: Je ne l'ai pas
+
+    public static let pasGrave = Parole(t("Pas grave, dites-moi."))
+    public static let cherche = Parole(t("Je cherche…"), .lire)
+    public static let trouve = Parole(t("La voilà, je l’avais déjà !"), .content)
+    public static func pasTrouve(_ n: Nature, _ collaborateur: String) -> Parole {
+        Parole(t("Je ne \(n.estFeminin ? "la" : "le") trouve pas. \(collaborateur) regarde."), .desole)
+    }
+    public static let mailPret = Parole(t("Le mail est prêt."), .mail)
+
+    // MARK: Prendre en photo
+
+    public enum Viseur: Hashable, Sendable { case vise, net, lit }
+
+    public static func viseur(_ v: Viseur, nature: Nature, combien: Int) -> Parole {
+        switch (v, combien > 1) {
+        case (.vise, true): Parole(t("Posez-les sans les superposer."), .yeux(Regard(4, 4)))
+        case (.net, true): Parole(t("J’en vois \(combien), allez-y !"), .yeux(Regard(4, 4)))
+        case (.vise, false): Parole(t(nature.estFeminin ? "Posez-la bien à plat." : "Posez-le bien à plat."), .yeux(.papier))
+        case (.net, false): Parole(t("C’est net, allez-y !"), .yeux(.papier))
+        case (.lit, _): Parole(t("Je lis…"), .calcul())
+        }
+    }
+
+    public static func lus(_ papiers: [Papier]) -> Parole {
+        guard let p = papiers.first else { return merci }
+        if papiers.count > 1 {
+            let rapproches = papiers.allSatisfy { $0.etape == .rapprochee }
+            return Parole(t(rapproches ? "\(papiers.count) papiers, \(papiers.count) paiements retrouvés." : "\(papiers.count) papiers lus d’un coup."), .content)
+        }
+        if p.nature == .releve { return Parole(t("Votre relevé est complet."), .content) }
+        return Parole(t("C’est bien \(p.nature.estFeminin ? "celle" : "celui") du \(p.jour.long)."), p.montant.map(Visage.somme) ?? .content)
+    }
+
+    public static func papier(_ p: Papier) -> Parole {
+        if let dit = p.dit { return dit }
+        guard p.etape == .rapprochee else { return Parole(t("Je m’en occupe. Vous n’avez rien à faire."), .content) }
+        return Parole(t(p.nature.estFeminin ? "Elle est dans vos comptes." : "Il est dans vos comptes."), .content)
+    }
+
+    public static let laquelle = Parole(t("Deux paiements se ressemblent."), .yeux(.bas))
+    public static let inconnu = Parole(t("Je ne le vois pas dans la liste."), .yeux(.bas))
+    public static let dejaRecue = Parole(t("Je l’ai déjà, merci !"), .content)
+    public static func refuse(_ r: Envoi.Refus) -> Parole {
+        Parole(t(r == .illisible ? "Celle-ci, je n’arrive pas à la lire." : "Ce fichier ne passe pas."), .desole)
+    }
+    public static let camera = Parole(t("Je ne vois rien, l’appareil photo est coupé."), .desole)
+    public static let adresseCopiee = Parole(t("L’adresse est copiée. Donnez-la aussi à vos fournisseurs."), .mail)
+    public static let dansLaListe = Parole(t("Je suis dans la liste, à côté de Mail."), .yeux(.papier))
+
+    // MARK: Le ticket de carte
+
+    public static let ticketCarte = Parole(t("C’est le ticket de carte. Il me faut la facture."), .desole)
+    public static let mefiance = Parole(t("Je peux le prendre, mais attention."), .yeux(.bas))
+    public static func pris(_ collaborateur: String) -> Parole { Parole(t("D’accord, je le prends. \(collaborateur) le voit aussi."), .content) }
+    public static let bonne = Parole(t("C’est la bonne, merci."), .content)
+
+    // MARK: Le bilan
+
+    public static func bilan(_ b: BilanEnCours, collaborateur c: String) -> Parole {
+        if b.fini {
+            return Parole(t(b.gestes.contains { $0.etat == .force } ? "C’est complet. \(c) fait votre bilan." : "Tout y est. \(c) fait votre bilan."), .content)
+        }
+        let n = b.aFaire.count
+        if n == 0 { return Parole(t("Tout est demandé. La suite arrive sans vous."), .content) }
+        let manquent = Visage.calcul(String(b.facturesManquantes))
+        if n == b.gestes.count {
+            return Parole(t("\(b.facturesManquantes) factures à retrouver en \(lettres(n)) gestes."), manquent)
+        }
+        return Parole(t(n == 1 ? "Plus qu’un geste." : "Plus que \(lettres(n)) gestes."), manquent)
+    }
+
+    public static func geste(_ g: Geste) -> Parole {
+        switch g.etat {
+        case .recu: return Parole(t("\(g.nom), tout est là."), .content)
+        case .demande: return Parole(t("J’attends la réponse."), .mail)
+        case .force:
+            let dit = switch g.piece {
+            case .factures: "Vous les avez retrouvées ? Je les prends."
+            case .facture: "Vous l’avez retrouvée ? Je la prends."
+            default: "Vous l’avez retrouvé ? Je le prends."
+            }
+            return Parole(t(dit), .yeux(.bas))
+        case nil: break
+        }
+        return switch (g.genre, g.piece) {
+        case (.fichier, _): Parole(t("Un seul fichier pour les \(g.nombre) factures."), .page)
+        case (.chiffres, _): Parole(t("Combien valait votre stock le 31 au soir ?"), .yeux(.bas))
+        case (.mail, .echeancier): Parole(t("L’échéancier du contrat suffit pour l’année."), .mail)
+        case (.mail, .facture): Parole(t("Je lui demande un double. Relisez, envoyez."), .mail)
+        default: Parole(t("J’ai écrit à \(g.destinataire ?? g.nom). Relisez, envoyez."), .mail)
+        }
+    }
+
+    public static let sansFacture = Parole(t("Je peux faire sans, mais attention."), .yeux(.bas))
+    public static let anDernier = Parole(t("Je peux reprendre l’an dernier, mais attention."), .yeux(.bas))
+    public static func stock(_ m: Montant?) -> Parole { Parole(t("Combien valait votre stock le 31 au soir ?"), m.map(Visage.somme) ?? .yeux(.bas)) }
+    public static func caisse(_ m: Montant?) -> Parole { Parole(t("Et dans la caisse, combien d’espèces ?"), m.map(Visage.somme) ?? .yeux(.bas)) }
+    public static func stockLu(_ m: Montant) -> Parole { Parole(t("J’ai lu \(m.rond) sur votre liste."), Visage.somme(m)) }
+    public static func demande(_ destinataire: String) -> Parole { Parole(t("C’est parti. \(destinataire) me répond directement."), .mail) }
+    public static func aRepondu(_ destinataire: String) -> Parole { Parole(t("\(destinataire) a répondu."), .content) }
+    public static func continueSans(_ collaborateur: String) -> Parole { Parole(t("D’accord, on continue sans. \(collaborateur) le voit aussi."), .content) }
+
+    public static let stockManque = Parole(t("Il me faut votre stock, même à peu près."), .yeux(.bas))
+    public static let caisseManque = Parole(t("Et les espèces de la caisse ?"), .yeux(.bas))
+    public static let jeLis = Parole(t("Parfait, je le lis et je le range."), .lire)
+
+    public static let litTout = Parole(t("Je les lis toutes."), .lire)
+    public static func toutLu(_ n: Int) -> Parole { Parole(t("Vos \(n) factures y sont toutes."), .content) }
+    public static func dUnCoup(_ n: Int) -> Parole { Parole(t("\(n) d’un coup, bravo !"), .content) }
+
+    // MARK: Documents
+
+    public static let prets = Parole(t("Tout est là, prêt à envoyer."), .content)
+    public static func rayon(_ r: Rayon) -> Parole { Parole(t("Tout est rangé, jusqu’à vos statuts."), .content) }
+    public static func documentsVides(_ c: String) -> Parole { Parole(t("\(c) prépare vos papiers."), .page) }
+    public static let reserve = Parole(t("Ici, vous envoyez les factures."), .yeux(.bas))
+
+    // MARK: Questions
+
+    public static func questions(_ collaborateur: String) -> Parole { Parole(t("Demandez-moi. \(collaborateur) relit mes réponses."), .content) }
+    public static let regarde = Parole(t("Je regarde…"), .lire)
+    public static let trouveReponse = Parole(t("J’ai trouvé."), .content)
+    public static func repondra(_ collaborateur: String) -> Parole { Parole(t("\(collaborateur) vous répondra ici."), .mail) }
+
+    // MARK: Votre espace
+
+    public static func compte(_ prenom: String) -> Parole { Parole(t("Ici, c’est vous qui décidez.")) }
+    public static let avantDeFermer = Parole(t("Vous nous quittez ?"), .desole)
+
+    // MARK: Depuis une autre application
+
+    public static let partageArrive = Parole(t("Je regarde ce que c’est."), .lire)
+    public static func partageConnu(reste: Int) -> Parole {
+        Parole(t(reste > 1 ? "Je la cherchais ! Plus que \(reste)." : reste == 1 ? "Je la cherchais ! Plus qu’une." : "Je la cherchais ! Tout y est."), .content)
+    }
+    public static func partageFini(_ jour: Jour) -> Parole { Parole(t("C’est fini. Payée le \(jour.long)."), .content) }
+
+    /// « six », « deux » : à voix haute, un petit nombre se dit en lettres.
+    static func lettres(_ n: Int) -> String {
+        let mots = ["zéro", "un", "deux", "trois", "quatre", "cinq", "six", "sept", "huit", "neuf", "dix"]
+        return mots.indices.contains(n) ? mots[n] : String(n)
+    }
+}
+
+extension Visage {
+    /// Une somme sur l'écran du robot : au centime si elle tient, sinon arrondie à l'euro.
+    public static func somme(_ m: Montant) -> Visage {
+        .calcul([m.complet, m.rond].first { Pinceau.largeur($0) <= colonnes } ?? String(m.rond.prefix(8)))
+    }
+}

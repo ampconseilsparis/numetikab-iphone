@@ -1,0 +1,17 @@
+{
+  "id": "depot-1",
+  "fournisseur": "Primeurs Lacroix",
+  "nature": "facture",
+  "jour": "2026-12-04",
+  "montant": 21460,
+  "origine": "photo",
+  "sens": "achat",
+  "suivi": [
+    { "quand": "2027-01-13T14:02" },
+    { "lieu": "Achats 2026" }
+  ],
+  "tva": 1119,
+  "comptee": "Marchandises",
+  "reglement_nom": "Payée",
+  "reglement": "par carte, le 4 décembre"
+}

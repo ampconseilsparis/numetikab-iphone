@@ -1,0 +1,13 @@
+{
+  "expediteur": "Service des impôts",
+  "objet": "Rappel de paiement",
+  "jour": "2027-01-06",
+  "sujet": "CFE 2026",
+  "montant": 61200,
+  "points": [
+    { "titre": "Un rappel pour la CFE", "detail": "L’impôt du local, chaque année", "montant": 61200 },
+    { "titre": "Vous l’avez déjà payée", "detail": "Le 15 décembre, depuis votre compte" },
+    { "titre": "Claire répond aux impôts", "detail": "Vous n’avez rien à faire" }
+  ],
+  "dit": { "dit": "Pas d’inquiétude, c’est déjà payé.", "visage": "content" }
+}
