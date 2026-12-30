@@ -3,7 +3,7 @@ extension Paroles {
     public static func aVous(_ a: Argent, _ aujourdhui: Jour) -> Parole {
         let m = a.aVous(aujourdhui)
         guard m > .zero else { return Parole(t("Attention, tout votre compte est déjà promis."), .desole) }
-        return Parole(t("Sur votre compte, \(m.rond) sont vraiment à vous."), .somme(m))
+        return Parole(t("Sur votre compte, \(m.rond) sont vraiment à vous."), .somme(m.arrondi))
     }
     public static let argentVide = Parole(t("Votre compte arrive bientôt ici."), .page)
 
@@ -12,9 +12,9 @@ extension Paroles {
         let (rang, bas) = p.auPlusBas
         guard bas.centimes >= 0 else {
             let manque = Montant(centimes: -bas.centimes)
-            return Parole(t("Il manquerait \(manque.rond) le \(p.jour(rang).long)."), .somme(manque))
+            return Parole(t("Il manquerait \(manque.rond) le \(p.jour(rang).long)."), .somme(manque.arrondi))
         }
-        guard bas.centimes >= 200_000 else { return Parole(t("Oui, mais ce serait juste : \(bas.rond) au plus bas."), .somme(bas)) }
+        guard bas.centimes >= 200_000 else { return Parole(t("Oui, mais ce serait juste : \(bas.rond) au plus bas."), .somme(bas.arrondi)) }
         return Parole(t("Oui, vous pouvez."), .content)
     }
     public static func leMois(_ b: BilanDuMois) -> Parole {
@@ -44,7 +44,7 @@ extension Paroles {
     public static let heuresParties = Parole(t("C’est parti. Les bulletins suivent."), .mail)
     public static func embauche(_ net: Int) -> Parole {
         let cout = Montant(euros: Idee.cout(net: net))
-        return Parole(t("Ça coûte environ \(cout.rond) par mois."), .somme(cout))
+        return Parole(t("Ça coûte environ \(cout.rond) par mois."), .somme(cout.arrondi))
     }
     public static func embaucheEnvoyee(_ c: String) -> Parole { Parole(t("\(c) s’occupe de tout."), .content) }
 

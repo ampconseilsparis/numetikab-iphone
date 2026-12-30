@@ -232,7 +232,7 @@ public enum Paroles {
     public static let anDernier = Parole(t("Je peux reprendre l’an dernier, mais attention."), .yeux(.bas))
     public static func stock(_ m: Montant?) -> Parole { Parole(t("Combien valait votre stock le 31 au soir ?"), m.map(Visage.somme) ?? .yeux(.bas)) }
     public static func caisse(_ m: Montant?) -> Parole { Parole(t("Et dans la caisse, combien d’espèces ?"), m.map(Visage.somme) ?? .yeux(.bas)) }
-    public static func stockLu(_ m: Montant) -> Parole { Parole(t("J’ai lu \(m.rond) sur votre liste."), Visage.somme(m)) }
+    public static func stockLu(_ m: Montant) -> Parole { Parole(t("J’ai lu \(m.rond) sur votre liste."), Visage.somme(m.arrondi)) }
     public static let demande = Parole(t("C’est parti. La réponse arrivera chez moi."), .mail)
     public static func aRepondu(_ destinataire: String) -> Parole { Parole(t("\(destinataire) a répondu."), .content) }
     public static func continueSans(_ collaborateur: String) -> Parole { Parole(t("D’accord, on continue sans."), .content) }

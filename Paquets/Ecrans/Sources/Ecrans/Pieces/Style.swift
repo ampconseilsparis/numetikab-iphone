@@ -151,17 +151,21 @@ struct BoutonCarte: ButtonStyle {
     var plein = false
 
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .texte(15, .semibold)
-            .multilineTextAlignment(.center)
-            .foregroundStyle(Color.marine)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 6)
-            .frame(maxWidth: .infinity, minHeight: 44)
-            .background(plein ? Color.bleuPale : .white, in: .rect(cornerRadius: 14))
-            .overlay { if !plein { RoundedRectangle(cornerRadius: 14).strokeBorder(Color.bordure, lineWidth: 1.5) } }
-            .contentShape(.rect(cornerRadius: 14))
-            .enfonce(configuration.isPressed)
+        // « Embaucher » tient sur une ligne, même à trois sur un petit iPhone.
+        ViewThatFits(in: .horizontal) {
+            configuration.label.texte(15, .semibold).lineLimit(1)
+            configuration.label.texte(13.5, .semibold).lineLimit(1)
+            configuration.label.texte(15, .semibold)
+        }
+        .multilineTextAlignment(.center)
+        .foregroundStyle(Color.marine)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
+        .frame(maxWidth: .infinity, minHeight: 44)
+        .background(plein ? Color.bleuPale : .white, in: .rect(cornerRadius: 14))
+        .overlay { if !plein { RoundedRectangle(cornerRadius: 14).strokeBorder(Color.bordure, lineWidth: 1.5) } }
+        .contentShape(.rect(cornerRadius: 14))
+        .enfonce(configuration.isPressed)
     }
 }
 

@@ -20,6 +20,9 @@ public struct Montant: Hashable, Comparable, Sendable {
         signe + Self.milliers((abs(centimes) + 50) / 100) + Typo.fixe + "€"
     }
 
+    /// La même, telle que `rond` l'écrit : l'écran du robot ne montre pas de centimes que sa phrase ne dit pas.
+    public var arrondi: Montant { Montant(euros: (centimes + (centimes < 0 ? -50 : 50)) / 100) }
+
     private var signe: String { centimes < 0 ? "–" + Typo.fixe : "" }
 
     /// « 1 240 »
