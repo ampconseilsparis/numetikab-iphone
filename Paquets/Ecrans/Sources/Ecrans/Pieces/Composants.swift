@@ -80,18 +80,20 @@ struct NomQuiTient: View {
     private let mots: Text
     private let taille: CGFloat
     private let graisse: Font.Weight
+    private let lignes: Int
 
-    init(_ nom: String, _ taille: CGFloat, _ graisse: Font.Weight) {
+    init(_ nom: String, _ taille: CGFloat, _ graisse: Font.Weight, lignes: Int = 2) {
         mots = Text(Typo.afficher(nom))
         self.taille = taille
         self.graisse = graisse
+        self.lignes = lignes
     }
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
             mots.texte(taille, graisse, .encre).lineLimit(1)
             mots.texte(taille - 2, graisse, .encre).lineLimit(1)
-            mots.texte(taille - 2, graisse, .encre).lineLimit(2).minimumScaleFactor(0.8)
+            mots.texte(taille - 2, graisse, .encre).lineLimit(lignes).minimumScaleFactor(0.8)
         }
     }
 }
