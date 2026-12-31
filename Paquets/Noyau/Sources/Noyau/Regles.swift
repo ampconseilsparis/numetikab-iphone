@@ -67,6 +67,14 @@ extension String {
     var mots: [String] { simplifie.split { !($0.isLetter || $0.isNumber) }.map(String.init) }
 }
 
+/// Un paiement dont il a dit pourquoi il n'a pas le papier.
+public struct PaiementExplique: Hashable, Sendable, Identifiable {
+    public let fournisseur: Fournisseur
+    public let paiement: Paiement
+    public let motif: Motif
+    public var id: Paiement.ID { paiement.id }
+}
+
 extension MoisEnCours {
     /// Les lignes de « À envoyer ».
     public var aEnvoyer: [Fournisseur] { Regroupement.ranger(fournisseurs).filter { !$0.manquants.isEmpty } }
@@ -88,6 +96,15 @@ extension MoisEnCours {
     /// Ceux qui ne viendront pas, mais dont le cabinet sait quoi faire.
     public var expliques: Int {
         fournisseurs.flatMap(\.paiements).count { $0.estExplique }
+    }
+    /// Les mêmes, un par un et avec ce qu'il en a dit : il les retrouve, et peut changer.
+    public var sansPapier: [PaiementExplique] {
+        Regroupement.ranger(fournisseurs).flatMap { f in
+            f.paiements.compactMap { p in
+                guard case .explique(let motif) = p.etat else { return nil }
+                return PaiementExplique(fournisseur: f, paiement: p, motif: motif)
+            }
+        }
     }
     /// Ceux que le client a pris, et qui attendent le réseau.
     public var enRoute: Int { fournisseurs.reduce(0) { $0 + $1.enRoute } }

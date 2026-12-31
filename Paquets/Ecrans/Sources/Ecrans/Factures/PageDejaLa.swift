@@ -1,7 +1,7 @@
 import Noyau
 import SwiftUI
 
-/// Tout ce qui est arrivé : ce que c'est, de qui, et où il en est.
+/// Tout ce qui est arrivé : ce que c'est, de qui, et où il en est. Et ce qu'il a dit ne pas avoir, pour qu'il puisse changer.
 struct PageDejaLa: View {
     @Bindable var espace: Espace
     /// Un seul genre de papier, ou tous.
@@ -14,6 +14,10 @@ struct PageDejaLa: View {
                 Carte {
                     LigneReglage(icone: .sansVous, nom: Textes.Factures.sansVous, valeur: Textes.papiers(mois.sansVous)) { espace.ouvrir(.sansVous) }
                 }
+            }
+            if let dits = espace.mois?.sansPapier, !dits.isEmpty {
+                TitreGroupe(Textes.Factures.pasLes(dits.count))
+                Lignes(dits) { d in LigneSansPapier(dit: d, collaborateur: espace.collaborateur) { espace.ouvrir(.fournisseur(d.fournisseur.id)) } }
             }
             if espace.papiers.isEmpty {
                 CarteVide(titre: Textes.Factures.videRecu, texte: Textes.Factures.videRecuSous)
@@ -30,6 +34,21 @@ struct PageDejaLa: View {
             }
         }
         .bas { BasPhoto(espace: espace) }
+    }
+}
+
+/// Chez qui, ce qu'il en a dit, et combien. Au doigt, la fiche s'ouvre avec « Changer ».
+private struct LigneSansPapier: View {
+    let dit: PaiementExplique
+    let collaborateur: String
+    let ouvrir: () -> Void
+
+    var body: some View {
+        let f = dit.fournisseur
+        LigneGenre(genre: Genre(f.nature), nom: f.nature.duMois ? Textes.Factures.genre(f) : f.nom,
+                   sous: Textes.SansPapier.etat(dit.motif, f.nature, collaborateur: collaborateur), ouvrir: ouvrir, droite: {
+            if let m = dit.paiement.montant { Somme(montant: m) }
+        })
     }
 }
 

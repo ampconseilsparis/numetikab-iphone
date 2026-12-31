@@ -113,6 +113,11 @@ public enum Textes {
         public static let dejaLa = "Déjà là"
         public static func dejaLa(_ n: Int) -> String { t(n > 1 ? "\(n) papiers déjà là" : n == 1 ? "1 papier déjà là" : dejaLa) }
         public static func dontSansVous(_ n: Int) -> String { n > 0 ? t(n > 1 ? "Dont \(n) arrivés sans vous" : "Dont 1 arrivé sans vous") : "" }
+        /// Ce qu'il a dit ne pas avoir se retrouve au même endroit : la ligne le dit.
+        public static func sousDejaLa(_ m: MoisEnCours) -> String {
+            m.expliques == 0 ? dontSansVous(m.sansVous) : t(m.recus > 0 ? "Et \(m.expliques) que vous n’avez pas" : "\(m.expliques) que vous n’avez pas")
+        }
+        public static func pasLes(_ n: Int) -> String { t(n > 1 ? "Ceux que vous n’avez pas" : "Celui que vous n’avez pas") }
         // Les genres, au-dessus de la liste
         public static let tout = "Tout"
         public static let genreBanque = "Banque"
