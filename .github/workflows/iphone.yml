@@ -77,7 +77,7 @@ jobs:
         if: ${{ !cancelled() && steps.photos.outcome == 'success' && matrix.xcode == '26.6' }}
         run: |
           python3 outils/comparer.py photos/iphone-17 Essais/reference bouges.txt && exit 0
-          [ -s bouges.txt ] && [ "$(wc -w < bouges.txt)" -le 6 ] || exit 1
+          n=$(wc -w < bouges.txt); [ "$n" -ge 1 ] && [ "$n" -le 6 ] || exit 1
           sh outils/photographier.sh build/Build/Products/Debug-iphonesimulator/NumetiKab.app photos/iphone-17 iPhone-17 large $(cat bouges.txt)
           python3 outils/comparer.py photos/iphone-17 Essais/reference
 
