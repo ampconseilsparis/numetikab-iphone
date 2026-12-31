@@ -26,6 +26,24 @@ struct ReponseTests {
         #expect(m.mois?.encoreAPrendre == 10)
     }
 
+    /// Ce qu'il a dit ne pas avoir se retrouve, avec sa réponse, et la ligne « Déjà là » le dit.
+    @Test func ceQuIlNAPasSeRetrouve() throws {
+        var m = try #require(try Exemples.manque().mois)
+        let net = { (s: String) in s.replacing("\u{a0}", with: " ") }
+        #expect(m.sansPapier.isEmpty && Textes.Factures.sousDejaLa(m) == Textes.Factures.dontSansVous(m.sansVous))
+        m.noter(.explique(.perdue), pour: "four-1")
+        m.noter(.explique(.personnelle), pour: "froid-1")
+        #expect(Set(m.sansPapier.map(\.id)) == ["four-1", "froid-1"] && m.sansPapier.count == m.expliques)
+        #expect(m.sansPapier.first { $0.id == "four-1" }?.motif == .perdue)
+        // Chaque ligne ouvre la fiche où « Changer » l'attend.
+        #expect(m.sansPapier.allSatisfy { d in Regroupement.ranger(m.fournisseurs).contains { $0.id == d.fournisseur.id && $0.paiements.contains(d.paiement) } })
+        #expect(net(Textes.Factures.sousDejaLa(m)) == "Et 2 que vous n’avez pas")
+        m.noter(nil, pour: "froid-1")
+        #expect(m.sansPapier.map(\.id) == ["four-1"] && net(Textes.Factures.sousDejaLa(m)) == "Et 1 que vous n’avez pas")
+        m.attendus = m.reste + m.expliques
+        #expect(m.recus == 0 && net(Textes.Factures.sousDejaLa(m)) == "1 que vous n’avez pas")
+    }
+
     /// Il a dit « je ne l'ai pas », et le papier est arrivé entre-temps.
     @Test func unPapierRecuLEmporte() throws {
         var m = try Exemples.manque()

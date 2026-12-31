@@ -6,7 +6,7 @@ import SwiftUI
 /// Un écran précis, sans rien qui bouge : GitHub le photographie à chaque envoi.
 public enum Vitrine: String, CaseIterable, Sendable {
     case mail, code, codeFaux, acces
-    case envoyer, dejaLa, sansVous, fini
+    case envoyer, dejaLa, dejaSans, sansVous, fini
     case fournisseur, sans, sansForce, retrouvee
     case releve, releveLu, mauvaisMois, caisse, caisseLue, unSoir, sansTicketZ, ouTrouver
     case demandes, demande, demandeSans, demandePage, demandeLue, demandeRecue, redemandee
@@ -50,6 +50,12 @@ public enum Vitrine: String, CaseIterable, Sendable {
         case .fermee: e.fermePar = Exemple.cabinet
 
         case .dejaLa: e.ouvrir(.dejaLa)
+        case .dejaSans:
+            // Deux papiers qu'il a dit ne pas avoir.
+            for (f, motif) in zip(e.mois?.achats ?? [], [Motif.perdue, .personnelle]) {
+                if let p = f.manquants.first { e.repondre(.explique(paiement: p.id, motif: motif)) }
+            }
+            e.ouvrir(.dejaLa)
         case .sansVous: e.ouvrir(.sansVous)
         case .fini: await toutEnvoyer(e)
         case .fournisseur: if let f = e.mois?.fournisseurs.first { e.ouvrir(.fournisseur(f.id)) }

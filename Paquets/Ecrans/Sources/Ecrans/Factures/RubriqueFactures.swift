@@ -53,7 +53,7 @@ struct RubriqueFactures: View {
             Carte {
                 if la {
                     LigneGenre(genre: .deja, nom: espace.mois.map { Textes.Factures.dejaLa($0.recus) } ?? Textes.Factures.dejaLa,
-                               sous: espace.mois.map { Textes.Factures.dontSansVous($0.sansVous) } ?? "") { espace.ouvrir(.dejaLa) }
+                               sous: espace.mois.map { Textes.Factures.sousDejaLa($0) } ?? "") { espace.ouvrir(.dejaLa) }
                 }
                 if la, espace.bilan != nil { Trait() }
                 if let b = espace.bilan {

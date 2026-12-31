@@ -214,6 +214,22 @@ struct GestesTests {
         #expect(e.prise.pile.count == 1)
     }
 
+    /// « Je ne l'ai pas », puis il se ravise : il le retrouve dans « Déjà là », et peut changer.
+    @Test func ilRetrouveCeQuIlADit() async throws {
+        let e = await ouvrir()
+        await e.expliquer("froid-1", .personnelle)
+        #expect(e.mois?.reste == 6)
+        e.ouvrir(.dejaLa)
+        let dit = try #require(e.mois?.sansPapier.first)
+        #expect(dit.id == "froid-1" && dit.motif == .personnelle)
+        e.ouvrir(.fournisseur(dit.fournisseur.id))
+        #expect(e.fournisseur(dit.fournisseur.id)?.paiements.contains { $0.id == "froid-1" } == true)
+        e.changer("froid-1")
+        #expect(e.mois?.reste == 7 && e.mois?.sansPapier.isEmpty == true)
+        e.revenir()
+        #expect(e.page == .dejaLa)
+    }
+
     @Test func lesReponsesPartentDansLOrdre() async {
         let e = await ouvrir()
         e.changerReseau(false)
