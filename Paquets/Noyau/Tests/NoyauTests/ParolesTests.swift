@@ -242,6 +242,7 @@ struct ParolesTests {
         #expect(t("Bonjour ! À quelle adresse ?") == "Bonjour\u{a0}! À\u{a0}quelle adresse\u{a0}?")
         #expect(t("La TVA de mai") == "La TVA de mai")
         #expect(Typo.afficher("Allez-y, 1 312 € ?") == "Allez-\u{2060}y, 1\u{a0}312\u{a0}€\u{a0}?")
+        #expect(Typo.afficher("C'est l'échéancier.") == "C’est l’échéancier.")
     }
 
     @Test func leMoisSeDitAvecSonArticle() {
