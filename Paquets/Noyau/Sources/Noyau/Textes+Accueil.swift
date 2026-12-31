@@ -6,6 +6,8 @@ extension Textes {
         public static let fichier = "Fichier"
         public static func ilManque(_ n: Int) -> String { t(n > 1 ? "Il manque \(n) papiers" : "Il manque un papier") }
         public static func sansFacture(_ m: Montant) -> String { t("\(m.rond) payés sans facture") }
+        /// Le nombre d'au-dessus ne parle que de ce mois-là.
+        public static func pour(_ mois: Int) -> String { t("Pour \(Jour.nom(duMois: mois))") }
         public static let unParUn = t("Montrez-les-moi un par un")
         public static let montrezLe = t("Montrez-le-moi")
         public static let montrezCePapier = t("Montrez-moi ce papier")
@@ -13,9 +15,11 @@ extension Textes {
         public static func jeVois(_ nature: Nature) -> String { t(nature.estFeminin ? "Je la vois" : "Je le vois") }
         public static func jenVois(_ n: Int) -> String { t("J’en vois \(n)") }
         public static let bougezPas = t("Ne bougez plus")
+        /// Il voit un papier, sans savoir ce que c'est : la photo ne part pas toute seule.
+        public static let touchez = t("Touchez le bouton blanc")
         public static func jeLis(_ nature: Nature) -> String { t(nature.estFeminin ? "Je la lis" : "Je le lis") }
         public static func jeLesLis(_ n: Int) -> String { t(n > 1 ? "Je lis vos \(n) fichiers" : "Je lis votre fichier") }
-        public static let suivante = t("Vous pouvez montrer la suivante")
+        public static let suivante = t("Vous pouvez continuer")
         public static let floue = t("La photo est floue")
         public static let encoreUneFois = t("Montrez-la encore une fois")
         public static func page(_ n: Int, sur: Int?) -> String { t(sur.map { "Page \(n) sur \($0)" } ?? "Page \(n)") }
@@ -92,7 +96,7 @@ extension Textes {
         public static func bilan(_ n: Int) -> String { t(n > 1 ? "Il reste \(n) choses à retrouver" : "Il reste une chose à retrouver") }
         public static func carte(_ n: Int, sur total: Int) -> String { t("Carte \(n) sur \(total)") }
         public static func moisComplet(_ mois: Int) -> String { t("\(Jour.nom(duMois: mois).majuscule) est complet") }
-        public static func jePreviens(_ mois: Int) -> String { t("Je vous préviens quand \(Jour.nom(duMois: mois)) arrive") }
+        public static func jePreviens(_ mois: Int) -> String { t("Je vous préviens pour \(Jour.nom(duMois: mois))") }
 
         // MARK: Les pochettes
 
@@ -112,7 +116,7 @@ extension Textes {
         public static let dejaLa = t("Déjà là")
         public static let rienDuMois = t("Le cabinet vous préviendra ici quand il aura besoin d’un relevé.")
         public static func ilEnManque(_ n: Int) -> String { t("Il en manque \(n)") }
-        public static func toutesArrivees(_ mois: Int) -> String { t("Toutes vos factures \(Textes.Factures.de(mois)) sont arrivées") }
+        public static func toutesArrivees(_ mois: Int?) -> String { t("Toutes vos factures \(mois.map { Textes.Factures.de($0) + " " } ?? "")sont arrivées") }
         public static let rienAchete = t("Aucune facture à envoyer pour le moment")
         public static let aEnvoyer = t("À envoyer")
         public static let toutes = "Toutes"

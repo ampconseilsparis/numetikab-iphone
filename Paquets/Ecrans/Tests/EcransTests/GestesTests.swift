@@ -221,6 +221,48 @@ struct GestesTests {
         try await Task.sleep(for: .seconds(1.2))
         let deposes = await arrives()
         #expect(deposes == ["froid-1"] && !e.prise.compte && e.prise.pile.isEmpty)
+        // On ne lui demande pas de ne plus bouger pour rien.
+        #expect(e.devantLui == .encoreLui && e.enTete.sous != T.bougezPas)
+    }
+
+    /// Un livre, un écran : l'appareil le voit, mais il attend qu'il appuie.
+    @Test func ceQuIlNeReconnaitPasAttendQuIlAppuie() async throws {
+        let e = await ouvrir()
+        appareil.seul = true
+        appareil.reconnus = false
+        appareil.devant = [Cliche(fichier: Data("livre".utf8), lecture: Lecture(nature: .ticket))]
+        e.photographier(.papier(nil))
+        await attendre { e.prise.etape == .net }
+        #expect(e.enTete == EnTete(T.jeVois(.facture), T.touchez, .yeux(.bas)))
+        try await Task.sleep(for: .seconds(1.2))
+        #expect(!e.prise.compte && e.prise.pile.isEmpty && e.partance == nil)
+        await e.declencher()
+        await ranger(e)
+        #expect(e.partance?.inconnu == true)
+    }
+
+    /// Le temps de lire, on lui demande seulement de ne pas bouger.
+    @Test func ilLitAvantDeDecider() async throws {
+        let e = await ouvrir()
+        appareil.seul = true
+        appareil.reconnus = nil
+        appareil.devant = [try facture("froid-1", e)]
+        e.photographier(.papier(nil))
+        await attendre { e.prise.etape == .net }
+        #expect(e.enTete == EnTete(T.jeVois(.facture), T.bougezPas, .yeux(.bas)) && !e.prise.compte && e.devantLui == .seLit)
+    }
+
+    /// Un document que le cabinet demande : il n'y a rien à reconnaître dessus, il part quand même tout seul.
+    @Test func unDocumentDemandePartToutSeul() async throws {
+        let e = await ouvrir()
+        try demander(e)
+        appareil.seul = true
+        appareil.reconnus = false
+        appareil.devant = [Cliche(fichier: image(2), lecture: Lecture(nature: .ticket))]
+        e.photographier(.papier("carte-grise"))
+        await attendre { e.prise.compte }
+        #expect(e.enTete.sous == T.bougezPas)
+        await attendre { e.prise.pile.count == 1 }
     }
 
     /// Un livre posé sur la table : pris tout seul, il ne part pas. S'il appuie, il part.
@@ -435,7 +477,7 @@ struct GestesTests {
         // Son total ne se lit pas : ceux qu'il a promis passent devant.
         await prendre([Cliche(fichier: Data("sans total".utf8), lecture: Lecture(nature: .facture, fournisseur: "Primeurs Lacroix"))], e)
         guard case .doute(_, let choix) = e.prise.etape else { throw Inattendu(e) }
-        #expect(choix == ["primeurs-2", "primeurs-3"])
+        #expect(choix.prefix(2) == ["primeurs-2", "primeurs-3"] && choix.count == 4)
         await e.trancher("primeurs-2")
         #expect(e.promis == ["primeurs-3"])
     }
@@ -457,10 +499,10 @@ struct GestesTests {
         let courrier = try Contrat.lire(Courrier.self, Data(contentsOf: ou)), facture = Lecture(nature: .facture)
         let exemple = AppareilExemple(AppareilExemple.Pile(papiers: [:], ticketCarte: facture, factureRetrouvee: facture, courrier: courrier, stock: .zero), vite: true)
         var avant: [Int] = [], apres: [Int] = []
-        for await n in exemple.voir(e.sujet) { avant.append(n) }
+        for await n in exemple.voir(e.sujet) { avant.append(n.nets) }
         toutRecevoir(e)
         #expect(e.sujet.quoi == .papiers([]))
-        for await n in exemple.voir(e.sujet) { apres.append(n) }
+        for await n in exemple.voir(e.sujet) { apres.append(n.nets) }
         #expect(avant == [0, 1] && apres == [0])
         #expect(e.prise.etape == .vise && e.enTete.titre == T.toutEstLa)
     }
@@ -515,18 +557,174 @@ struct GestesTests {
 
     // MARK: Les pochettes
 
-    @Test func lesAchatsDuMois() async throws {
-        let e = await ouvrir()
-        #expect(e.achats.filter { $0.aEnvoyer }.map { $0.id } == ["primeurs-1", "primeurs-2", "froid-1", "four-1", "primeurs-3"])
-        #expect(e.sansFacture == Montant(centimes: 136_342))
-        #expect(Pochette.allCases.map { e.manquent($0) } == [2, 5, 1, 1])
+    /// Le mois demandé et le reste de l'année : la pastille, la pochette et la liste disent le même nombre.
+    @Test func lesAchatsDuMoisEtDeLAnnee() async throws {
+        let e = await ouvrir(), manquent = e.achats.filter(\.aEnvoyer).map(\.id)
+        #expect(manquent.count == 75 && Set(["primeurs-1", "primeurs-2", "froid-1", "four-1", "primeurs-3"]).isSubset(of: manquent))
+        #expect(e.parFournisseur.reduce(0) { $0 + $1.manquent } == 75)
+        #expect(e.sansFactureDuMois == Montant(centimes: 136_342) && e.sansFacture == Montant(centimes: 4_503_742))
+        #expect(Pochette.allCases.map { e.manquent($0) } == [2, 75, 1, 1])
         await prendre([try facture("froid-1", e)], e)
         await e.expliquer("four-1", .personnelle)
         let froid = try #require(e.achats.first { $0.id == "froid-1" }), four = try #require(e.achats.first { $0.id == "four-1" })
         #expect(froid.papier?.fournisseur == "Froid Express" && !froid.aEnvoyer && !four.aEnvoyer && four.papier == nil)
-        // Son papier n'est pas compté une deuxième fois.
-        #expect(e.achats.count { $0.nom == "Froid Express" } == 1)
-        #expect(e.sansFacture == Montant(centimes: 89_925) && e.manquent(.achats) == 3)
+        // Son papier n'est pas compté une deuxième fois : celle de décembre, et celle de juillet qui manque encore.
+        #expect(e.achats.count { $0.nom == "Froid Express" } == 2)
+        #expect(e.sansFactureDuMois == Montant(centimes: 89_925) && e.manquent(.achats) == 73)
+    }
+
+    // MARK: Par fournisseur
+
+    /// Une ligne par fournisseur, le plus gros de ce qui manque en haut. Une seule facture garde sa ligne à elle.
+    @Test func uneLigneParFournisseur() async throws {
+        let e = await ouvrir(), tous = e.parFournisseur, (ici, partis) = e.lignes(tous)
+        #expect(tous.map(\.nom) == ["Loyer", "Halles Moreau", "Primeurs Lacroix", "Froid Express", "Lave-vaisselle loué", "Location du four"])
+        #expect(tous.map(\.manquent) == [12, 28, 20, 2, 12, 1])
+        #expect(ici.map(\.id) == ["chez-loyer", "chez-halles moreau", "chez-primeurs lacroix", "chez-froid express", "chez-lave vaisselle loue", "four-1"] && partis.isEmpty)
+        // Lacroix : trois en décembre et dix-sept avant. Un relevé suffit pour le loyer.
+        let lacroix = try #require(e.chez("primeurs lacroix")), loyer = try #require(e.chez("loyer"))
+        #expect(e.resume(lacroix) == Textes.Pochettes.factures(20, .facture, "par carte") && e.combien(lacroix) == Textes.Accueil.factures(20, .facture, nil))
+        #expect(loyer.geste.map(Textes.Bilan.resume) == e.resume(loyer) && e.combien(loyer) == Textes.Bilan.combien(12, .releve))
+        // Sa page : le plus récent en haut, un mois à la fois.
+        let mois = e.montres(lacroix)
+        #expect(mois.first?.jour?.mois == 12 && mois.first?.achats.map(\.id) == ["primeurs-3", "primeurs-2", "primeurs-1"] && mois.count == 12)
+        #expect(e.colonnes(lacroix).map(\.nombre) == [2, 1, 2, 2, 1, 2, 1, 2, 1, 1, 2, 3])
+    }
+
+    /// Toutes les factures d'un fournisseur, l'une après l'autre : chacune trouve sa ligne, celle du mois comme une plus ancienne.
+    @Test func toutUnFournisseurALaSuite() async throws {
+        let e = await ouvrir()
+        e.ouvrir(chez: "froid express")
+        e.photographier(.papier(nil), chez: "froid express")
+        #expect(e.vises == ["froid-1", "froid-an-01"] && e.enTete == EnTete("Froid Express", T.encore(2), .yeux(.bas)))
+        await prendre([try facture("froid-an-01", e)], e)
+        // Il en reste une : l'appareil l'attend.
+        #expect(e.vue == .photo && e.vises == ["froid-1"] && e.carteDevant?.id == "papiers-chez-froid express" && e.mois?.reste == 7)
+        #expect(e.enTete == EnTete("Froid Express", T.montrezCePapier, .yeux(.bas)))
+        await prendre([try facture("froid-1", e)], e)
+        // La dernière : il retrouve la liste, pas une page vide.
+        await attendre { e.vue == .pochette(.achats) }
+        let deposes = await arrives()
+        #expect(deposes == ["froid-an-01", "froid-1"] && e.page == nil && e.chez("froid express")?.manquent == 0 && e.manquent(.achats) == 73)
+        #expect(e.geste("froid")?.etat == .recu && e.mois?.reste == 6)
+    }
+
+    /// Il touche une ligne chez un fournisseur : il y revient, et rien d'autre n'a bougé.
+    @Test func depuisLaPageDUnFournisseur() async throws {
+        let e = await ouvrir()
+        e.ouvrir(chez: "primeurs lacroix")
+        e.ligne = "lacroix-05"
+        e.photographier(.papier("lacroix-05"))
+        #expect(e.vises == ["lacroix-05"])
+        await prendre([try facture("lacroix-05", e)], e)
+        await attendre { e.vue == .pochette(.achats) }
+        #expect(e.page == .fournisseur("primeurs lacroix") && e.ligne == "lacroix-05" && e.chez("primeurs lacroix")?.manquent == 19)
+        #expect(e.geste("primeurs")?.recus == 1 && e.geste("primeurs")?.nombre == 17 && e.manquent(.achats) == 74 && e.mois?.reste == 7)
+        // La facture qu'il vient de montrer reste sous ses yeux.
+        #expect(e.montres(try #require(e.chez("primeurs lacroix"))).flatMap(\.achats).contains { $0.id == "lacroix-05" })
+    }
+
+    /// Le nom écrit sur la facture n'est pas celui de la banque : chez le fournisseur qu'il a touché, la somme et le jour suffisent.
+    @Test func unAutreNomSurLaFacture() async throws {
+        let e = await ouvrir()
+        e.ouvrir(chez: "primeurs lacroix")
+        e.photographier(.papier(nil), chez: "primeurs lacroix")
+        var papier = try facture("lacroix-08", e)
+        papier.lecture.fournisseur = "SARL Lacroix et fils"
+        await prendre([papier], e)
+        let deposes = await arrives()
+        #expect(deposes == ["lacroix-08"] && e.chez("primeurs lacroix")?.manquent == 19 && e.vue == .photo)
+    }
+
+    /// Le mail parti, ses factures ne sont plus à chercher. Celles du mois, qu'il ne demandait pas, gardent leur case.
+    @Test func leMailVautPourLeResteDeLAnnee() async throws {
+        let e = await ouvrir(), geste = try #require(e.geste("primeurs"))
+        e.ouvrir(chez: "primeurs lacroix")
+        await e.ecrire(geste)
+        let lacroix = try #require(e.chez("primeurs lacroix"))
+        #expect(lacroix.manquent == 3 && lacroix.demandees == 17 && e.resume(lacroix) == Textes.Pochettes.resume(3, demandees: 17))
+        #expect(e.manquent(.achats) == 58 && e.page == .fournisseur("primeurs lacroix"))
+        // Il en retrouve une quand même.
+        e.photographier(.papier("lacroix-02"))
+        await prendre([try facture("lacroix-02", e)], e)
+        await attendre { e.vue == .pochette(.achats) }
+        #expect(e.chez("primeurs lacroix")?.demandees == 16 && e.manquent(.achats) == 58 && e.page == .fournisseur("primeurs lacroix"))
+    }
+
+    /// Tout est demandé chez ce fournisseur : sa page se referme, et il passe dans « Déjà demandées ».
+    @Test func toutEstDemande() async throws {
+        let e = await ouvrir(), loyer = try #require(e.geste("loyer"))
+        e.ouvrir(chez: "loyer")
+        await e.ecrire(loyer)
+        let (ici, partis) = e.lignes(e.parFournisseur)
+        #expect(e.page == nil && partis.map(\.id) == ["chez-loyer"] && ici.first?.id == "chez-halles moreau" && e.manquent(.achats) == 63)
+        // Le mail n'était pas parti : elles reviennent toutes.
+        e.seRaviser(loyer)
+        #expect(e.chez("loyer")?.manquent == 12 && e.manquent(.achats) == 75 && e.lignes(e.parFournisseur).demandees.isEmpty)
+    }
+
+    /// « Continuer sans », en deux fois. Elles sortent toutes de la liste, et il peut changer d'avis.
+    @Test func continuerSansToutUnFournisseur() async throws {
+        let e = await ouvrir(), halles = try #require(e.geste("halles"))
+        e.ouvrir(chez: "halles moreau")
+        await e.passerOutre(halles)
+        #expect(e.force == "halles" && e.manquent(.achats) == 75)
+        await e.passerOutre(halles)
+        #expect(e.chez("halles moreau")?.manquent == 0 && e.manquent(.achats) == 47 && e.page == nil)
+        #expect(e.achats.count { $0.chez == "halles moreau" && $0.dit == .sansFacture } == 28)
+        e.seRaviser(try #require(e.geste("halles")))
+        #expect(e.manquent(.achats) == 75)
+    }
+
+    /// Une ancienne qu'il n'a pas : elle seule quitte la liste, et il peut changer d'avis.
+    @Test func uneAncienneQuIlNAPas() async throws {
+        let e = await ouvrir()
+        e.ouvrir(chez: "halles moreau")
+        await e.expliquer("halles-03", .perdue)
+        #expect(e.chez("halles moreau")?.manquent == 27 && e.manquent(.achats) == 74 && e.mois?.reste == 7)
+        #expect(e.achats.first { $0.id == "halles-03" }?.dit == .perdue && e.page == .fournisseur("halles moreau"))
+        e.changer("halles-03")
+        #expect(e.manquent(.achats) == 75 && e.geste("halles")?.nombre == 28)
+    }
+
+    /// Un fournisseur se cherche par son nom, une facture par sa somme : elle se montre toute seule, sans ouvrir son fournisseur.
+    @Test func laRecherche() async throws {
+        let e = await ouvrir(), tous = e.parFournisseur
+        e.recherche = "moreau"
+        #expect(e.lignes(tous).aEnvoyer.map(\.id) == ["chez-halles moreau"])
+        e.recherche = "1240"
+        #expect(e.lignes(tous).aEnvoyer.map(\.id) == ["froid-an-01"])
+        e.recherche = "rien de tout ça"
+        #expect(e.lignes(tous).aEnvoyer.isEmpty)
+    }
+
+    /// Un relevé pour l'année : en photo, il répond pour tout. En fichier, il attend que l'agent l'ouvre, sans rien annoncer.
+    @Test(arguments: [false, true]) func unSeulPapierPourLAnnee(fichier: Bool) async throws {
+        let e = await ouvrir(), releve = Lecture(nature: .facture, fournisseur: "SCI des Lilas")
+        e.ouvrir(chez: "loyer")
+        if fichier {
+            e.choisir(.fichiers, pour: .geste("loyer"))
+            await choisir([Cliche(fichier: Data("relevé".utf8), lecture: releve, origine: .fichier)], e)
+            #expect(e.geste("loyer")?.etat == .lecture && e.parole == Paroles.fichierArrive && e.lampe == nil)
+        } else {
+            e.photographier(.geste("loyer"))
+            await prendre([Cliche(fichier: Data("relevé".utf8), lecture: releve)], e)
+            // Rien ne dit combien de pages il a : c'est lui qui le dit.
+            #expect(e.attendSuite && e.vue == .photo)
+            await cEstTout(e)
+            await attendre { e.vue == .pochette(.achats) }
+            #expect(e.geste("loyer")?.etat == .recu)
+        }
+        #expect(e.page == nil && e.manquent(.achats) == 63 && e.chez("loyer")?.manquent == 0)
+        await e.charger()
+        #expect(e.geste("loyer")?.etat == .recu && e.manquent(.achats) == 63)
+    }
+
+    /// Ils n'en donnent que le nombre : la facture se compte sans avoir sa ligne.
+    private func sansListe(_ geste: Geste.ID, _ e: Espace) throws {
+        let i = try #require(e.base.bilan?.gestes.firstIndex { $0.id == geste })
+        e.base.bilan?.gestes[i].paiements = nil
+        e.recalculer()
     }
 
     /// Ce qu'il a vendu n'est pas un achat.
@@ -552,7 +750,14 @@ struct GestesTests {
 
     @Test func lEnTeteDuMois() async throws {
         let e = await ouvrir()
-        #expect(e.enTete == EnTete(T.ilManque(7), T.sansFacture(Montant(centimes: 136_342))) && e.antenne == .jaune)
+        // Il en manque aussi avant décembre : ce nombre-là ne parle que du mois.
+        #expect(e.enTete == EnTete(T.ilManque(7), T.pour(12)) && e.antenne == .jaune)
+        let annee = e.base.bilan
+        e.base.bilan = nil
+        e.recalculer()
+        #expect(e.enTete == EnTete(T.ilManque(7), T.sansFacture(Montant(centimes: 136_342))))
+        e.base.bilan = annee
+        e.recalculer()
         e.changerReseau(false)
         #expect(e.enTete == EnTete(T.sansReseau, T.partiront(0), .desole))
         e.changerReseau(true)
@@ -1015,8 +1220,9 @@ struct GestesTests {
         #expect(e.mois?.expliques == 1 && e.mois?.recus == 29)
     }
 
-    @Test func uneFactureSurDixSept() async {
+    @Test func uneFactureSurDixSept() async throws {
         let e = await ouvrir()
+        try sansListe("primeurs", e)
         let mars = Lecture(nature: .facture, fournisseur: "Primeurs Lacroix", jour: Jour(annee: 2026, mois: 3, jour: 8), montant: Montant(centimes: 21_460))
         e.ouvrir(.annee, dans: .achats)
         e.ouvrir(.geste("primeurs"))
@@ -1030,8 +1236,9 @@ struct GestesTests {
     }
 
     /// Une seule facture suffisait : il retrouve la route de l'année.
-    @Test func leGesteRegleRameneALAnnee() async {
+    @Test func leGesteRegleRameneALAnnee() async throws {
         let e = await ouvrir()
+        try sansListe("froid", e)
         e.ouvrir(.annee, dans: .achats)
         e.ouvrir(.geste("froid"))
         e.photographier(.geste("froid"))
@@ -1042,15 +1249,15 @@ struct GestesTests {
 
     // MARK: Trouver la bonne ligne
 
-    /// Le total ne se lit pas : la ligne qu'il a touchée passe devant, et il montre la bonne.
+    /// Le total ne se lit pas : la ligne qu'il a touchée passe devant, puis les plus récentes, et il montre la bonne.
     @Test func unDouteDemande() async throws {
         let e = await ouvrir(), papier = Lecture(nature: .facture, fournisseur: "Primeurs Lacroix")
         e.photographier(.papier("primeurs-3"))
         await prendre([Cliche(fichier: Data("une".utf8), lecture: papier)], e)
-        #expect(e.prise.etape == .doute(papier, ["primeurs-3", "primeurs-1", "primeurs-2"]) && e.mois?.reste == 7)
+        #expect(e.prise.etape == .doute(papier, ["primeurs-3", "lacroix-17", "primeurs-1", "primeurs-2"]) && e.mois?.reste == 7)
         await e.trancher("primeurs-1")
         #expect(e.mois?.reste == 6)
-        // Aucune des trois : le cabinet s'en occupe.
+        // Aucune de celles-là : le cabinet s'en occupe.
         await prendre([Cliche(fichier: Data("deux".utf8), lecture: papier)], e)
         await e.trancher(nil)
         let deposes = await arrives()
@@ -1129,6 +1336,23 @@ struct GestesTests {
         #expect(deposes.count == 1 && seul.paiement == "froid-1" && e.mois?.reste == 6 && e.prise.pile.isEmpty)
         #expect(seul.lecture.montant == Montant(centimes: 28_417) && seul.lecture.fournisseur == "Froid Express")
         #expect(PDFDocument(data: seul.fichier)?.pageCount == 3)
+    }
+
+    /// Entre deux pages, la carte du papier commencé reste là : celle du mois ne revient pas une seconde.
+    @Test func laCarteResteEntreDeuxPages() async throws {
+        let e = await ouvrir()
+        appareil.devant = [page(1), page(2)]
+        await e.declencher()
+        await attendre { e.attendSuite && e.prise.etape == .net }
+        // La suite est devant lui : il ne la demande plus.
+        #expect(e.pagesEnMain && e.enTete == EnTete(T.page(2, sur: 3), T.bougezPas, .yeux(.bas)))
+        appareil.lent = true
+        await e.declencher()
+        #expect(e.enLecture && !e.attendSuite && e.pagesEnMain && e.enTete == EnTete(T.jeLis(.facture), T.suivante, .lire))
+        await attendre { appareil.enLecture == 1 }
+        appareil.rendre()
+        await attendre { e.attendSuite }
+        #expect(e.pagesEnMain && e.enTete == EnTete(T.page(3, sur: 3), T.laSuite, .yeux(.bas)))
     }
 
     /// Une facture d'une page, une de trois, une autre d'une page : trois factures, sans rien toucher d'autre que le déclencheur.
@@ -1246,6 +1470,26 @@ struct GestesTests {
         appareil.rendre()
         await attendre { e.lectures.isEmpty }
         #expect(e.prise.tas.map(\.count) == [2] && e.pageSuivante == 3)
+    }
+
+    /// Il tourne la page pendant que la première se lit. La page 2 ne dit rien d'elle-même : elle part toute seule dès qu'on sait que c'est la suite.
+    @Test func laPageSuivantePartDesQueLaPremiereEstLue() async throws {
+        let e = await ouvrir()
+        appareil.seul = true
+        appareil.lent = true
+        appareil.devant = [page(1), page(2)]
+        await e.declencher()
+        await attendre { appareil.enLecture == 1 && e.prise.etape == .net }
+        e.prise.nouveau = true
+        e.prise.reconnus = false
+        e.juger()
+        #expect(e.devantLui == .attendQuIlAppuie && !e.prise.compte)
+        appareil.rendre()
+        await attendre { e.prise.compte }
+        #expect(e.enTete == EnTete(T.page(2, sur: 3), T.bougezPas, .yeux(.bas)))
+        await attendre { e.prise.pile.count == 2 }
+        await attendre { appareil.enLecture == 1 }
+        appareil.rendre()
     }
 
     /// Prises dans le désordre, dont une deux fois : le cabinet les reçoit dans l'ordre.
@@ -1481,7 +1725,11 @@ struct GestesTests {
         e.toucher(Avis(.reprendre, societe: "pizza-soleil", paiement: "froid-1"))
         #expect(e.porte == .confirmer && e.vue == .photo && e.ligne == nil)
         await e.entrer()
-        #expect(e.vue == .pochette(.achats) && e.ligne == "froid-1" && e.lampe == nil)
+        // Il en manque deux chez Froid Express : elle est ouverte sur la page du fournisseur.
+        #expect(e.vue == .pochette(.achats) && e.page == .fournisseur("froid express") && e.ligne == "froid-1" && e.lampe == nil)
+        // La seule du four est ouverte dans la liste.
+        e.toucher(Avis(.reprendre, societe: "pizza-soleil", paiement: "four-1"))
+        #expect(e.vue == .pochette(.achats) && e.page == nil && e.ligne == "four-1")
         // La réponse de Claire est chez le cabinet.
         e.toucher(Avis(.reponse, societe: "pizza-soleil"))
         #expect(e.vue == .pochette(.cabinet))

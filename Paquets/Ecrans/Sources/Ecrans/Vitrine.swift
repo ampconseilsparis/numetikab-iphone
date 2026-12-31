@@ -6,14 +6,15 @@ import SwiftUI
 /// Un écran précis, sans rien qui bouge : GitHub le photographie à chaque envoi.
 public enum Vitrine: String, CaseIterable, Sendable {
     case mail, code, codeFaux, acces
-    case photo, photoVide, photoBouton, photoSeule, lit, litFichier, lue, page, floue
+    case photo, photoVide, photoBouton, photoSeule, photoDocument, photoNomLong, lit, litFichier, lue, page, floue
     case pastille, rangee, pasDansLaListe, dejaRecue, garde
-    case promis, promisPhoto, toutEstLa, fini
+    case promis, promisPhoto, toutEstLa, fini, finiNovembre
     case carteReleve, carteTicketZ, carteFactures, carteFacture, carteDocument, carteQuestion, carteLettre, carteHeures, carteAnnee
     case dosLesquelles, dosPourquoi, dosMotif
     case ticketCarte, ticketForce, doute, mauvaisMois, unSoir, refuse, coupe
     case releves, relevesRecus, sansTicketZ, ouTrouver
-    case achats, achatsToutes, ligne, ligneArrivee, ligneSans, sans, sansForce, retrouvee, sansVous, papier
+    case achats, achatsToutes, achatsNovembre, achatsDemandees, ligne, ligneSeule, ligneArrivee, ligneSans, sans, sansForce, retrouvee, sansVous, papier
+    case achatsBeaucoup, achatsCherche, achatsSomme, fournisseur, fournisseurBeaucoup, fournisseurReste, photoFournisseur, anneeBeaucoup
     case documents, demandes, demandePhoto, demandePage, demandeSans, demandeRecue, rayon, lot, reserve
     case cabinet, reponse, courrier, equipe, salarie, bulletins, embauche
     case signature, signatureLue, signer, signee
@@ -39,7 +40,7 @@ public enum Vitrine: String, CaseIterable, Sendable {
     /// Rien devant l'appareil : le cadre vide, et ce que le robot dit du mois.
     private var tableVide: Bool {
         switch self {
-        case .photoVide, .photoBouton, .rangee, .pasDansLaListe, .dejaRecue, .garde, .promisPhoto, .toutEstLa, .fini, .demandePhoto, .anneeCommence,
+        case .photoVide, .photoBouton, .rangee, .pasDansLaListe, .dejaRecue, .garde, .promisPhoto, .toutEstLa, .fini, .finiNovembre, .demandePhoto, .anneeCommence,
              .ouverture, .rien, .enAttente, .horsLigne, .panne: true
         default: false
         }
@@ -71,6 +72,14 @@ public enum Vitrine: String, CaseIterable, Sendable {
 
         // L'appareil photo
         case .photo, .photoSeule, .photoVide, .photoBouton: await viser(e, .papier(nil))
+        case .photoDocument:
+            // Un document que le cabinet demande passe devant tout le reste.
+            demander(e, a)
+            await viser(e, .papier(nil))
+        case .photoNomLong:
+            reculer(e)
+            carte(e) { chez($0)?.nom == Exemple.nomLong }
+            await viser(e, .papier(nil))
         case .lit:
             // Prise, et la lecture n'est pas finie.
             await viser(e, .papier(nil))
@@ -149,6 +158,16 @@ public enum Vitrine: String, CaseIterable, Sendable {
             e.baseGestion = nil
             e.recalculer()
 
+        case .finiNovembre:
+            reculer(e)
+            for f in e.base.mois?.fournisseurs ?? [] { for p in f.paiements { e.base.mois?.noter(.recu(papier: p.id), pour: p.id) } }
+            e.base.mois?.question = nil
+            e.base.mois?.prochaineDemande = nil
+            e.base.bilan = nil
+            e.baseGestion = nil
+            e.recalculer()
+            await viser(e, .papier(nil))
+
         // Ce que l'appareil demande
         case .ticketCarte, .ticketForce:
             await viser(e, .papier(nil))
@@ -196,9 +215,42 @@ public enum Vitrine: String, CaseIterable, Sendable {
         case .achats, .achatsToutes:
             e.toucher(.achats)
             e.toutes = self == .achatsToutes
-        case .ligne, .ligneArrivee, .ligneSans, .sans, .sansForce, .retrouvee:
-            guard let la = e.achats.last(where: \.aEnvoyer), let (_, p) = e.fournisseur(de: la.id) else { return }
+        case .achatsNovembre:
+            // Rien d'autre dans l'année. Une est arrivée, il n'a pas une autre : le compte les garde toutes.
+            reculer(e)
+            e.base.bilan = nil
+            e.recalculer()
             e.toucher(.achats)
+        case .achatsDemandees:
+            e.toucher(.achats)
+            // Un fournisseur dont tout est demandé, un autre dont il reste celles du mois.
+            for g in (e.bilan?.gestes ?? []).filter({ $0.genre == .mail }).prefix(2) { e.noter(g, .demande) }
+        case .ligneSeule:
+            e.toucher(.achats)
+            if case .une(let a)? = e.lignes(e.parFournisseur).aEnvoyer.last { e.ligne = a.id }
+        case .achatsBeaucoup, .achatsCherche, .achatsSomme:
+            beaucoup(e, a)
+            e.toucher(.achats)
+            if self == .achatsCherche { e.recherche = "du" }
+            if self == .achatsSomme, let une = e.achats.first(where: \.aEnvoyer)?.montant { e.recherche = String(une.centimes / 100) }
+        case .fournisseur, .fournisseurReste, .photoFournisseur:
+            // Trois factures de décembre et dix-sept plus anciennes, qu'un seul mail peut demander.
+            guard let f = e.mois?.fournisseurs.first(where: { $0.nature.estAchat && $0.paiements.count > 1 }) else { return }
+            e.ouvrir(chez: f.clef)
+            if self == .fournisseurReste, let g = e.chez(f.clef)?.geste { e.noter(g, .demande) }
+            guard self == .photoFournisseur else { break }
+            e.photographier(.papier(nil), chez: f.clef)
+            await calme(e)
+        case .fournisseurBeaucoup:
+            beaucoup(e, a)
+            if let c = e.parFournisseur.first { e.ouvrir(chez: c.id) }
+        case .anneeBeaucoup:
+            beaucoup(e, a)
+            e.ouvrir(.annee, dans: .achats)
+        case .ligne, .ligneArrivee, .ligneSans, .sans, .sansForce, .retrouvee:
+            // Il en manque plusieurs chez ce fournisseur : la ligne s'ouvre sur sa page.
+            guard let la = e.achats.last(where: \.aEnvoyer), let (f, p) = e.fournisseur(de: la.id) else { return }
+            e.ouvrir(chez: f.clef)
             e.ligne = p.id
             switch self {
             case .ligneArrivee: await prendre(e, .papier(p.id))
@@ -288,11 +340,17 @@ public enum Vitrine: String, CaseIterable, Sendable {
             if self == .anneeSans { await e.passerOutre(g) }
             if self == .anneeEnvoye { e.noter(g, .demande) }
         case .anneeTicket, .anneeBonne, .anneeCommence:
-            // Une seule facture à retrouver, ou dix-sept.
-            guard let g = e.geste(self == .anneeCommence ? "primeurs" : "froid") else { return }
+            // Une ancienne facture à retrouver, ou vingt à la suite.
+            guard let g = e.geste(self == .anneeCommence ? "primeurs" : "froid"), let p = g.paiements?.first else { return }
             e.ouvrir(.annee, dans: .achats)
-            e.ouvrir(.geste(g.id))
-            await prendre(e, .geste(g.id))
+            e.ouvrir(e.page(de: g))
+            guard self != .anneeCommence else {
+                e.photographier(.papier(nil), chez: g.clef)
+                await calme(e)
+                return await declencher(e)
+            }
+            e.ligne = p.id
+            await prendre(e, .papier(p.id))
             guard self == .anneeBonne else { break }
             // D'abord le ticket de carte, puis la vraie facture.
             e.reprendrePhoto()
@@ -397,12 +455,19 @@ public enum Vitrine: String, CaseIterable, Sendable {
     /// Le papier qui manque, de cette nature.
     private func premier(_ e: Espace, _ n: Nature) -> Paiement? { e.mois?.fournisseurs.first { $0.nature == n }?.manquants.first }
 
-    /// Ouvre ce geste de l'année.
+    /// Ouvre ce geste de l'année : ses factures une par une, ou le stock et la caisse.
     private func geste(_ e: Espace, _ genre: Geste.Genre) -> Geste? {
         guard let g = e.bilan?.gestes.first(where: { $0.genre == genre }) else { return nil }
         e.ouvrir(.annee, dans: .achats)
-        e.ouvrir(.geste(g.id))
+        e.ouvrir(e.page(de: g))
         return g
+    }
+
+    /// La même société, à qui il manque plus de quatre cents factures.
+    private func beaucoup(_ e: Espace, _ a: AppareilExemple) {
+        guard let m = a.pile.beaucoup else { return }
+        e.base = m
+        e.recalculer()
     }
 
     /// Le panneau « Je ne l'ai pas », avec la réponse qu'il touche.
@@ -419,6 +484,23 @@ public enum Vitrine: String, CaseIterable, Sendable {
         e.recalculer()
     }
 
+    /// Le cabinet demande les papiers du mois d'avant, et l'un des fournisseurs porte un nom bien plus long que les autres.
+    private func reculer(_ e: Espace) {
+        guard var m = e.base.mois else { return }
+        for f in m.fournisseurs.indices {
+            for p in m.fournisseurs[f].paiements.indices {
+                m.fournisseurs[f].paiements[p].jour = m.fournisseurs[f].paiements[p].jour.flatMap { Jour(annee: 2026, mois: 11, jour: min($0.jour, 30)) }
+            }
+        }
+        let achats = m.fournisseurs.indices.filter { m.fournisseurs[$0].nature.estAchat }
+        if let long = achats.last { m.fournisseurs[long].nom = Exemple.nomLong }
+        let uns = achats.compactMap { m.fournisseurs[$0].paiements.first?.id }
+        if let arrive = uns.first { m.noter(.recu(papier: arrive), pour: arrive) }
+        if uns.count > 2 { m.noter(.explique(.dejaEnvoyee), pour: uns[1]) }
+        e.base.mois = m
+        e.recalculer()
+    }
+
     /// Tous les papiers du mois sont arrivés, et la question a sa réponse.
     private func toutEnvoyer(_ e: Espace) async {
         for _ in 0..<40 {
@@ -432,5 +514,6 @@ public enum Vitrine: String, CaseIterable, Sendable {
 
 enum Exemple {
     static let cabinet = "AMP CONSEILS PARIS"
+    static let nomLong = "ETABLISSEMENTS MOREAU ET FILS DISTRIBUTION"
 }
 #endif

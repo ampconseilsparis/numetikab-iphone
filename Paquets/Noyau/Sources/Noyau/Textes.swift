@@ -642,9 +642,13 @@ public enum Textes {
         }
 
         public static func combien(_ g: Geste) -> String {
-            switch g.piece {
-            case .releve, .echeancier: Textes.nombre(g.nombre, "loyer", "loyers")
-            case .factures, .facture: Textes.nombre(g.etat == .recu ? g.nombre : g.manquent, "facture", "factures")
+            combien([.releve, .echeancier].contains(g.piece) || g.etat == .recu ? g.nombre : g.manquent, g.piece)
+        }
+        /// « 12 loyers », « 17 factures »
+        public static func combien(_ n: Int, _ p: Geste.Piece) -> String {
+            switch p {
+            case .releve, .echeancier: Textes.nombre(n, "loyer", "loyers")
+            case .factures, .facture: Textes.nombre(n, "facture", "factures")
             case .chiffres: ""
             }
         }

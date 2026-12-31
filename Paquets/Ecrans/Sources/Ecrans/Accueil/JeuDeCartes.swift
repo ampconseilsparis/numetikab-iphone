@@ -25,7 +25,7 @@ struct JeuDeCartes: View {
     var body: some View {
         let toutes = cartes
         ZStack(alignment: .topLeading) {
-            if espace.vue == .photo, espace.attendSuite {
+            if espace.vue == .photo, espace.pagesEnMain {
                 CarteSuite(espace: espace, m: m).transition(.opacity.combined(with: .offset(y: 30)))
             } else if espace.moisFini, espace.vue != .cartes {
                 CarteFinie(espace: espace, m: m).transition(.opacity.combined(with: .offset(y: 40)))
@@ -85,7 +85,7 @@ struct JeuDeCartes: View {
             .rotationEffect(.degrees(grandes ? Double(tire.width) / 17 : 0))
             .offset(x: tire.width, y: tire.height + recul)
             .offset(x: r.minX, y: r.minY)
-            .onTapGesture { if !grandes { espace.aller(.cartes) } }
+            .onTapGesture { if !grandes { espace.agrandir(c) } }
             .gesture(glisser(c), isEnabled: devant && espace.dos == nil)
             .allowsHitTesting(devant)
             .accessibilityElement(children: .contain)
@@ -135,7 +135,7 @@ struct JeuDeCartes: View {
     private func lacher(_ g: DragGesture.Value, _ c: AFaire) {
         let dx = g.translation.width, dy = g.translation.height
         guard grandes else {
-            if dy < -22 { espace.aller(.cartes) }
+            if dy < -22 { espace.agrandir(c) }
             return
         }
         if dy > 90, dy > abs(dx) * 1.3 { return espace.aller(.photo) }
@@ -315,16 +315,17 @@ private struct CarteSuite: View {
     let m: Mesures
 
     var body: some View {
-        let photos = espace.prise.tas.last ?? [], lue = photos.last?.cliches.last?.lecture
-        let nom = photos.flatMap(\.cliches).compactMap(\.lecture.fournisseur).first ?? Textes.Factures.nom(lue?.nature ?? espace.natureVisee)
+        let photos = espace.prise.tas.last ?? [], pages = photos.flatMap(\.cliches).map(\.lecture), folio = pages.last?.folio
+        // Celle qui se lit encore compte déjà : c'est la suivante.
+        let numero = (folio?.numero ?? pages.count) + photos.count { $0.cliches.isEmpty }
         HStack(spacing: m.etroit ? 8 : 11) {
-            VignettesPile(photos: photos, cote: m.etroit ? 58 : 64)
+            // En très grand texte, le nom a besoin de toute la place.
+            if !m.grandTexte { VignettesPile(photos: photos, cote: m.etroit ? 58 : 64) }
             VStack(alignment: .leading, spacing: 2) {
-                Text(Typo.afficher(nom)).texte(m.etroit ? 16 : 17.5, .bold, .encre).minimumScaleFactor(0.8)
-                Text(Textes.Accueil.page(lue?.folio.numero ?? photos.count, sur: lue?.folio.sur)).texte(m.etroit ? 14 : 15, .regular, .gris).minimumScaleFactor(0.8)
+                NomQuiTient(pages.compactMap(\.fournisseur).first ?? Textes.Factures.nom(pages.last?.nature ?? espace.natureVisee), m.etroit ? 16 : 17.5, .bold)
+                Text(Textes.Accueil.page(numero, sur: folio?.sur)).texte(m.etroit ? 14 : 15, .regular, .gris).lineLimit(1).minimumScaleFactor(0.8)
                     .contentTransition(.numericText())
             }
-            .lineLimit(2)
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .combine)
             Button { espace.effacerPile() } label: {
@@ -333,6 +334,7 @@ private struct CarteSuite: View {
                     .contentShape(.circle)
             }
             .buttonStyle(BoutonDuQuai())
+            .padding(.horizontal, -9)
             .accessibilityLabel(Textes.Envoi.effacer(photos.count))
             Button(Textes.Accueil.cEstTout) { espace.terminer() }.buttonStyle(BoutonDePetiteCarte(fort: true, etroit: m.etroit))
         }
@@ -344,7 +346,7 @@ private struct CarteSuite: View {
     }
 }
 
-/// « Décembre est complet ». Le petit robot marche sur le bord de la carte, et un trait vert le suit.
+/// « Décembre est complet », ou « Tout est là » quand les papiers étaient de plusieurs mois. Le petit robot marche sur le bord de la carte, et un trait vert le suit.
 private struct CarteFinie: View {
     let espace: Espace
     let m: Mesures
@@ -353,11 +355,12 @@ private struct CarteFinie: View {
     @Environment(\.accessibilityReduceMotion) private var calme
 
     var body: some View {
-        let mois = espace.mois?.mois ?? espace.aujourdhui.mois, haut: CGFloat = m.grandTexte ? 112 : 76, l = m.petite.width, la = marche || espace.fige || calme
+        let complet = espace.mois?.moisDesPapiers, suite = espace.mois?.demande
+        let haut: CGFloat = m.grandTexte ? 112 : 76, l = m.petite.width, la = marche || espace.fige || calme
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(Textes.Accueil.moisComplet(mois)).texte(17.5, .bold, .encre)
-                Text(Textes.Accueil.jePreviens(mois % 12 + 1)).texte(m.etroit ? 14 : 15, .regular, .gris)
+                Text(complet.map(Textes.Accueil.moisComplet) ?? Textes.Accueil.toutEstLa).texte(17.5, .bold, .encre)
+                Text(suite.map { Textes.Accueil.jePreviens($0.mois) } ?? Textes.Accueil.plusRien).texte(m.etroit ? 14 : 15, .regular, .gris)
             }
             .minimumScaleFactor(0.75)
             .frame(maxWidth: .infinity, alignment: .leading)

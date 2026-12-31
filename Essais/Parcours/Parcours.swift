@@ -14,11 +14,11 @@ nonisolated final class Parcours: Essai {
         // C'est bien vous ?
         attendre(3)
         toucher(Textes.Acces.entrer(.visage))
-        manquent(5, T.achats)
+        manquent(75, T.achats)
         attendre(2.4)
 
         // Trois factures : chacune part toute seule.
-        for reste in [4, 3, 2] {
+        for reste in [74, 73, 72] {
             toucher(T.prendre)
             manquent(reste, T.achats)
             attendre(1.8)
@@ -29,7 +29,7 @@ nonisolated final class Parcours: Essai {
             if page < 3 { voir(T.page(page + 1, sur: 3), application) }
             attendre(1.6)
         }
-        manquent(1, T.achats)
+        manquent(71, T.achats)
         attendre(1.6)
 
         // Il tire la petite carte : elles s'ouvrent en grand.
@@ -53,12 +53,17 @@ nonisolated final class Parcours: Essai {
         manquent(1, T.releves)
         attendre(2.4)
 
-        // Une ligne jaune. Celle-là, il l'a déjà envoyée par mail : le robot la retrouve.
+        // Ses achats, fournisseur par fournisseur. Il en ouvre un : ses factures, mois par mois.
         toucher(T.achats)
+        attendre(2.4)
+        toucher("Halles Moreau", dansLaPage: true)
+        attendre(2.6)
+        toucher(T.achats)
+        attendre(1.6)
+        // Celle-là, il l'a déjà envoyée par mail : le robot la retrouve.
+        toucher("du four", dansLaPage: true)
         attendre(1.8)
-        toucher("du four")
-        attendre(1.8)
-        toucher(Textes.Factures.pasLa)
+        toucher(Textes.Factures.pasLa, dansLaPage: true)
         attendre(1.8)
         toucher(Textes.SansPapier.bouton(.dejaEnvoyee, .facture, collaborateur: "Claire"))
         attendre(3.4)

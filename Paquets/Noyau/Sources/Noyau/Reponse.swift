@@ -52,9 +52,9 @@ extension Manque {
     public mutating func appliquer(_ r: Reponse) {
         switch r.quoi {
         case .explique(let p, let motif):
-            if !aRecu(p) { mois?.noter(.explique(motif), pour: p) }
+            if !aRecu(p) { noter(.explique(motif), pour: p) }
         case .reprend(let p):
-            if !aRecu(p) { mois?.noter(nil, pour: p) }
+            if !aRecu(p) { noter(nil, pour: p) }
         case .question(let id, let choix):
             if mois?.question?.id == id { mois?.question?.reponse = choix }
         case .confie(let p, let oui):
@@ -82,24 +82,37 @@ extension Manque {
         case .papier(let papier):
             // Le ticket de carte prouve le paiement, pas l'achat : on continue sans facture.
             let ticket = depot.lecture.nature == .ticketCarte
-            if let p = depot.paiement, !ticket || !aRecu(p) { mois?.noter(ticket ? .explique(.sansFacture) : .recu(papier: papier.id), pour: p) }
-            if let g = depot.geste {
+            if let p = depot.paiement, !ticket || !aRecu(p) { noter(ticket ? .explique(.sansFacture) : .recu(papier: papier.id), pour: p) }
+            if let g = depot.geste, !deSaListe(depot.paiement, g) {
                 let rang = bilan?.rang(papier.jour)
-                bilan?.ajouter(pour: g, rang: rang, ticket ? .force : .recu)
+                bilan?.ajouter(pour: g, rang: rang, papier: papier.id, ticket ? .force : .recu)
             }
         }
     }
 
     /// Un envoi encore sur l'iPhone : le client n'a plus rien à faire, mais rien n'est reçu.
     public mutating func attendre(_ envoi: Envoi.ID, _ depot: Depot) {
-        if let p = depot.paiement, !aRecu(p) { mois?.noter(.attend(envoi: envoi), pour: p) }
-        if let g = depot.geste { bilan?.retenir(depot.genre == .annee ? nil : 1, pour: g) }
+        if let p = depot.paiement, !aRecu(p) { noter(.attend(envoi: envoi), pour: p) }
+        if let g = depot.geste, !deSaListe(depot.paiement, g) { bilan?.retenir(depot.genre == .annee ? nil : 1, pour: g, envoi: envoi) }
+    }
+
+    /// Ce paiement avance, ou revient dans la liste : celui du mois demandé, ou un plus ancien.
+    public mutating func noter(_ etat: EtatPaiement?, pour paiement: Paiement.ID) {
+        mois?.noter(etat, pour: paiement)
+        bilan?.marquer(etat, paiement: paiement)
     }
 
     /// Une réponse gardée longtemps ne touche pas à l'exercice suivant.
     private func deCetteAnnee(_ annee: Int?) -> Bool { annee == nil || annee == bilan?.annee }
 
-    private func aRecu(_ paiement: Paiement.ID) -> Bool {
-        mois?.fournisseurs.contains { $0.paiements.contains { $0.id == paiement && $0.estRecu } } ?? false
+    /// Tout ce dont on a la liste : le mois demandé, puis le reste de l'année. Un paiement n'est que dans l'un des deux.
+    public var dus: [Fournisseur] { (mois?.fournisseurs ?? []) + (bilan?.fournisseurs ?? []) }
+
+    private func aRecu(_ paiement: Paiement.ID) -> Bool { dus.contains { $0.paiements.contains { $0.id == paiement && $0.estRecu } } }
+
+    /// Ce paiement a déjà fait avancer ce geste : il ne se compte pas une deuxième fois.
+    private func deSaListe(_ paiement: Paiement.ID?, _ geste: Geste.ID) -> Bool {
+        guard let paiement else { return false }
+        return bilan?.gestes.first { $0.id == geste }?.paiements?.contains { $0.id == paiement } ?? false
     }
 }

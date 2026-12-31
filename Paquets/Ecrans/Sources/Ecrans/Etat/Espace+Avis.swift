@@ -91,7 +91,12 @@ extension Espace {
         // « Prendre en photo », sans même ouvrir la liste. Sinon, sa ligne est ouverte dans sa pochette.
         if photo { return photographier(.papier(id)) }
         guard a.sorte != .question else { return }
-        aller(.pochette(Pochette(f.nature)))
+        let ou = Pochette(f.nature)
+        // La pochette a pu rester ouverte chez un autre fournisseur.
+        chemins[ou] = nil
+        aller(.pochette(ou))
+        // Il en manque plusieurs chez le même : elle est sur sa page.
+        if f.nature.estAchat, (chez(f.clef)?.manquent ?? 0) > 1 { ouvrir(chez: f.clef) }
         ligne = id
     }
 

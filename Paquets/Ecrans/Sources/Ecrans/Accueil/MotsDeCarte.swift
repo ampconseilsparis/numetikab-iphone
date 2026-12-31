@@ -20,7 +20,7 @@ struct MotsDeCarte {
     init(_ c: AFaire, _ espace: Espace) {
         typealias T = Textes.Accueil
         switch c.quoi {
-        case .papiers(let f): self.init(f, peutDireNon: espace.peutDireNon(c), aujourdhui: espace.aujourdhui)
+        case .papiers(let f): self.init(f, peutDireNon: espace.peutDireNon(c), mois: espace.mois?.mois ?? espace.aujourdhui.mois, collaborateur: espace.collaborateur)
         case .question(let q): self.init(titre: q.texte, mini: q.court, sous: "", bouton: T.repondre, oui: T.repondre)
         case .lettre(let s): self.init(titre: s.nom, mini: Textes.Signature.aSigner, sous: Textes.Signature.aSigner, bouton: T.lire, oui: T.lire)
         case .heures(let mois):
@@ -41,19 +41,26 @@ struct MotsDeCarte {
         self.oui = oui
     }
 
-    private init(_ f: Fournisseur, peutDireNon: Bool, aujourdhui: Jour) {
+    private init(_ f: Fournisseur, peutDireNon: Bool, mois: Int, collaborateur: String) {
         typealias T = Textes.Accueil
         let n = f.paiements.count, p = f.paiements.first, jour = p?.jour
         let refus = peutDireNon ? T.jeNeLaiPas(n) : T.plusTard
         switch f.nature {
-        case .releve:
-            self.init(titre: Textes.Envoi.duMois(.releve, (jour ?? aujourdhui).mois), mini: T.releve(f.nom), sous: f.nom, bouton: T.choisir, oui: T.choisirPdf)
-        case .ticketZ:
-            let sous = T.caisse(f.nom, jour)
-            self.init(titre: Textes.Envoi.duMois(.ticketZ, (jour ?? aujourdhui).mois), mini: sous, sous: sous, bouton: refus, non: refus, oui: T.jeLai(n))
-            ouvre = false
+        case .releve, .ticketZ:
+            // Plusieurs mois de retard : « 2 relevés de banque », « Banque des Lilas, novembre et décembre ».
+            let titre = n > 1 ? Textes.Factures.genre(f) : Textes.Envoi.duMois(f.nature, jour?.mois ?? mois)
+            let lesquels = n > 1 ? Textes.Factures.resume(f, mois: mois) : nil
+            if f.nature == .releve {
+                self.init(titre: titre, mini: lesquels ?? T.releve(f.nom), sous: lesquels ?? f.nom, bouton: T.choisir, oui: T.choisirPdf)
+            } else {
+                let sous = lesquels ?? T.caisse(f.nom, jour)
+                self.init(titre: titre, mini: sous, sous: sous, bouton: refus, non: refus, oui: T.jeLai(n))
+                ouvre = false
+            }
         case .document:
-            self.init(titre: f.nom, mini: f.ou, sous: f.ou, bouton: refus, non: refus, oui: T.jeLai(n))
+            // Ce que le cabinet en dit : une phrase sur la petite carte, tout sur la grande.
+            let mini = Textes.Factures.pourquoi(f, collaborateur), sous = f.mot ?? f.ou
+            self.init(titre: f.nom, mini: mini, sous: sous.isEmpty ? mini : sous, bouton: refus, non: refus, oui: T.jeLai(n))
             ouvre = false
         case .facture, .ticket, .devis, .courrier, .ticketCarte:
             let moyens = Set(f.paiements.map(\.moyen)), total = f.paiements.compactMap(\.montant).reduce(.zero, +)
@@ -67,6 +74,11 @@ struct MotsDeCarte {
             )
             ouvre = false
             if n > 1 { paiements = f.paiements } else { montant = p?.montant.map { $0.centimes % 100 == 0 ? $0.rond : $0.complet } }
+        }
+        // Le cabinet le redemande : il dit pourquoi.
+        if f.nature != .document, let mot = f.mot, !mot.isEmpty {
+            self.mini = Textes.Factures.sous(f, mois: mois)
+            self.sous += "\n" + mot
         }
     }
 }

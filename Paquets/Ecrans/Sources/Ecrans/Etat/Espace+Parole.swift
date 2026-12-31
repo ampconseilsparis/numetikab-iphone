@@ -51,6 +51,9 @@ extension Espace {
             guard let g = geste(id) else { return Paroles.merci }
             if g.genre == .chiffres, g.etat == nil { return paroleDesChiffres }
             return force == id ? Paroles.sansFacture : Paroles.geste(g)
+        case .fournisseur(let clef):
+            guard let g = chez(clef)?.geste else { return Paroles.merci }
+            return force == g.id ? Paroles.sansFacture : Paroles.geste(g)
         case .rayon: return Paroles.rayon
         case .equipe: return equipe.map(Paroles.equipe) ?? Paroles.equipeVide
         case .salarie(let id): return salarie(id).map(Paroles.salarie) ?? Paroles.equipeVide
@@ -142,9 +145,10 @@ extension Espace {
         let nature = natureVisee
         if prise.etape == .lit { return EnTete(prise.vus > 1 ? T.jeLesLis(prise.vus) : prise.origine == .fichier ? T.jeLesLis(1) : T.jeLis(nature), T.ouvre, .lire) }
         if prise.refaire > 0 { return EnTete(T.floue, T.encoreUneFois, .yeux(.bas)) }
-        if prise.etape == .net {
-            if prise.vus > 1 { return EnTete(T.jenVois(prise.vus), T.bougezPas, .yeux(.bas)) }
-            if prise.pile.isEmpty { return EnTete(T.jeVois(nature), T.bougezPas, .yeux(.bas)) }
+        if prise.etape == .net, devantLui != .encoreLui {
+            let sous = devantLui == .attendQuIlAppuie ? T.touchez : T.bougezPas
+            if prise.vus > 1 { return EnTete(T.jenVois(prise.vus), sous, .yeux(.bas)) }
+            if prise.pile.isEmpty { return EnTete(T.jeVois(nature), sous, .yeux(.bas)) }
         }
         if !prise.pile.isEmpty || prise.etape == .prend { return enTeteDeLaPile(nature) }
         switch prise.but {
@@ -165,7 +169,7 @@ extension Espace {
         typealias T = Textes.Accueil
         if enLecture || prise.etape == .prend { return EnTete(T.jeLis(nature), T.suivante, .lire) }
         guard attendSuite else { return EnTete(T.jeLis(nature), T.suivante, .lire) }
-        if case .page(let n, let sur) = reste { return EnTete(T.page(n, sur: sur), T.laSuite, .yeux(.bas)) }
+        if case .page(let n, let sur) = reste { return EnTete(T.page(n, sur: sur), [.seLit, .partSeul].contains(devantLui) ? T.bougezPas : T.laSuite, .yeux(.bas)) }
         return EnTete(reste == .total && prise.suite == nil ? T.pasDeTotal : T.page(pageSuivante, sur: nil), T.suiteOuFini, .yeux(.bas))
     }
 
@@ -173,7 +177,9 @@ extension Espace {
         typealias T = Textes.Accueil
         let n = mois?.reste ?? 0
         if n > 0 {
-            let du = sansFacture
+            // Il en manque aussi plus tôt dans l'année : ce nombre-là ne parle que du mois.
+            if (bilan?.aEnvoyer ?? 0) > 0, let quand = mois?.moisDesPapiers { return EnTete(T.ilManque(n), T.pour(quand)) }
+            let du = sansFactureDuMois
             return EnTete(T.ilManque(n), du > .zero ? T.sansFacture(du) : n > 1 ? T.unParUn : T.montrezLe)
         }
         let cartes = jeu
@@ -220,6 +226,7 @@ extension Espace {
         case .geste(let id):
             let etat = geste(id)?.etat
             return etat == .recu || etat == .attend || etat == .lecture ? .verte : .jaune
+        case .fournisseur(let clef): return (chez(clef)?.manquent ?? 0) > 0 ? .jaune : .verte
         case nil: return jeu.isEmpty ? .verte : .jaune
         }
     }

@@ -7,11 +7,12 @@ extension Espace {
     // MARK: Montrer un papier
 
     /// Montrer ce papier-là, ou n'importe lequel. Il revient ensuite d'où il était.
-    /// `parJour` : il vient de dire qu'il a un ticket Z par soir.
-    func photographier(_ but: Prise.But, parJour: Bool = false) {
+    /// `parJour` : il vient de dire qu'il a un ticket Z par soir. `chez` : toutes celles d'un fournisseur, l'une après l'autre.
+    func photographier(_ but: Prise.But, parJour: Bool = false, chez: String? = nil) {
         let ou = vue == .photo ? prise.retour : vue
         commencer(but)
         prise.parJour = parJour
+        prise.chez = chez
         prise.retour = ou
         passer(a: .photo)
     }
@@ -56,13 +57,34 @@ extension Espace {
             var declic = DeclicSeul(premier: !prise.dejaPris)
             for await vus in appareil.voir(sujet) {
                 guard !Task.isCancelled, estLa(id), prise.etape == .vise || prise.etape == .net else { return }
+                let nouveau = declic.voir(vus.nets, a: ProcessInfo.processInfo.systemUptime)
                 withAnimation(mouvement(.bref)) {
-                    prise.vus = vus
-                    prise.etape = vus > 0 ? .net : .vise
+                    prise.vus = vus.nets
+                    prise.etape = vus.nets > 0 ? .net : .vise
+                    prise.nouveau = nouveau
+                    prise.reconnus = vus.reconnus
                 }
-                compter(declic.voir(vus, a: ProcessInfo.processInfo.systemUptime) && appareil.seul)
+                juger()
             }
         }
+    }
+
+    /// Le papier qui ne bouge plus, sous l'appareil.
+    enum Devant { case rien, encoreLui, seLit, partSeul, attendQuIlAppuie }
+
+    var devantLui: Devant {
+        guard prise.etape == .net else { return .rien }
+        guard appareil.seul else { return .seLit }
+        guard prise.nouveau else { return .encoreLui }
+        // Une page qu'il attend, un document demandé : rien à y reconnaître. Sinon, c'est peut-être un livre.
+        guard deComptes, !laSuite else { return .partSeul }
+        return prise.reconnus.map { $0 ? .partSeul : .attendQuIlAppuie } ?? .seLit
+    }
+
+    /// La photo doit-elle partir toute seule ? À redemander quand la page d'avant est lue : celle-ci est peut-être sa suite.
+    func juger() {
+        let oui = devantLui == .partSeul
+        if prise.compte != oui { compter(oui) }
     }
 
     /// Le papier ne bouge plus : l'anneau se remplit, puis la photo part. S'il bouge, tout s'arrête.
@@ -90,7 +112,9 @@ extension Espace {
         switch prise.but {
         case .papier(let p?): quoi = .papiers([p] + attendus.filter { $0 != p })
         // Ceux qu'il vient de promettre d'abord : c'est ce que la carte lui demande.
-        case .papier(nil): quoi = .papiers(vises + attendus.filter { !vises.contains($0) })
+        case .papier(nil):
+            let touches = vises
+            quoi = .papiers(touches + attendus.filter { !touches.contains($0) })
         case .geste(let g):
             quoi = .geste(g)
             if let g = geste(g) { connus = [g.nom, g.destinataire].compactMap { $0 } }
@@ -101,7 +125,10 @@ extension Espace {
     }
 
     /// Les noms à reconnaître sur un papier. « Kbis » n'en est pas un : il s'écrit aussi en bas d'une facture.
-    var nomsConnus: [String] { mois?.fournisseurs.filter { $0.nature != .document }.map(\.nom) ?? [] }
+    var nomsConnus: [String] {
+        var vus: Set<String> = []
+        return dus.filter { $0.nature != .document }.map(\.nom).filter { vus.insert($0).inserted }
+    }
 
     /// `seul` : le papier ne bougeait plus, il n'a pas eu à appuyer.
     func declencher(seul: Bool = false) async {
@@ -112,11 +139,13 @@ extension Espace {
     }
 
     /// Choisir dans l'iPhone, au lieu de photographier.
-    func choisir(_ quoi: Selecteur, pour but: Prise.But) {
-        let ou = vue == .photo ? prise.retour : nil, avant = prise.but
+    func choisir(_ quoi: Selecteur, pour but: Prise.But, chez: String? = nil) {
+        let ou = vue == .photo ? prise.retour : nil, avant = prise.but, chezAvant = prise.chez
         commencer(but)
+        prise.chez = chez
         prise.retour = ou
         prise.avant = vue == .photo ? avant : .papier(nil)
+        prise.chezAvant = vue == .photo ? chezAvant : nil
         prise.origine = quoi == .photos ? .photo : .fichier
         guard let deja = appareil.echantillon(sujet, origine: prise.origine) else {
             selecteur = quoi
@@ -130,20 +159,21 @@ extension Espace {
     /// Il a refermé la liste sans rien choisir : tout redevient comme avant.
     func renoncerChoix() {
         guard selecteur == nil, prise.repose, let avant = prise.avant else { return }
-        let retour = prise.retour
+        let retour = prise.retour, chez = prise.chezAvant
         prise = Prise(but: avant)
+        prise.chez = chez
         prise.retour = retour
         veiller()
     }
 
     /// Un autre fichier, à la place de celui-ci.
-    func autreFichier() { choisir(.fichiers, pour: prise.but) }
+    func autreFichier() { choisir(.fichiers, pour: prise.but, chez: prise.chez) }
 
     /// Les fichiers que l'iPhone vient de rendre. Les ouvrir peut prendre un moment : il voit que je les lis.
     func recevoirFichiers(_ fichiers: [Data], origine: Papier.Origine) async {
         guard !fichiers.isEmpty else { return }
         lire(fichiers.count)
-        let id = prise.id, but = prise.but, chez = societe?.id
+        let id = prise.id, but = prise.but, clef = clefVisee, chez = societe?.id
         var cliches = await appareil.lire(fichiers, sujet, origine: origine)
         // Deux photos d'une même facture n'en font qu'une.
         if origine == .photo, cliches.count > 1 {
@@ -153,12 +183,13 @@ extension Espace {
             cliches = await reunir(papiers) + cliches.filter { $0.refus != nil }
         }
         // Il est parti ailleurs pendant la lecture : ce qu'il a choisi part quand même.
-        guard estLa(id) else { return await confier(cliches, but, chez: chez) }
+        guard estLa(id) else { return await confier(cliches, but, de: clef, chez: chez) }
         await recevoirChoix(cliches)
     }
 
     private func recevoirChoix(_ cliches: [Cliche]) async {
-        if let g = gesteVise, g.genre == .fichier { return await lireFichier(g, cliches) }
+        // Un fichier pour toute l'année d'un fournisseur : un relevé, un échéancier, ses factures réunies. Le cabinet l'ouvre et range.
+        if let g = gesteVise, g.genre == .fichier || (g.genre == .mail && prise.origine == .fichier) { return await lireFichier(g, cliches) }
         lire(cliches.count)
         await recevoir(cliches)
     }
@@ -201,14 +232,15 @@ extension Espace {
             enMain = premier
             return passer(.carte(premier.lecture, force: false))
         }
-        if let g = gesteVise { return await deposer(bons.map { Piece($0) }, geste: g.id) }
+        // Un relevé, un échéancier : cette photo répond pour toute l'année.
+        if let g = gesteVise { return await deposer(bons.map { Piece($0, genre: g.suffitDUn ? .annee : .papier) }, geste: g.id) }
 
         // Une lettre au milieu des factures n'est pas une dépense : elle part chez la personne qui suit le dossier.
         let lettres = prise.but == .papier(nil) ? bons.filter { $0.lecture.nature == .courrier } : []
         let papiers = bons.filter { !lettres.contains($0) }
         if papiers.isEmpty { return await recevoirCourrier(lettres) }
         if papiers.count == 1, lettres.isEmpty { return await rapprocher(papiers[0]) }
-        await deposer(places(papiers, prise.but) + lettres.map { Piece($0, genre: .courrier) })
+        await deposer(places(papiers, prise.but, chez: clefVisee) + lettres.map { Piece($0, genre: .courrier) })
     }
 
     /// Le document que le cabinet demande, quand c'est lui qu'il a touché dans sa liste. Il n'y a rien à reconnaître dessus.
@@ -217,8 +249,29 @@ extension Espace {
         return vise
     }
 
+    /// Le fournisseur dont il montre la facture : toute sa page, ou la ligne qu'il a touchée.
+    var clefVisee: String? {
+        guard case .papier(let p?) = prise.but else { return prise.chez }
+        return fournisseur(de: p).flatMap { $0.0.nature.estAchat ? $0.0.clef : nil }
+    }
+
+    /// Le nom écrit sur la facture n'est pas toujours celui de la banque. Chez le fournisseur qu'il a touché, la somme et le jour suffisent.
+    func trouver(_ l: Lecture, dans liste: [Fournisseur], chez clef: String?) -> Rapprochement {
+        let r = Rapprochement.chercher(l, dans: liste)
+        if case .sur = r { return r }
+        // Sans somme lue, une ligne touchée reste celle qu'on lui montre.
+        guard let clef, l.montant != nil || prise.chez != nil else { return r }
+        let siens = liste.filter { $0.nature.estAchat && $0.clef == clef }
+        guard let nom = siens.first?.nom else { return r }
+        var sien = l
+        sien.fournisseur = nom
+        let chezLui = Rapprochement.chercher(sien, dans: siens)
+        if case .inconnu = chezLui { return r }
+        return chezLui
+    }
+
     /// Chacun trouve son paiement, sans rien demander.
-    func places(_ papiers: [Cliche], _ but: Prise.But) -> [Piece] {
+    func places(_ papiers: [Cliche], _ but: Prise.But, chez clef: String? = nil) -> [Piece] {
         if let (f, p) = documentVise(but) {
             return papiers.map { c in
                 var c = c
@@ -227,9 +280,9 @@ extension Espace {
                 return Piece(c, paiement: p.id)
             }
         }
-        var liste = mois?.fournisseurs ?? [], pieces: [Piece] = []
+        var liste = dus, pieces: [Piece] = []
         for c in papiers {
-            switch Rapprochement.chercher(c.lecture, dans: liste) {
+            switch trouver(c.lecture, dans: liste, chez: clef) {
             case .sur(let p), .partiel(let p):
                 pieces.append(Piece(c, paiement: p))
                 // Deux factures ne vont pas sur le même paiement. Les tickets Z de chaque soir, si : ils font le mois ensemble.
@@ -242,9 +295,9 @@ extension Espace {
 
     /// Un seul papier : son paiement se trouve tout seul, ou le client le montre.
     private func rapprocher(_ c: Cliche) async {
-        guard let mois, !dejaParti(c) else { return await deposer([Piece(c)]) }
+        guard mois != nil || bilan != nil, !dejaParti(c) else { return await deposer([Piece(c)]) }
         let touches = vises
-        switch Rapprochement.chercher(c.lecture, dans: mois.fournisseurs) {
+        switch trouver(c.lecture, dans: dus, chez: clefVisee) {
         case .sur(let p): await deposer([Piece(c, paiement: p)])
         case .aConfirmer(let choix):
             // Les lignes qu'il a touchées passent devant.
@@ -260,7 +313,7 @@ extension Espace {
             passer(.partiel(c.lecture, p))
         case .inconnu:
             // Il a montré la ligne : on lui demande si c'est bien elle. Sinon, on le prend quand même.
-            if !touches.isEmpty { return douter(c, Array(touches.prefix(4))) }
+            if !touches.isEmpty, prise.chez == nil || touches.count <= 4 { return douter(c, Array(touches.prefix(4))) }
             await deposer([Piece(c)], inconnu: true)
         }
     }
@@ -344,7 +397,7 @@ extension Espace {
 
     private func paiementVise(_ l: Lecture) -> Paiement.ID? {
         if vises.count == 1 { return vises[0] }
-        guard let mois, case .sur(let p) = Rapprochement.chercher(l, dans: mois.fournisseurs) else { return nil }
+        guard case .sur(let p) = trouver(l, dans: dus, chez: clefVisee) else { return nil }
         return p
     }
 
@@ -395,7 +448,7 @@ extension Espace {
             dos = nil
             if let ou = r.trouve {
                 retrouves[paiement] = ou
-                base.mois?.noter(.recu(papier: "retrouve-" + paiement), pour: paiement)
+                base.noter(.recu(papier: "retrouve-" + paiement), pour: paiement)
                 recalculer()
             } else if r.dit == nil {
                 repondre(.explique(paiement: paiement, motif: .dejaEnvoyee))

@@ -19,6 +19,20 @@ struct MoisTests {
         #expect(Regroupement.ranger([f("z", .ticketZ), f("a", .releve), f("b", .releve)]).map(\.id) == ["a", "b", "z"])
     }
 
+    /// Un mois ne se dit que si tous ses papiers en sont. Un document demandé n'en a pas.
+    @Test func leMoisDesPapiers() throws {
+        var m = try Exemples.mois()
+        #expect(m.moisDesPapiers == 12)
+        m.fournisseurs.append(Fournisseur(id: "kbis", nom: "Kbis", nature: .document, ou: "", paiements: [Paiement(id: "kbis")]))
+        #expect(m.moisDesPapiers == 12)
+        m.fournisseurs[0].paiements[0].jour = Jour(annee: 2026, mois: 11, jour: 30)
+        #expect(m.moisDesPapiers == nil)
+        m.fournisseurs[0].paiements[0].jour = Jour(annee: 2025, mois: 12, jour: 30)
+        #expect(m.moisDesPapiers == nil)
+        m.fournisseurs = []
+        #expect(m.moisDesPapiers == nil)
+    }
+
     @Test func memeNomMemeLigne() throws {
         let p = { (id: String, c: Int) in Paiement(id: id, jour: Jour(annee: 2026, mois: 12, jour: 4), montant: Montant(centimes: c)) }
         let f = { (id: String, nom: String, l: [Paiement]) in Fournisseur(id: id, nom: nom, nature: .facture, ou: "", paiements: l) }

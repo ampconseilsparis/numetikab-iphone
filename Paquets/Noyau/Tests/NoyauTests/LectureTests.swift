@@ -120,6 +120,15 @@ struct LectureTests {
         #expect(l.numero == "0419")
     }
 
+    /// Avec des dizaines de fournisseurs attendus, le nom d'un autre se trouve parfois au milieu de la facture.
+    @Test func leNomEstEnHaut() {
+        let tous = connus + ["Total", "Point P", "Halles Moreau"]
+        #expect(Lecture(lignes: ["Quincaillerie Lebon", "Ticket n° 0419", "11/01/2027", "Point de vente 2", "Vis 40 mm 23,40", "Total 23,40 €"], connus: tous).fournisseur == "Quincaillerie Lebon")
+        #expect(Lecture(lignes: ["TOTAL", "STATION DU LAC", "11/01/2027 08:12", "SP95 32,10 L", "TOTAL TTC 58,90"], connus: tous).fournisseur == "Total")
+        #expect(Lecture(lignes: ["Le Verger", "12 rue des Lilas", "93100 Valbourg", "Facture n° 88", "11/01/2027", "Livré avec Primeurs Lacroix", "Total TTC 64,80 €"], connus: tous).fournisseur == "Le Verger")
+        #expect(Lecture(lignes: ["Facture", "11/01/2027", "Pizza Soleil", "12 rue des Lilas", "93100 Valbourg", "Total TTC 64,80 €", "Halles Moreau, SARL au capital de 8 000 €"], connus: tous).fournisseur == "Halles Moreau")
+    }
+
     @Test(arguments: [
         ("total ttc 1 240,00 €", [124_000]), ("tva 5,5 % 11,19", [1_119]), ("08/07/26 14:12", []), ("2 x 12,50 25,00", [1_250, 2_500]),
         ("08.07.26", []), ("45 €", [4_500]), ("tel 99 42 00 00 00", []), ("1.240,00", [124_000]), ("20 %", []),
