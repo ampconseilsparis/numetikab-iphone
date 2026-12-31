@@ -25,7 +25,7 @@ struct JeuDeCartes: View {
     var body: some View {
         let toutes = cartes
         ZStack(alignment: .topLeading) {
-            if espace.vue == .photo, espace.attendSuite {
+            if espace.vue == .photo, espace.pagesEnMain {
                 CarteSuite(espace: espace, m: m).transition(.opacity.combined(with: .offset(y: 30)))
             } else if espace.moisFini, espace.vue != .cartes {
                 CarteFinie(espace: espace, m: m).transition(.opacity.combined(with: .offset(y: 40)))
@@ -315,16 +315,16 @@ private struct CarteSuite: View {
     let m: Mesures
 
     var body: some View {
-        let photos = espace.prise.tas.last ?? [], lue = photos.last?.cliches.last?.lecture
-        let nom = photos.flatMap(\.cliches).compactMap(\.lecture.fournisseur).first ?? Textes.Factures.nom(lue?.nature ?? espace.natureVisee)
+        let photos = espace.prise.tas.last ?? [], pages = photos.flatMap(\.cliches).map(\.lecture), folio = pages.last?.folio
+        // Celle qui se lit encore compte déjà : c'est la suivante.
+        let numero = (folio?.numero ?? pages.count) + photos.count { $0.cliches.isEmpty }
         HStack(spacing: m.etroit ? 8 : 11) {
             VignettesPile(photos: photos, cote: m.etroit ? 58 : 64)
             VStack(alignment: .leading, spacing: 2) {
-                Text(Typo.afficher(nom)).texte(m.etroit ? 16 : 17.5, .bold, .encre).minimumScaleFactor(0.8)
-                Text(Textes.Accueil.page(lue?.folio.numero ?? photos.count, sur: lue?.folio.sur)).texte(m.etroit ? 14 : 15, .regular, .gris).minimumScaleFactor(0.8)
+                nom(pages.compactMap(\.fournisseur).first ?? Textes.Factures.nom(pages.last?.nature ?? espace.natureVisee))
+                Text(Textes.Accueil.page(numero, sur: folio?.sur)).texte(m.etroit ? 14 : 15, .regular, .gris).lineLimit(1).minimumScaleFactor(0.8)
                     .contentTransition(.numericText())
             }
-            .lineLimit(2)
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .combine)
             Button { espace.effacerPile() } label: {
@@ -333,6 +333,7 @@ private struct CarteSuite: View {
                     .contentShape(.circle)
             }
             .buttonStyle(BoutonDuQuai())
+            .padding(.horizontal, -9)
             .accessibilityLabel(Textes.Envoi.effacer(photos.count))
             Button(Textes.Accueil.cEstTout) { espace.terminer() }.buttonStyle(BoutonDePetiteCarte(fort: true, etroit: m.etroit))
         }
@@ -341,6 +342,16 @@ private struct CarteSuite: View {
         .background { RoundedRectangle(cornerRadius: 25).fill(.white).shadow(color: Color(0x0A0410).opacity(0.32), radius: 14, y: 10) }
         .dynamicTypeSize(...(.accessibility1))
         .offset(x: m.petite.minX, y: m.petite.minY)
+    }
+
+    /// Un nom tient sur une ligne, quitte à se serrer un peu. Vraiment long, il en prend deux.
+    private func nom(_ mots: String) -> some View {
+        let mots = Text(Typo.afficher(mots)), taille: CGFloat = m.etroit ? 16 : 17.5
+        return ViewThatFits(in: .horizontal) {
+            mots.texte(taille, .bold, .encre).lineLimit(1)
+            mots.texte(taille - 2, .bold, .encre).lineLimit(1)
+            mots.texte(taille - 2, .bold, .encre).lineLimit(2).minimumScaleFactor(0.8)
+        }
     }
 }
 

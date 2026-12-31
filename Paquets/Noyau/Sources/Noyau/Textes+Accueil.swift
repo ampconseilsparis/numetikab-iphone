@@ -15,7 +15,7 @@ extension Textes {
         public static let bougezPas = t("Ne bougez plus")
         public static func jeLis(_ nature: Nature) -> String { t(nature.estFeminin ? "Je la lis" : "Je le lis") }
         public static func jeLesLis(_ n: Int) -> String { t(n > 1 ? "Je lis vos \(n) fichiers" : "Je lis votre fichier") }
-        public static let suivante = t("Vous pouvez montrer la suivante")
+        public static let suivante = t("Vous pouvez continuer")
         public static let floue = t("La photo est floue")
         public static let encoreUneFois = t("Montrez-la encore une fois")
         public static func page(_ n: Int, sur: Int?) -> String { t(sur.map { "Page \(n) sur \($0)" } ?? "Page \(n)") }

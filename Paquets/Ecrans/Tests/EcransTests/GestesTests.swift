@@ -1131,6 +1131,23 @@ struct GestesTests {
         #expect(PDFDocument(data: seul.fichier)?.pageCount == 3)
     }
 
+    /// Entre deux pages, la carte du papier commencé reste là : celle du mois ne revient pas une seconde.
+    @Test func laCarteResteEntreDeuxPages() async throws {
+        let e = await ouvrir()
+        appareil.devant = [page(1), page(2)]
+        await e.declencher()
+        await attendre { e.attendSuite && e.prise.etape == .net }
+        // La suite est devant lui : il ne la demande plus.
+        #expect(e.pagesEnMain && e.enTete == EnTete(T.page(2, sur: 3), T.bougezPas, .yeux(.bas)))
+        appareil.lent = true
+        await e.declencher()
+        #expect(e.enLecture && !e.attendSuite && e.pagesEnMain && e.enTete == EnTete(T.jeLis(.facture), T.suivante, .lire))
+        await attendre { appareil.enLecture == 1 }
+        appareil.rendre()
+        await attendre { e.attendSuite }
+        #expect(e.pagesEnMain && e.enTete == EnTete(T.page(3, sur: 3), T.laSuite, .yeux(.bas)))
+    }
+
     /// Une facture d'une page, une de trois, une autre d'une page : trois factures, sans rien toucher d'autre que le déclencheur.
     @Test func plusieursFacturesDePlusieursPages() async throws {
         let e = await ouvrir()
