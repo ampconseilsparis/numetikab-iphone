@@ -1,3 +1,4 @@
+import Noyau
 import XCTest
 
 /// Ce que tous les essais savent faire : toucher, regarder, attendre, photographier.
@@ -31,5 +32,15 @@ nonisolated class Essai: XCTestCase {
         // Une page garde dessous le même bouton : c'est celui du dessus qui se touche.
         let tous = application.buttons.matching(NSPredicate(format: "label CONTAINS %@", mots)).allElementsBoundByIndex
         (tous.first(where: \.isHittable) ?? bouton).tap()
+    }
+
+    /// Une pochette, et combien de papiers y manquent. L'en-tête, lui, change dès que l'appareil voit un papier.
+    @MainActor func manquent(_ n: Int, _ pochette: String) {
+        voir(pochette + ", " + Textes.Accueil.pastille(n), application)
+    }
+
+    /// Tire une carte d'un point à l'autre de l'écran, comptés entre 0 et 1.
+    @MainActor func tirer(de depart: CGVector, a arrivee: CGVector) {
+        application.coordinate(withNormalizedOffset: depart).press(forDuration: 0.08, thenDragTo: application.coordinate(withNormalizedOffset: arrivee))
     }
 }

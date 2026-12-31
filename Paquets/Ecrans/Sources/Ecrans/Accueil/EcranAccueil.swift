@@ -30,7 +30,8 @@ struct EcranAccueil: View {
             teinte
             if espace.vue == .photo, espace.prise.etape == .coupe { PanneauCoupe(espace: espace, m: m).transition(.opacity) }
             EnTeteAccueil(espace: espace, m: m)
-                .opacity(espace.pochette == nil ? 1 : 0)
+                // Une question a son propre petit robot, en tête du panneau.
+                .opacity(espace.pochette == nil && !espace.prise.etape.demande ? 1 : 0)
                 .accessibilityHidden(espace.pochette != nil)
             JeuDeCartes(espace: espace, m: m) { recevoir($0) }
                 .allowsHitTesting(espace.pochette == nil)
@@ -111,7 +112,7 @@ private struct Decoupe: ViewModifier {
 
     func body(content: Content) -> some View {
         content.mask(alignment: .topLeading) {
-            FormePochette(coins: ouverte ? 30 : 17, encoche: ouverte ? 24 : 12, pied: ouverte ? 0 : 17)
+            FormePochette(coins: ouverte ? 30 : 17, encoche: ouverte ? 24 : 12, dessus: ouverte ? 7 : 5, pied: ouverte ? 0 : 17)
                 .frame(width: place.width, height: place.height)
                 .offset(x: place.minX, y: place.minY)
         }

@@ -49,7 +49,7 @@ enum Depasse: Hashable {
 extension Espace {
     /// Trois papiers au plus : la part qui manque se voit d'un coup d'œil.
     func feuilles(_ p: Pochette) -> [Depasse] {
-        let manquent = manquent(p)
+        let manquent = self.manquent(p)
         switch p {
         case .documents, .cabinet: return [manquent > 0 ? .rose : .plein, .plein]
         case .releves, .achats:

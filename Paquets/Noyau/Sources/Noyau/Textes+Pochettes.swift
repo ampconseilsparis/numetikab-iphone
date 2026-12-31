@@ -27,6 +27,9 @@ extension Textes {
         public static func manque(_ nature: Nature) -> String { t(nature.estFeminin ? "La facture manque" : "Le ticket manque") }
         public static func arrivees(_ n: Int, sur total: Int) -> String { t("\(n) \(n > 1 ? "factures arrivées" : "facture arrivée") sur \(total)") }
 
+        /// Ses propres factures, au bout de la liste des achats.
+        public static let vosVentes = t("Vos factures de vente")
+
         // MARK: Les documents
 
         public static let rienTrouve = t("Aucun document ne porte ce nom.")

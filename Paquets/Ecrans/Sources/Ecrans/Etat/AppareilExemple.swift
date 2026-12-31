@@ -53,11 +53,13 @@ public final class AppareilExemple: Appareil {
     public func voir(_ sujet: Sujet) -> AsyncStream<Int> {
         // Quand il enchaîne, le papier suivant est déjà dans sa main.
         let delai = vite ? 0 : sujet.papier > 0 || sujet.page > 1 ? 0.6 : 1.0
+        // Tout est arrivé : il n'y a plus de papier sur la table. S'il appuie quand même, c'est une facture en plus.
+        let fini = sujet.quoi == .papiers([])
         return AsyncStream { sortie in
             let tache = Task {
                 sortie.yield(0)
                 try? await Task.sleep(for: .seconds(delai))
-                if !Task.isCancelled { sortie.yield(1) }
+                if !Task.isCancelled, !fini { sortie.yield(1) }
                 sortie.finish()
             }
             sortie.onTermination = { _ in tache.cancel() }

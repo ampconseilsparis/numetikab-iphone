@@ -43,7 +43,7 @@ struct EnTeteAccueil: View {
         .accessibilityAddTraits([.isHeader, .updatesFrequently])
         .onChange(of: e.titre) {
             // Sous une pochette, il ne parle pas de ce que voit l'appareil.
-            if espace.pochette == nil { AccessibilityNotification.Announcement(e.titre + ". " + e.sous).post() }
+            if espace.pochette == nil { AccessibilityNotification.Announcement(e.sous.isEmpty ? e.titre : e.titre + ". " + e.sous).post() }
         }
     }
 

@@ -36,17 +36,26 @@ public enum Vitrine: String, CaseIterable, Sendable {
     /// La pastille reste sur la photo : c'est elle qu'on montre.
     private var montrePastille: Bool { [.pastille, .rangee, .pasDansLaListe, .dejaRecue, .garde, .ligneArrivee].contains(self) }
 
+    /// Rien devant l'appareil : le cadre vide, et ce que le robot dit du mois.
+    private var tableVide: Bool {
+        switch self {
+        case .photoVide, .photoBouton, .rangee, .pasDansLaListe, .dejaRecue, .garde, .promisPhoto, .toutEstLa, .fini, .demandePhoto, .anneeCommence,
+             .ouverture, .rien, .enAttente, .horsLigne, .panne: true
+        default: false
+        }
+    }
+
     /// Fait les mêmes gestes que le client, jusqu'à l'écran demandé.
     public func montrer(_ e: Espace, _ a: AppareilExemple) async {
-        guard self != .ouverture else { return }
         // Un papier part tout de suite. Pour la pastille, il reste rattrapable.
         e.delai = self == .pastille ? 600 : 0
         if [.photoVide, .photoSeule].contains(self) { a.seul = true }
-        if porte == .ouverte || porte == .confirmer { await e.charger() }
+        if self != .ouverture, porte == .ouverte || porte == .confirmer { await e.charger() }
         await preparer(e, a)
         if self != .retrouvee { e.mot = nil }
         e.envol = nil
         if !montrePastille { e.partance = nil }
+        if tableVide { vider(e) }
     }
 
     private func preparer(_ e: Espace, _ a: AppareilExemple) async {
@@ -61,14 +70,7 @@ public enum Vitrine: String, CaseIterable, Sendable {
         case .fermee: e.fermePar = Exemple.cabinet
 
         // L'appareil photo
-        case .photo, .photoSeule: await viser(e, .papier(nil))
-        case .photoVide, .photoBouton:
-            e.photographier(.papier(nil))
-            e.taches[.viseur]?.cancel()
-            await calme(e, combien: 10)
-            e.compter(false)
-            e.prise.etape = .vise
-            e.prise.vus = 0
+        case .photo, .photoSeule, .photoVide, .photoBouton: await viser(e, .papier(nil))
         case .lit:
             // Prise, et la lecture n'est pas finie.
             await viser(e, .papier(nil))
@@ -343,6 +345,14 @@ public enum Vitrine: String, CaseIterable, Sendable {
         await calme(e)
     }
 
+    /// Il retire son papier.
+    private func vider(_ e: Espace) {
+        e.taches[.viseur]?.cancel()
+        e.compter(false)
+        e.prise.etape = .vise
+        e.prise.vus = 0
+    }
+
     /// Toutes les pages d'un papier, jusqu'à ce qu'il parte ou pose une question.
     private func prendre(_ e: Espace, _ but: Prise.But) async {
         await viser(e, but)
@@ -364,13 +374,13 @@ public enum Vitrine: String, CaseIterable, Sendable {
         await calme(e)
     }
 
-    /// Attend que plus rien ne se lise ni ne se range, et que l'appareil voie de nouveau quelque chose.
-    private func calme(_ e: Espace, combien: Int = 300) async {
-        for _ in 0..<combien {
+    /// Attend que plus rien ne se lise ni ne se range, et que l'appareil voie de nouveau quelque chose. Quand tout est arrivé, il n'y a plus rien à voir.
+    private func calme(_ e: Espace) async {
+        for _ in 0..<300 {
             let etape = e.prise.etape
             let lit = !e.lectures.isEmpty || e.trie || etape == .lit || etape == .prend
             let range = e.prise.retient && !e.attendSuite && !etape.demande
-            if !lit, !range, !e.regarde || etape != .vise { return }
+            if !lit, !range, !e.regarde || etape != .vise || e.sujet.quoi == .papiers([]) { return }
             try? await Task.sleep(for: .milliseconds(10))
         }
     }

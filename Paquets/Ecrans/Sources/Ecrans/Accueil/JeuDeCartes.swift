@@ -23,22 +23,22 @@ struct JeuDeCartes: View {
     private var grandes: Bool { espace.vue == .cartes }
 
     var body: some View {
-        let cartes = cartes
+        let toutes = cartes
         ZStack(alignment: .topLeading) {
             if espace.vue == .photo, espace.attendSuite {
                 CarteSuite(espace: espace, m: m).transition(.opacity.combined(with: .offset(y: 30)))
             } else if espace.moisFini, espace.vue != .cartes {
                 CarteFinie(espace: espace, m: m).transition(.opacity.combined(with: .offset(y: 40)))
             } else if !ailleurs {
-                ForEach(Array(cartes.prefix(3).enumerated()), id: \.element.id) { rang, c in posee(c, rang, sur: cartes.count) }
+                ForEach(Array(toutes.prefix(3).enumerated()), id: \.element.id) { rang, c in posee(c, rang, sur: toutes.count) }
             }
-            if let c = cartes.first, grandes { reponses(c).transition(.opacity.combined(with: .offset(y: 18))) }
+            if let c = toutes.first, grandes { reponses(c).transition(.opacity.combined(with: .offset(y: 18))) }
             ForEach(enVol) { v in
                 CarteQuiPart(espace: espace, vol: v, m: m) { finir(v) }
             }
         }
         .frame(width: m.ecran.width, height: m.ecran.height, alignment: .topLeading)
-        .onChange(of: Devant(vue: espace.vue, carte: cartes.first)) { avant, _ in partir(avant) }
+        .onChange(of: Devant(vue: espace.vue, carte: toutes.first)) { avant, _ in partir(avant) }
         .onChange(of: espace.dos, initial: true) { if let dos = espace.dos { dernierDos = dos } }
     }
 
@@ -61,9 +61,9 @@ struct JeuDeCartes: View {
     /// Celle dont on lit le dos. Un papier déjà promis n'est plus dans le jeu : sa carte revient.
     private func carte(de dos: Dos, dans jeu: [AFaire]) -> AFaire? {
         switch dos {
-        case .lesquelles(let id): return jeu.first { if case .papiers(let f) = $0.quoi { f.id == id } else { false } }
+        case .lesquelles(let id): return jeu.first { $0.chez?.id == id }
         case .pourquoi(let id):
-            if let c = jeu.first(where: { if case .papiers(let f) = $0.quoi { f.paiements.contains { $0.id == id } } else { false } }) { return c }
+            if let c = jeu.first(where: { c in c.chez?.paiements.contains { $0.id == id } == true }) { return c }
             guard let (f, p) = espace.fournisseur(de: id) else { return nil }
             var seule = f
             seule.paiements = [p]
@@ -80,16 +80,16 @@ struct JeuDeCartes: View {
         faces(c, devant: devant, penche: grandes && !c.estQuestion ? tire.width : 0)
             .frame(width: r.width, height: r.height)
             .scaleEffect(devant ? 1 : rang == 1 ? 0.945 : 0.89, anchor: .top)
-            .rotationEffect(.degrees(grandes ? tire.width / 17 : 0))
+            .rotationEffect(.degrees(grandes ? Double(tire.width) / 17 : 0))
             .offset(x: tire.width, y: tire.height + recul)
             .offset(x: r.minX, y: r.minY)
             .onTapGesture { if !grandes { espace.aller(.cartes) } }
             .gesture(glisser(c), isEnabled: devant && espace.dos == nil)
             .allowsHitTesting(devant)
-            .accessibilityHidden(!devant)
             .accessibilityElement(children: .contain)
-            .accessibilityValue(grandes ? Textes.Accueil.carte(1, sur: total) : "")
+            .accessibilityLabel(grandes ? Textes.Accueil.carte(1, sur: total) : "")
             .accessibilityAction(.escape) { if espace.dos == nil { espace.aller(.photo) } else { espace.retourner() } }
+            .accessibilityHidden(!devant)
             .zIndex(-Double(rang))
             .transition(.asymmetric(insertion: .opacity, removal: .identity))
     }
@@ -109,7 +109,7 @@ struct JeuDeCartes: View {
                     .accessibilityHidden(!tournee)
             }
         }
-        .animation(tour == nil ? nil : .linear(duration: 0.001).delay(0.21), value: tournee)
+        .animation(tour == nil ? nil : Animation.linear(duration: 0.001).delay(0.21), value: tournee)
         .rotation3DEffect(.degrees(tournee ? 180 : 0), axis: (x: 0, y: 1, z: 0), perspective: 0.35)
         .animation(tour, value: tournee)
     }
@@ -168,9 +168,12 @@ struct JeuDeCartes: View {
         let avant = cartes.first
         part = ou
         geste()
-        guard let avant, cartes.first != avant else { return part = nil }
-        guard part != nil, !espace.fige, !calme else { return }
-        envoler(avant, vers: ou ?? .gauche, grande: true)
+        guard let avant, cartes.first != avant else {
+            part = nil
+            return
+        }
+        guard let ou, !espace.fige, !calme else { return }
+        envoler(avant, vers: ou, grande: true)
     }
 
     // MARK: Elle s'en va
@@ -209,7 +212,7 @@ struct JeuDeCartes: View {
         let mots = MotsDeCarte(c, espace), haut = m.reponses(c.rangees)
         return Group {
             if espace.dos != nil {
-                Button(Textes.retour) { espace.retourner() }.buttonStyle(BoutonDeCarte(plein: false))
+                Button(Textes.retour) { espace.retourner() }.buttonStyle(BoutonDeCarte(plein: true))
             } else if case .question(let q) = c.quoi {
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 9), GridItem(.flexible())], spacing: 9) {
                     ForEach(q.choix, id: \.self) { choix in
@@ -280,7 +283,7 @@ private struct CarteQuiPart: View {
             .opacity(partie && bas ? 0.2 : 1)
             .animation(.linear(duration: 0.12).delay(0.3), value: partie)
             .scaleEffect(partie && bas ? min(0.5, 60 / r.height) : 1)
-            .rotationEffect(.degrees(partie ? (bas ? 0 : -14) : Double(vol.de.width / 17)))
+            .rotationEffect(.degrees(partie ? (bas ? 0 : -14) : Double(vol.de.width) / 17))
             .offset(x: r.minX + (partie ? a.width : vol.de.width), y: r.minY + (partie ? a.height : vol.de.height))
             .allowsHitTesting(false)
             .accessibilityHidden(true)
@@ -310,7 +313,7 @@ private struct CarteSuite: View {
 
     var body: some View {
         let photos = espace.prise.tas.last ?? [], lue = photos.last?.cliches.last?.lecture
-        let nom = photos.lazy.flatMap(\.cliches).compactMap(\.lecture.fournisseur).first ?? Textes.Factures.nom(lue?.nature ?? espace.natureVisee)
+        let nom = photos.flatMap(\.cliches).compactMap(\.lecture.fournisseur).first ?? Textes.Factures.nom(lue?.nature ?? espace.natureVisee)
         HStack(spacing: m.etroit ? 8 : 11) {
             VignettesPile(photos: photos, cote: m.etroit ? 58 : 64)
             VStack(alignment: .leading, spacing: 2) {

@@ -82,7 +82,7 @@ private struct Bon: View {
             DessinPapier(fournisseur.nature, nom: fournisseur.nom, jour: paiement.jour, montant: papier?.montant, largeur: 62)
             VStack(alignment: .leading, spacing: 3) {
                 nom
-                Recu(texte: espace.suite(paiement.etat, fournisseur.nature, de: paiement.id) ?? "").padding(.top, 3)
+                MotRecu(texte: espace.suite(paiement.etat, fournisseur.nature, de: paiement.id) ?? "").padding(.top, 3)
             }
             Spacer(minLength: 0)
         }

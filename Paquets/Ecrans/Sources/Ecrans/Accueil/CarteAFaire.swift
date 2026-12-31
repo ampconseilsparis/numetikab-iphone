@@ -150,6 +150,8 @@ struct CarteAFaire: View {
 extension AFaire {
     /// Une question se répond avec un gros bouton par réponse, deux par rangée.
     var rangees: Int { if case .question(let q) = quoi { max(1, (q.choix.count + 1) / 2) } else { 1 } }
+    /// Chez qui il manque un papier.
+    var chez: Fournisseur? { if case .papiers(let f) = quoi { f } else { nil } }
     var estQuestion: Bool { if case .question = quoi { true } else { false } }
 }
 

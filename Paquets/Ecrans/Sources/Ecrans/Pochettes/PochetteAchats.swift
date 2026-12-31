@@ -42,7 +42,8 @@ struct PochetteAchats: View {
 
     @ViewBuilder private var liste: some View {
         let jours = JourAchats.ranger(montres)
-        if jours.isEmpty { vide }
+        let ventes = espace.toutes ? espace.trouves(espace.ventes) : []
+        if jours.isEmpty, ventes.isEmpty { vide }
         LazyVStack(alignment: .leading, spacing: 0) {
             ForEach(jours) { j in
                 Text(Textes.Pochettes.jour(j.jour, aujourdhui: espace.aujourdhui)).texte(16, .semibold, .gris)
@@ -50,6 +51,13 @@ struct PochetteAchats: View {
                     .padding(.bottom, 2)
                     .accessibilityAddTraits(.isHeader)
                 ForEach(j.achats) { a in LigneAchat(espace: espace, achat: a).id(a.id) }
+            }
+            if !ventes.isEmpty {
+                Text(Textes.Pochettes.vosVentes).texte(16, .semibold, .gris)
+                    .padding(.top, 26)
+                    .padding(.bottom, 2)
+                    .accessibilityAddTraits(.isHeader)
+                ForEach(ventes) { a in LigneAchat(espace: espace, achat: a).id(a.id) }
             }
         }
     }

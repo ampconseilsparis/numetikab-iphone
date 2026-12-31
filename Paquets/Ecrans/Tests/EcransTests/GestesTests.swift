@@ -422,6 +422,31 @@ struct GestesTests {
         #expect(e.promis == ["primeurs-3"])
     }
 
+    /// Ce qu'il a promis passe devant : l'appareil attend ce papier-là, pas le premier de la liste.
+    @Test func lePapierPromisPasseDevant() async throws {
+        let e = await ouvrir()
+        e.aller(.cartes)
+        e.jeLai(try carte("papiers-caisse", e))
+        e.aller(.photo)
+        guard case .papiers(let ids) = e.sujet.quoi else { throw Inattendu(e) }
+        #expect(ids.first == "caisse-12" && ids.count == 7 && Set(ids).count == 7)
+    }
+
+    /// Tout est arrivé : l'appareil de la démonstration ne montre plus de papier, et l'accueil peut le dire.
+    @Test func laTableResteVideQuandToutEstLa() async throws {
+        let e = await ouvrir()
+        let ou = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../../../../Exemples/contrat-v1/courrier.json").standardizedFileURL
+        let courrier = try Contrat.lire(Courrier.self, Data(contentsOf: ou)), facture = Lecture(nature: .facture)
+        let exemple = AppareilExemple(AppareilExemple.Pile(papiers: [:], ticketCarte: facture, factureRetrouvee: facture, courrier: courrier, stock: .zero), vite: true)
+        var avant: [Int] = [], apres: [Int] = []
+        for await n in exemple.voir(e.sujet) { avant.append(n) }
+        toutRecevoir(e)
+        #expect(e.sujet.quoi == .papiers([]))
+        for await n in exemple.voir(e.sujet) { apres.append(n) }
+        #expect(avant == [0, 1] && apres == [0])
+        #expect(e.prise.etape == .vise && e.enTete.titre == T.toutEstLa)
+    }
+
     /// Le relevé ne se photographie pas : il se choisit dans ses fichiers, sans quitter les cartes.
     @Test func leReleveSeChoisitDansSesFichiers() async throws {
         let e = await ouvrir()

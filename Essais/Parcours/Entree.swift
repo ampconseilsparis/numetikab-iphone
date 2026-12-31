@@ -1,9 +1,9 @@
 import Noyau
 import XCTest
 
-/// Le tout premier jour : son adresse, le code reçu par mail, son visage, et ses factures sont là.
+/// Le tout premier jour : son adresse, le code reçu par mail, son visage, et l'appareil photo l'attend.
 nonisolated final class Entree: Essai {
-    @MainActor func testDeLAdresseAuxFactures() {
+    @MainActor func testDeLAdresseALAppareilPhoto() {
         continueAfterFailure = false
         application.launch()
 
@@ -29,7 +29,7 @@ nonisolated final class Entree: Essai {
         voir(Textes.Acces.suivie(par: "Claire"), application)
         photo("c-est-vous")
         toucher(Textes.Acces.entrer(.visage))
-        voir(Textes.Factures.avancee(recus: 29, attendus: 36, sansVous: 22, expliques: 0), application)
+        manquent(5, Textes.Accueil.achats)
         photo("dedans")
     }
 }

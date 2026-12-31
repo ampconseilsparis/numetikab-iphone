@@ -109,7 +109,7 @@ struct TitrePoche: View {
 }
 
 /// « Reçu », avec sa coche verte.
-struct Recu: View {
+struct MotRecu: View {
     let texte: String
 
     var body: some View {

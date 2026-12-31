@@ -151,6 +151,8 @@ struct Prise: Hashable {
     var refaire = 0
     /// Photographié, ou choisi dans les fichiers de l'iPhone : le suivant se prend de la même façon.
     var origine = Papier.Origine.photo
+    /// Ce qu'il montrait avant d'ouvrir la liste de ses fichiers : s'il la referme, il y revient.
+    var avant: But?
 
     /// L'appareil est ouvert, il attend le déclencheur.
     var ouverte: Bool { [.vise, .net, .prend].contains(etape) }

@@ -124,6 +124,8 @@ extension Espace {
             }
             file.refuse(id, refus)
             lacher(id)
+            // Il peut le reprendre en photo, même pareil.
+            parties = []
             withAnimation(mouvement(.glisse)) { recalculer() }
             throw refus
         }

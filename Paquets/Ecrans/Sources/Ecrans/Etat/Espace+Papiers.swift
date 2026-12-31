@@ -38,13 +38,14 @@ extension Espace {
         prise.etape = .vise
         prise.vus = 0
         prise.sujet = nil
-        guard regarde else { return appareil.fermer() }
+        guard regarde else { return poserAppareil() }
         let id = prise.id
+        allume = true
         taches[.viseur] = Task {
             let ouvert = await appareil.ouvrir()
             guard !Task.isCancelled, estLa(id), regarde else {
                 // Parti pendant que l'appareil s'allumait : il ne reste pas allumé.
-                if !regarde { appareil.fermer() }
+                if !regarde { poserAppareil() }
                 return
             }
             guard ouvert else {
@@ -88,7 +89,8 @@ extension Espace {
         let quoi: Sujet.Quoi
         switch prise.but {
         case .papier(let p?): quoi = .papiers([p] + attendus.filter { $0 != p })
-        case .papier(nil): quoi = .papiers(attendus)
+        // Ceux qu'il vient de promettre d'abord : c'est ce que la carte lui demande.
+        case .papier(nil): quoi = .papiers(vises + attendus.filter { !vises.contains($0) })
         case .geste(let g):
             quoi = .geste(g)
             if let g = geste(g) { connus = [g.nom, g.destinataire].compactMap { $0 } }
@@ -111,9 +113,10 @@ extension Espace {
 
     /// Choisir dans l'iPhone, au lieu de photographier.
     func choisir(_ quoi: Selecteur, pour but: Prise.But) {
-        let ou = vue == .photo ? prise.retour : nil
+        let ou = vue == .photo ? prise.retour : nil, avant = prise.but
         commencer(but)
         prise.retour = ou
+        prise.avant = vue == .photo ? avant : .papier(nil)
         prise.origine = quoi == .photos ? .photo : .fichier
         guard let deja = appareil.echantillon(sujet, origine: prise.origine) else {
             selecteur = quoi
@@ -122,6 +125,15 @@ extension Espace {
         prise.etape = .lit
         montrer(nil)
         Task { await recevoirChoix(deja) }
+    }
+
+    /// Il a refermé la liste sans rien choisir : tout redevient comme avant.
+    func renoncerChoix() {
+        guard selecteur == nil, prise.repose, let avant = prise.avant else { return }
+        let retour = prise.retour
+        prise = Prise(but: avant)
+        prise.retour = retour
+        veiller()
     }
 
     /// Un autre fichier, à la place de celui-ci.
@@ -153,10 +165,10 @@ extension Espace {
 
     /// « Je lis… »
     func lire(_ combien: Int) {
+        poserAppareil()
         prise.vus = combien
         prise.sujet = sujet
         withAnimation(mouvement(.bref)) { prise.etape = .lit }
-        poserAppareil()
     }
 
     /// Une question se pose par-dessus l'écran où il est. L'appareil photo attend sa réponse.
@@ -196,7 +208,7 @@ extension Espace {
         let papiers = bons.filter { !lettres.contains($0) }
         if papiers.isEmpty { return await recevoirCourrier(lettres) }
         if papiers.count == 1, lettres.isEmpty { return await rapprocher(papiers[0]) }
-        await deposer(lettres.map { Piece($0, genre: .courrier) } + places(papiers, prise.but))
+        await deposer(places(papiers, prise.but) + lettres.map { Piece($0, genre: .courrier) })
     }
 
     /// Le document que le cabinet demande, quand c'est lui qu'il a touché dans sa liste. Il n'y a rien à reconnaître dessus.

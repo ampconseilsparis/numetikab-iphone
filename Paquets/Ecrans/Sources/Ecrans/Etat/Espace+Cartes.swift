@@ -160,7 +160,12 @@ extension Espace {
         var aEnvoyer: Bool { etat == nil && papier == nil }
     }
 
-    /// Tous les achats du mois, du plus ancien au plus récent.
+    /// Ses propres factures, quand il en a envoyé. Ce ne sont pas des achats : elles se retrouvent au bout de la liste.
+    var ventes: [Achat] {
+        papiers.filter { Pochette($0.nature) == .achats && $0.sens == .vente }.sorted { $0.jour > $1.jour }.map { Achat($0) }
+    }
+
+    /// Tous les achats, du plus ancien au plus récent : ceux du mois demandé, et ce qui est arrivé en plus.
     var achats: [Achat] {
         var lignes: [Achat] = [], ranges: Set<Papier.ID> = []
         for f in mois?.fournisseurs ?? [] where f.nature.estAchat {
@@ -173,9 +178,7 @@ extension Espace {
                 lignes.append(a)
             }
         }
-        for p in papiers where Pochette(p.nature) == .achats && !ranges.contains(p.id) {
-            lignes.append(Achat(id: "papier-" + p.id, nom: p.fournisseur, nature: p.nature, jour: p.jour, montant: p.montant, etat: .recu(papier: p.id), papier: p))
-        }
+        for p in papiers where Pochette(p.nature) == .achats && p.sens == .achat && !ranges.contains(p.id) { lignes.append(Achat(p)) }
         return lignes.sorted { ($0.jour ?? aujourdhui) < ($1.jour ?? aujourdhui) }
     }
 
@@ -193,5 +196,12 @@ extension Espace {
         case .documents: dus.filter { $0.nature == .document }.reduce(0) { $0 + $1.manquants.count } + (voitTout ? aSigner.count : 0)
         case .cabinet: nonLus + (mois?.questionOuverte == true ? 1 : 0)
         }
+    }
+}
+
+extension Espace.Achat {
+    /// Un papier arrivé sans paiement en face.
+    init(_ p: Papier) {
+        self.init(id: "papier-" + p.id, nom: p.fournisseur, nature: p.nature, jour: p.jour, montant: p.montant, etat: .recu(papier: p.id), papier: p)
     }
 }
