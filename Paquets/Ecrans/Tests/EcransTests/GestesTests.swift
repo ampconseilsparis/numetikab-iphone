@@ -898,6 +898,10 @@ struct GestesTests {
         // La réponse de Claire est de son côté.
         e.toucher(Avis(.reponse, societe: "pizza-soleil"))
         #expect(e.onglet == .questions)
+        // Sa TVA part demain : son montant est dans l'argent.
+        e.toucher(Avis(.tva, societe: "pizza-soleil"))
+        #expect(e.onglet == .argent)
+        e.toucher(Avis(.reponse, societe: "pizza-soleil"))
         // Une société qu'il n'a plus : rien ne bouge.
         e.toucher(Avis(.manque, societe: "ailleurs"))
         #expect(e.onglet == .questions && e.touche == nil)

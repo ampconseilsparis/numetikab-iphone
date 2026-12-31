@@ -191,13 +191,13 @@ public enum Textes {
 
         private static func plusieurs(_ n: Nature) -> String { n == .ticketZ ? "Tickets Z" : "Relevés" }
 
-        /// « Le 5 février, je vous demanderai votre relevé et votre ticket Z de janvier. »
+        /// « Début février, je vous demanderai votre relevé et votre ticket Z de janvier. »
         public static func prochaine(_ m: MoisEnCours) -> String? {
             guard let d = m.demande else { return nil }
             let quoi: [String] = [(Nature.releve, d.releves), (.ticketZ, d.caisses)].compactMap { n, combien in
                 combien == 0 ? nil : combien == 1 ? "votre " + nom(n).minuscule : "vos " + plusieurs(n).minuscule
             }
-            return t("Le \(d.le.long), je vous demanderai \(quoi.joined(separator: " et ")) \(de(d.mois)).")
+            return t("Début \(Jour.nom(duMois: d.le.mois)), je vous demanderai \(quoi.joined(separator: " et ")) \(de(d.mois)).")
         }
 
         /// « de décembre », « d'avril »
@@ -247,9 +247,13 @@ public enum Textes {
         public static let aussi = "Je peux aussi m’occuper de"
 
         public static func suite(_ prenom: String) -> String { t("\(prenom) prend la suite") }
-        public static func tva(mois: Int, le jour: Jour) -> String {
-            t("Votre TVA \(de(mois)) part le \(jour.long). Je vous préviens la veille, avec le montant.")
+        /// « Votre TVA de décembre part le 25 janvier : 1 842 €. »
+        public static func tva(_ e: Echeance, previent: Bool) -> String {
+            let combien = e.estime == true ? ", environ \(e.montant.rond)." : " : \(e.montant.rond)."
+            return t("Votre \(e.nom) part le \(e.jour.long)\(combien)\(previent ? " Je vous préviens la veille." : "")")
         }
+        /// Rien à payer, ou un montant qu'on ne sait pas encore : seul le dernier jour de la déclaration est sûr.
+        public static func declaration(le jour: Jour) -> String { t("Votre déclaration de TVA part le \(jour.long) au plus tard.") }
         public static func complet(mois: Int) -> String { t("Le mois \(de(mois)) est complet. Je vous préviens s’il manque autre chose.") }
 
         public static let chercher = "Un fournisseur, un montant"
@@ -866,7 +870,7 @@ public enum Textes {
             case .reponse: (t("Votre réponse est là"), t("Elle vous attend dans l’application."))
             case .question: (t("Une question pour vous"), t("Un mot suffit pour y répondre."))
             case .reprendre: (t("Une photo est à reprendre"), t("On ne la lit pas bien. Je vous montre laquelle."))
-            case .tva: (t("Votre TVA part demain"), t("Le montant est dans l’application."))
+            case .tva: (t("Votre TVA part demain"), t("Le montant est dans l’application.\(n == 0 ? "" : n == 1 ? " Il manque aussi un papier." : " Il manque aussi \(n) papiers.")"))
             }
         }
 

@@ -10,8 +10,9 @@
         "id": "tva-2027-01",
         "jour": "2027-01-25",
         "nom": "TVA de décembre",
-        "sous": "D’après vos trois derniers mois",
+        "sous": "D’après votre déclaration",
         "montant": 121000,
+        "tva": true,
         "calcul": [ { "nom": "Reçue de vos clients", "montant": 214000 }, { "nom": "Déjà payée sur vos achats", "montant": -93000 } ]
       }
     ],

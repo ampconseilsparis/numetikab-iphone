@@ -73,10 +73,12 @@ extension Espace {
         if lampe != nil { eteindre() }
         montrer(nil)
         withAnimation(mouvement(.glisse)) {
-            onglet = [.reponse, .tva].contains(a.sorte) ? .questions : .factures
-            if onglet == .factures {
-                chemins[.factures] = []
+            onglet = switch a.sorte {
+            case .reponse: .questions
+            case .tva where rubriques.contains(.argent): .argent
+            default: .factures
             }
+            chemins[onglet] = []
         }
         if let id = a.paiement, let f = mois?.aEnvoyer.first(where: { $0.paiements.contains { $0.id == id } }) { ouvrir(.fournisseur(f.id)) }
         if photo { photographier(.papier(a.paiement)) }
@@ -114,6 +116,8 @@ extension Espace {
     /// Ce que dit la ligne du rappel : son jour, ou que l'iPhone le bloque.
     var rappelEcrit: String { bloque ? Textes.Rappels.bloque : Textes.Rappels.nom(rappel) }
     var bloque: Bool { permis == false && rappel != .jamais }
+    /// Le message de la veille peut encore lui arriver.
+    func previent(_ jour: Jour) -> Bool { rappel != .jamais && permis != false && jour.depuis(aujourdhui) > 1 }
 
     func lirePermis() async {
         guard !fige else { return }

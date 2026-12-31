@@ -150,11 +150,24 @@ struct ParolesTests {
     @Test func laProchaineDemande() throws {
         var m = try Exemples.mois()
         let dit = { (m: MoisEnCours) in Textes.Factures.prochaine(m)?.replacing("\u{a0}", with: " ") }
-        #expect(dit(m) == "Le 5 février, je vous demanderai votre relevé et votre ticket Z de janvier.")
+        #expect(dit(m) == "Début février, je vous demanderai votre relevé et votre ticket Z de janvier.")
         m.fournisseurs.removeAll { $0.nature == .ticketZ }
-        #expect(dit(m) == "Le 5 février, je vous demanderai votre relevé de janvier.")
+        #expect(dit(m) == "Début février, je vous demanderai votre relevé de janvier.")
         m.fournisseurs.removeAll { $0.nature == .releve }
         #expect(dit(m) == nil)
+        m.prochainsReleves = 2
+        #expect(dit(m) == "Début février, je vous demanderai vos relevés de janvier.")
+    }
+
+    /// La TVA : son montant dès qu'on le sait. Sinon, seulement le dernier jour de la déclaration.
+    @Test func laTvaQuiPart() throws {
+        let g: Gestion = try Exemples.lire("contrat-v1/gestion.json")
+        var e = try #require(g.argent?.prochaineTva)
+        let dit = { (s: String) in s.replacing("\u{a0}", with: " ") }
+        #expect(dit(Textes.Factures.tva(e, previent: true)) == "Votre TVA de décembre part le 25 janvier : 1 842 €. Je vous préviens la veille.")
+        (e.nom, e.estime) = ("TVA du 4e trimestre", true)
+        #expect(dit(Textes.Factures.tva(e, previent: false)) == "Votre TVA du 4e trimestre part le 25 janvier, environ 1 842 €.")
+        #expect(dit(Textes.Factures.declaration(le: jour("30/04/2027"))) == "Votre déclaration de TVA part le 30 avril au plus tard.")
     }
 
     @Test func lAnneeGesteParGeste() throws {

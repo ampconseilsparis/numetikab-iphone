@@ -23,7 +23,7 @@ struct RubriqueFactures: View {
                     }
                     if !mois.achats.isEmpty { CarteAchats(espace: espace, achats: mois.achats, mois: mois.mois) }
                 } else if mois.fini {
-                    CarteSuite(mois: mois, collaborateur: espace.collaborateur)
+                    CarteSuite(mois: mois, espace: espace)
                 }
                 if let question = mois.question { CarteQuestion(question: question) { espace.repondre(question: $0) } }
                 if mois.fini { Recents(espace: espace) }
@@ -159,14 +159,18 @@ struct LigneReglage: View {
 /// Le mois est complet : ce qui se passe maintenant, sans le client.
 private struct CarteSuite: View {
     let mois: MoisEnCours
-    let collaborateur: String
+    let espace: Espace
+
+    private var tva: String {
+        if let e = espace.gestion?.argent?.prochaineTva { return Textes.Factures.tva(e, previent: espace.previent(e.jour)) }
+        return mois.tvaLe.map(Textes.Factures.declaration) ?? Textes.Factures.complet(mois: mois.mois)
+    }
 
     var body: some View {
         Carte {
             VStack(alignment: .leading, spacing: 5) {
-                Text(Textes.Factures.suite(collaborateur)).font(.titre(18.5)).foregroundStyle(Color.encre)
-                Text(mois.tvaLe.map { Textes.Factures.tva(mois: mois.mois, le: $0) } ?? Textes.Factures.complet(mois: mois.mois))
-                    .texte(15.5, .regular, .encreDouce).lineSpacing(3)
+                Text(Textes.Factures.suite(espace.collaborateur)).font(.titre(18.5)).foregroundStyle(Color.encre)
+                Text(tva).texte(15.5, .regular, .encreDouce).lineSpacing(3)
                 if let suite = Textes.Factures.prochaine(mois) { Text(suite).texte(15.5, .regular, .encreDouce).lineSpacing(3).padding(.top, 4) }
             }
             .padding(18)

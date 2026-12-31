@@ -140,8 +140,10 @@ public struct MoisEnCours: Codable, Hashable, Sendable {
     public var attendus: Int
     public var sansVous: Int
     public var tvaLe: Jour?
-    /// Le jour où l'application demandera les relevés et les tickets Z du mois suivant.
+    /// Le jour où l'application demandera les relevés et les tickets Z du mois suivant, et combien. Sans nombre, autant que ce mois-ci.
     public var prochaineDemande: Jour?
+    public var prochainsReleves: Int?
+    public var prochainesCaisses: Int?
     public var fournisseurs: [Fournisseur]
     public var question: Question?
     public var sources: [Arrivage]

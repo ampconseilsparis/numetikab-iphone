@@ -289,7 +289,8 @@ extension Espace {
     /// Le rappel suit ce qui manque. `choisi` : il vient de le demander, l'iPhone peut lui poser la question.
     func poserRappel(choisi: Bool = false) {
         guard !fige, porte == .ouverte, etat == .pret else { return }
-        let p = Programme(rappel: rappel, manquent: pastille, demande: mois?.demande, societe: societe?.id, cabinet: accueil?.previent == true)
+        let p = Programme(rappel: rappel, manquent: pastille, demande: mois?.demande, tva: gestion?.argent?.prochaineTva?.jour, societe: societe?.id,
+                          cabinet: accueil?.previent == true)
         guard choisi || p != rappelPose else { return }
         rappelPose = p
         rappeler(p, choisi: choisi)

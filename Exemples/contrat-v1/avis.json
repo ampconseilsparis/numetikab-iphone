@@ -77,10 +77,11 @@
     "aps": {
       "alert": {
         "title": "Votre TVA part demain",
-        "body": "Le montant est dans l’application."
+        "body": "Le montant est dans l’application. Il manque aussi 7 papiers."
       },
       "sound": "default",
-      "category": "tva"
+      "category": "tva",
+      "badge": 7
     },
     "avis": {
       "sorte": "tva",

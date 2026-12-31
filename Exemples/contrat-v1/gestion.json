@@ -25,6 +25,7 @@
         "nom": "TVA de décembre",
         "sous": "Les papiers qui manquent peuvent la faire baisser",
         "montant": 184200,
+        "tva": true,
         "calcul": [
           {
             "nom": "Reçue de vos clients",

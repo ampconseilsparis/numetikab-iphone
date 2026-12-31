@@ -61,7 +61,7 @@ extension MoisEnCours {
     public var demande: Demande? {
         guard let prochaineDemande else { return nil }
         let combien = { (n: Nature) in fournisseurs.count { $0.nature == n } }
-        let d = Demande(le: prochaineDemande, releves: combien(.releve), caisses: combien(.ticketZ))
+        let d = Demande(le: prochaineDemande, releves: prochainsReleves ?? combien(.releve), caisses: prochainesCaisses ?? combien(.ticketZ))
         return d.releves + d.caisses == 0 ? nil : d
     }
 }
@@ -97,14 +97,17 @@ public struct Programme: Hashable, Sendable {
     public var rappel: Rappel
     public var manquent: Int
     public var demande: Demande?
+    /// Le jour où sa TVA part, quand il y en a une à payer.
+    public var tva: Jour?
     public var societe: Societe.ID?
     /// Le cabinet écrit à cet iPhone : il ne garde plus que la pastille sur l'icône.
     public var cabinet: Bool
 
-    public init(rappel: Rappel, manquent: Int, demande: Demande? = nil, societe: Societe.ID? = nil, cabinet: Bool = false) {
+    public init(rappel: Rappel, manquent: Int, demande: Demande? = nil, tva: Jour? = nil, societe: Societe.ID? = nil, cabinet: Bool = false) {
         self.rappel = rappel
         self.manquent = manquent
         self.demande = demande
+        self.tva = tva
         self.societe = societe
         self.cabinet = cabinet
     }
@@ -120,13 +123,15 @@ public struct Programme: Hashable, Sendable {
     public var pastille: Int { rappel == .jamais ? 0 : manquent }
 
     /// Le prochain rappel, et le premier à partir du jour de la demande : celui-là parle du mois qui vient de finir.
-    /// La demande ne fait donc jamais un message de plus.
+    /// La demande ne fait donc jamais un message de plus. La veille de la TVA, au matin, passe devant un rappel du même jour.
     public func prevus(apres maintenant: Moment) -> [Prevu] {
-        guard !cabinet else { return [] }
+        guard !cabinet, rappel != .jamais else { return [] }
         let duMois = demande.flatMap { rappel.prochain(apres: max(maintenant, Moment(jour: $0.le, heure: 0, minute: 0))) }
+        let veille = tva.map { Moment(jour: $0.veille, heure: 10, minute: 0) }.flatMap { $0 > maintenant ? $0 : nil }
         var l: [Prevu] = []
-        if manquent > 0, let quand = rappel.prochain(apres: maintenant), quand != duMois { l.append(prevu(.manque, quand)) }
-        if let duMois { l.append(prevu(.mois, duMois)) }
+        if manquent > 0, let quand = rappel.prochain(apres: maintenant), quand != duMois, quand.jour != veille?.jour { l.append(prevu(.manque, quand)) }
+        if let duMois, duMois.jour != veille?.jour { l.append(prevu(.mois, duMois)) }
+        if let veille { l.append(prevu(.tva, veille)) }
         return l
     }
 

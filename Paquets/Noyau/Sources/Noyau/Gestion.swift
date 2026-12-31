@@ -68,6 +68,15 @@ public struct Echeance: Codable, Hashable, Sendable, Identifiable {
     /// D'où vient la somme, ligne par ligne.
     public var calcul: [LigneCalcul]?
     public var note: String?
+    /// La TVA, d'après ses déclarations. L'iPhone le prévient la veille.
+    public var tva: Bool?
+    /// La somme des derniers mois, en attendant la vraie.
+    public var estime: Bool?
+}
+
+extension Argent {
+    /// La prochaine TVA à payer, quand on sait la dire.
+    public var prochaineTva: Echeance? { (aPayer + ensuite).first { $0.tva == true } }
 }
 
 public struct LigneCalcul: Codable, Hashable, Sendable {

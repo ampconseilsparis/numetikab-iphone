@@ -49,6 +49,32 @@ struct AvisTests {
         #expect(Programme(rappel: .jamais, manquent: 7).pastille == 0)
     }
 
+    /// La veille de sa TVA, au matin. Elle passe devant le rappel du même jour, et elle dit aussi ce qui manque.
+    @Test func laVeilleDeLaTva() throws {
+        let le25 = Jour(annee: 2027, mois: 1, jour: 25)!, p = Programme(rappel: .lundi, manquent: 3, demande: try demande(), tva: le25)
+        let l = p.prevus(apres: midi)
+        #expect(l.map(\.avis.sorte) == [.manque, .mois, .tva] && l.last?.quand == moment(2027, 1, 24, 10))
+        let dimanche = Programme(rappel: .dimanche, manquent: 3, tva: le25).prevus(apres: moment(2027, 1, 18, 9))
+        #expect(dimanche.map(\.avis.sorte) == [.tva])
+        #expect(dimanche.map { net($0.texte) } == ["Le montant est dans l’application. Il manque aussi 3 papiers."])
+        let seule = Programme(rappel: .lundi, manquent: 0, tva: le25)
+        #expect(seule.prevus(apres: midi).map { net($0.texte) } == ["Le montant est dans l’application."])
+        // La veille est passée, ou il ne veut aucun message.
+        #expect(seule.prevus(apres: moment(2027, 1, 24, 10)).isEmpty)
+        #expect(Programme(rappel: .jamais, manquent: 3, tva: le25).prevus(apres: midi).isEmpty)
+        #expect(Jour(annee: 2027, mois: 1, jour: 1)!.veille == Jour(annee: 2026, mois: 12, jour: 31) && Jour(annee: 2028, mois: 3, jour: 1)!.veille == Jour(annee: 2028, mois: 2, jour: 29))
+    }
+
+    /// Tout est arrivé : la liste est vide, et c'est le cabinet qui dit combien il en demandera.
+    @Test func leMoisSuivantSansListe() throws {
+        var m = try Exemples.mois()
+        m.fournisseurs = []
+        #expect(m.demande == nil)
+        (m.prochainsReleves, m.prochainesCaisses) = (2, 0)
+        #expect(m.demande.map { [$0.releves, $0.caisses, $0.mois] } == [2, 0, 1])
+        #expect(Programme(rappel: .lundi, manquent: 0, demande: m.demande).prevus(apres: midi).map(\.quand) == [moment(2027, 2, 8, 15)])
+    }
+
     /// Ni banque ni caisse à suivre : aucun mois à demander.
     @Test func sansReleveNiCaisse() throws {
         var m = try Exemples.mois()

@@ -53,11 +53,14 @@ public nonisolated enum Rappels {
         UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: plusTard, content: contenu, trigger: minuterie(demain)))
     }
 
-    /// Il est dans l'application : un rappel encore affiché par l'iPhone ne dit plus rien d'utile.
+    /// Il est dans l'application : un rappel encore affiché par l'iPhone ne dit plus rien d'utile. « Votre TVA part demain » reste jusqu'au soir.
     private static func ranger() async {
         let centre = UNUserNotificationCenter.current(), rappels: Set = [Avis.Sorte.manque.rawValue, Avis.Sorte.mois.rawValue]
-        let vus = await centre.deliveredNotifications().map(\.request).filter { rappels.contains($0.content.categoryIdentifier) }
-        centre.removeDeliveredNotifications(withIdentifiers: vus.map(\.identifier))
+        let vus = await centre.deliveredNotifications().filter { n in
+            let genre = n.request.content.categoryIdentifier
+            return rappels.contains(genre) || (genre == Avis.Sorte.tva.rawValue && !Calendar.current.isDateInToday(n.date))
+        }
+        centre.removeDeliveredNotifications(withIdentifiers: vus.map(\.request.identifier))
     }
 
     private static func minuterie(_ m: Moment) -> UNCalendarNotificationTrigger {

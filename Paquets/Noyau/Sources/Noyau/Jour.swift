@@ -34,6 +34,10 @@ public struct Jour: Hashable, Comparable, Sendable {
         Jour(annee: annee, mois: mois, jour: jour + 1) ?? Jour(annee: annee, mois: mois + 1, jour: 1) ?? Jour(annee: annee + 1, mois: 1, jour: 1) ?? self
     }
 
+    public var veille: Jour {
+        Jour(annee: annee, mois: mois, jour: jour - 1) ?? Self.fin(duMois: mois - 1, annee) ?? Self.fin(duMois: 12, annee - 1) ?? self
+    }
+
     /// Tant de jours plus tard.
     public func plus(_ jours: Int) -> Jour { (0..<max(0, jours)).reduce(self) { j, _ in j.lendemain } }
 
