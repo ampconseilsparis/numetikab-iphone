@@ -321,7 +321,7 @@ private struct CarteSuite: View {
         HStack(spacing: m.etroit ? 8 : 11) {
             VignettesPile(photos: photos, cote: m.etroit ? 58 : 64)
             VStack(alignment: .leading, spacing: 2) {
-                nom(pages.compactMap(\.fournisseur).first ?? Textes.Factures.nom(pages.last?.nature ?? espace.natureVisee))
+                NomDeCarte(pages.compactMap(\.fournisseur).first ?? Textes.Factures.nom(pages.last?.nature ?? espace.natureVisee), etroit: m.etroit)
                 Text(Textes.Accueil.page(numero, sur: folio?.sur)).texte(m.etroit ? 14 : 15, .regular, .gris).lineLimit(1).minimumScaleFactor(0.8)
                     .contentTransition(.numericText())
             }
@@ -343,19 +343,9 @@ private struct CarteSuite: View {
         .dynamicTypeSize(...(.accessibility1))
         .offset(x: m.petite.minX, y: m.petite.minY)
     }
-
-    /// Un nom tient sur une ligne, quitte à se serrer un peu. Vraiment long, il en prend deux.
-    private func nom(_ mots: String) -> some View {
-        let mots = Text(Typo.afficher(mots)), taille: CGFloat = m.etroit ? 16 : 17.5
-        return ViewThatFits(in: .horizontal) {
-            mots.texte(taille, .bold, .encre).lineLimit(1)
-            mots.texte(taille - 2, .bold, .encre).lineLimit(1)
-            mots.texte(taille - 2, .bold, .encre).lineLimit(2).minimumScaleFactor(0.8)
-        }
-    }
 }
 
-/// « Décembre est complet ». Le petit robot marche sur le bord de la carte, et un trait vert le suit.
+/// « Décembre est complet », ou « Tout est là » quand les papiers étaient de plusieurs mois. Le petit robot marche sur le bord de la carte, et un trait vert le suit.
 private struct CarteFinie: View {
     let espace: Espace
     let m: Mesures
@@ -364,11 +354,12 @@ private struct CarteFinie: View {
     @Environment(\.accessibilityReduceMotion) private var calme
 
     var body: some View {
-        let mois = espace.mois?.mois ?? espace.aujourdhui.mois, haut: CGFloat = m.grandTexte ? 112 : 76, l = m.petite.width, la = marche || espace.fige || calme
+        let complet = espace.mois?.moisDesPapiers, suite = espace.mois?.demande
+        let haut: CGFloat = m.grandTexte ? 112 : 76, l = m.petite.width, la = marche || espace.fige || calme
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(Textes.Accueil.moisComplet(mois)).texte(17.5, .bold, .encre)
-                Text(Textes.Accueil.jePreviens(mois % 12 + 1)).texte(m.etroit ? 14 : 15, .regular, .gris)
+                Text(complet.map(Textes.Accueil.moisComplet) ?? Textes.Accueil.toutEstLa).texte(17.5, .bold, .encre)
+                Text(suite.map { Textes.Accueil.jePreviens($0.mois) } ?? Textes.Accueil.plusRien).texte(m.etroit ? 14 : 15, .regular, .gris)
             }
             .minimumScaleFactor(0.75)
             .frame(maxWidth: .infinity, alignment: .leading)

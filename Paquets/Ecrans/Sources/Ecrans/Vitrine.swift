@@ -6,14 +6,14 @@ import SwiftUI
 /// Un écran précis, sans rien qui bouge : GitHub le photographie à chaque envoi.
 public enum Vitrine: String, CaseIterable, Sendable {
     case mail, code, codeFaux, acces
-    case photo, photoVide, photoBouton, photoSeule, lit, litFichier, lue, page, floue
+    case photo, photoVide, photoBouton, photoSeule, photoDocument, photoNomLong, lit, litFichier, lue, page, floue
     case pastille, rangee, pasDansLaListe, dejaRecue, garde
-    case promis, promisPhoto, toutEstLa, fini
+    case promis, promisPhoto, toutEstLa, fini, finiNovembre
     case carteReleve, carteTicketZ, carteFactures, carteFacture, carteDocument, carteQuestion, carteLettre, carteHeures, carteAnnee
     case dosLesquelles, dosPourquoi, dosMotif
     case ticketCarte, ticketForce, doute, mauvaisMois, unSoir, refuse, coupe
     case releves, relevesRecus, sansTicketZ, ouTrouver
-    case achats, achatsToutes, ligne, ligneArrivee, ligneSans, sans, sansForce, retrouvee, sansVous, papier
+    case achats, achatsToutes, achatsNovembre, ligne, ligneArrivee, ligneSans, sans, sansForce, retrouvee, sansVous, papier
     case documents, demandes, demandePhoto, demandePage, demandeSans, demandeRecue, rayon, lot, reserve
     case cabinet, reponse, courrier, equipe, salarie, bulletins, embauche
     case signature, signatureLue, signer, signee
@@ -39,7 +39,7 @@ public enum Vitrine: String, CaseIterable, Sendable {
     /// Rien devant l'appareil : le cadre vide, et ce que le robot dit du mois.
     private var tableVide: Bool {
         switch self {
-        case .photoVide, .photoBouton, .rangee, .pasDansLaListe, .dejaRecue, .garde, .promisPhoto, .toutEstLa, .fini, .demandePhoto, .anneeCommence,
+        case .photoVide, .photoBouton, .rangee, .pasDansLaListe, .dejaRecue, .garde, .promisPhoto, .toutEstLa, .fini, .finiNovembre, .demandePhoto, .anneeCommence,
              .ouverture, .rien, .enAttente, .horsLigne, .panne: true
         default: false
         }
@@ -71,6 +71,14 @@ public enum Vitrine: String, CaseIterable, Sendable {
 
         // L'appareil photo
         case .photo, .photoSeule, .photoVide, .photoBouton: await viser(e, .papier(nil))
+        case .photoDocument:
+            // Un document que le cabinet demande passe devant tout le reste.
+            demander(e, a)
+            await viser(e, .papier(nil))
+        case .photoNomLong:
+            reculer(e)
+            carte(e) { chez($0)?.nom == Exemple.nomLong }
+            await viser(e, .papier(nil))
         case .lit:
             // Prise, et la lecture n'est pas finie.
             await viser(e, .papier(nil))
@@ -149,6 +157,16 @@ public enum Vitrine: String, CaseIterable, Sendable {
             e.baseGestion = nil
             e.recalculer()
 
+        case .finiNovembre:
+            reculer(e)
+            for f in e.base.mois?.fournisseurs ?? [] { for p in f.paiements { e.base.mois?.noter(.recu(papier: p.id), pour: p.id) } }
+            e.base.mois?.question = nil
+            e.base.mois?.prochaineDemande = nil
+            e.base.bilan = nil
+            e.baseGestion = nil
+            e.recalculer()
+            await viser(e, .papier(nil))
+
         // Ce que l'appareil demande
         case .ticketCarte, .ticketForce:
             await viser(e, .papier(nil))
@@ -196,6 +214,10 @@ public enum Vitrine: String, CaseIterable, Sendable {
         case .achats, .achatsToutes:
             e.toucher(.achats)
             e.toutes = self == .achatsToutes
+        case .achatsNovembre:
+            // Une est arrivée, il n'a pas une autre : le compte les garde toutes.
+            reculer(e)
+            e.toucher(.achats)
         case .ligne, .ligneArrivee, .ligneSans, .sans, .sansForce, .retrouvee:
             guard let la = e.achats.last(where: \.aEnvoyer), let (_, p) = e.fournisseur(de: la.id) else { return }
             e.toucher(.achats)
@@ -419,6 +441,23 @@ public enum Vitrine: String, CaseIterable, Sendable {
         e.recalculer()
     }
 
+    /// Le cabinet demande les papiers du mois d'avant, et l'un des fournisseurs porte un nom bien plus long que les autres.
+    private func reculer(_ e: Espace) {
+        guard var m = e.base.mois else { return }
+        for f in m.fournisseurs.indices {
+            for p in m.fournisseurs[f].paiements.indices {
+                m.fournisseurs[f].paiements[p].jour = m.fournisseurs[f].paiements[p].jour.flatMap { Jour(annee: 2026, mois: 11, jour: min($0.jour, 30)) }
+            }
+        }
+        let achats = m.fournisseurs.indices.filter { m.fournisseurs[$0].nature.estAchat }
+        if let long = achats.last { m.fournisseurs[long].nom = Exemple.nomLong }
+        let uns = achats.compactMap { m.fournisseurs[$0].paiements.first?.id }
+        if let arrive = uns.first { m.noter(.recu(papier: arrive), pour: arrive) }
+        if uns.count > 2 { m.noter(.explique(.dejaEnvoyee), pour: uns[1]) }
+        e.base.mois = m
+        e.recalculer()
+    }
+
     /// Tous les papiers du mois sont arrivés, et la question a sa réponse.
     private func toutEnvoyer(_ e: Espace) async {
         for _ in 0..<40 {
@@ -432,5 +471,6 @@ public enum Vitrine: String, CaseIterable, Sendable {
 
 enum Exemple {
     static let cabinet = "AMP CONSEILS PARIS"
+    static let nomLong = "ETABLISSEMENTS MOREAU ET FILS DISTRIBUTION"
 }
 #endif
