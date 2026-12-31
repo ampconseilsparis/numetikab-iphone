@@ -145,6 +145,10 @@ struct Prise: Hashable {
     var vus = 0
     /// Le papier ne bouge plus : l'anneau se remplit, et la photo va partir toute seule.
     var compte = false
+    /// Ce n'est pas celui qu'il vient de prendre.
+    var nouveau = false
+    /// Il sait ce que c'est. Rien : il n'a pas encore lu.
+    var reconnus: Bool?
     /// Ce qui a été pris. Vide tant qu'il vise.
     var sujet: Sujet?
     /// Combien sont à refaire : floues, ou refusées.

@@ -4,7 +4,7 @@ import CoreImage.CIFilterBuiltins
 import Foundation
 import Vision
 
-// Ce que voit l'appareil photo, et ce qu'il prend pour un papier. Les scènes sont dessinées ; les images du Mac servent de décor.
+// Montre des scènes dessinées au vrai code de l'application (Guet.swift), et vérifie ce qu'il prend pour un papier. S'arrête en erreur si une scène n'est pas jugée comme prévu.
 let large = 1080, haut = 1440
 let ci = CIContext()
 let sortie = CommandLine.arguments.count > 1 ? CommandLine.arguments[1] : "scenes"
@@ -214,97 +214,107 @@ func garder(_ i: CGImage, _ nom: String) {
 
 // MARK: Regarder
 
-struct Quad {
-    var c: [CGPoint]
-    init(_ o: VNRectangleObservation) { c = [o.topLeft, o.topRight, o.bottomRight, o.bottomLeft].map { CGPoint(x: $0.x, y: 1 - $0.y) } }
-    var aire: CGFloat {
-        var d: CGFloat = 0
-        for i in 0..<4 { let a = c[i], b = c[(i + 1) % 4]; d += a.x * b.y - b.x * a.y }
-        return abs(d) / 2
-    }
-    var centre: CGPoint { CGPoint(x: c.map(\.x).reduce(0, +) / 4, y: c.map(\.y).reduce(0, +) / 4) }
-    /// La largeur du papier pour une hauteur de 1. L'image fait trois de large pour quatre de haut.
-    var forme: CGFloat {
-        let l = { (a: CGPoint, b: CGPoint) in hypot((a.x - b.x) * 3, (a.y - b.y) * 4) }
-        return (l(c[0], c[1]) + l(c[3], c[2])) / max(0.001, l(c[0], c[3]) + l(c[1], c[2]))
-    }
-    func couvre(_ p: CGPoint) -> Bool {
-        let s = (0..<4).map { i in let a = c[i], b = c[(i + 1) % 4]; return (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x) }
-        return s.allSatisfy { $0 >= 0 } || s.allSatisfy { $0 <= 0 }
+func duree(_ f: () -> Void) -> Int { let d = Date(); f(); return Int(Date().timeIntervalSince(d) * 1000) }
+func dit(_ b: Bool?) -> String { b.map { $0 ? "oui" : "non" } ?? "pas lu" }
+
+/// Le guet, comme sur l'iPhone : dix images par seconde.
+struct Film {
+    var guet = Guet()
+    var seconde = 100.0
+    var voir: [Int] = [], lire: [Int] = []
+
+    mutating func montrer(_ i: CGImage, _ fois: Int = 1) {
+        for _ in 0..<fois {
+            seconde += 0.1
+            let h = VNImageRequestHandler(cgImage: i), t = seconde
+            voir.append(duree { guet.voir(h, a: t, plusieurs: true) })
+            if guet.doitLire(a: t) { lire.append(duree { guet.lire(h, a: t, connus: ["Primeurs Lacroix", "Froid Express"]) }) }
+        }
     }
 }
 
-func n(_ x: CGFloat) -> String { String(format: "%.2f", Double(x)) }
-func duree(_ f: () -> Void) -> Int { let d = Date(); f(); return Int(Date().timeIntervalSince(d) * 1000) }
+var fautes = 0
 
-func regarder(_ nom: String, _ i: CGImage) {
-    let entier = VNDetectDocumentSegmentationRequest(), autour = VNDetectRectanglesRequest(), texte = VNDetectTextRectanglesRequest()
-    autour.maximumObservations = 6
-    autour.minimumConfidence = 0.6
-    autour.minimumAspectRatio = 0.2
-    autour.minimumSize = 0.15
-    let vite = VNRecognizeTextRequest(), bien = VNRecognizeTextRequest()
-    vite.recognitionLevel = .fast
-    bien.recognitionLevel = .accurate
-    for r in [vite, bien] { r.recognitionLanguages = ["fr-FR"]; r.usesLanguageCorrection = false }
-    let h = VNImageRequestHandler(cgImage: i)
-    let t1 = duree { try? h.perform([entier]) }, t2 = duree { try? h.perform([autour]) }, t3 = duree { try? h.perform([texte]) }
-    let t4 = duree { try? h.perform([vite]) }, t5 = duree { try? h.perform([bien]) }
-
-    let mots = (texte.results ?? []).map { CGPoint(x: $0.boundingBox.midX, y: 1 - $0.boundingBox.midY) }
-    let lus = { (r: VNRecognizeTextRequest) in (r.results ?? []).map { (CGPoint(x: $0.boundingBox.midX, y: 1 - $0.boundingBox.midY), $0.topCandidates(1).first?.string ?? "") } }
-    let dit = { (q: Quad) in "aire \(n(q.aire)) forme \(n(q.forme)) zones \(mots.filter(q.couvre).count) vite \(lus(vite).filter { q.couvre($0.0) }.count) bien \(lus(bien).filter { q.couvre($0.0) }.count)" }
-
-    let seg = entier.results ?? []
-    let papier = seg.prefix(1).map(Quad.init).filter { $0.aire > 0.08 }
-    let voisins = (autour.results ?? []).map(Quad.init).filter { v in papier.allSatisfy { !$0.couvre(v.centre) && !v.couvre($0.centre) } }
-    print("\(nom) | avant : \(papier.count + voisins.count) papier(s) | ms \(t1) \(t2) \(t3) \(t4) \(t5) | zones \(mots.count) vite \(lus(vite).count) bien \(lus(bien).count)")
-    for o in seg { print("     page   sur \(n(CGFloat(o.confidence))) \(dit(Quad(o)))") }
-    for o in autour.results ?? [] { print("     cadre  sur \(n(CGFloat(o.confidence))) \(dit(Quad(o)))") }
+/// `papiers` : combien il doit en voir. `connus` : doit-il partir tout seul ? `coupes` : combien il en découpe sur la photo.
+func regarder(_ nom: String, _ image: CIImage, papiers: Int, connus: Bool? = nil, coupes: Int? = nil) {
+    let i = finir(image)
+    var f = Film()
+    f.montrer(i, 4)
+    let tot = f.guet.reconnus
+    // Un peu plus tard, il a relu.
+    f.montrer(i, 22)
+    let n = f.guet.nets, su = f.guet.reconnus, c = Quadrilatere.chercher(VNImageRequestHandler(cgImage: i), plusieurs: true)
+    let bon = n == papiers && (connus == nil || su == connus) && (coupes == nil || c.count == coupes)
+    if !bon { fautes += 1 }
+    print("\(bon ? "bon  " : "FAUX ") \(nom) : voit \(n), reconnu \(dit(tot)) puis \(dit(su)), découpe \(c.count) | voir \(f.voir.prefix(4).map(String.init).joined(separator: " ")) lire \(f.lire.map(String.init).joined(separator: " ")) ms")
     garder(i, nom.replacingOccurrences(of: " ", with: "-"))
+}
+
+func suivre(_ nom: String, _ etapes: [(String, CIImage, Int, Int, Bool?)]) {
+    var f = Film()
+    for (quoi, image, fois, nets, su) in etapes {
+        let avant = f.lire.count
+        f.montrer(finir(image), fois)
+        let bon = f.guet.nets == nets && f.guet.reconnus == su
+        if !bon { fautes += 1 }
+        print("\(bon ? "bon  " : "FAUX ") \(nom), \(quoi) : voit \(f.guet.nets), reconnu \(dit(f.guet.reconnus)), a lu \(f.lire.count - avant) fois")
+    }
 }
 
 // MARK: Les scènes
 
 let t = ticket(), long = ticket(lignes: 26), a4 = facture(), carte = ticketCarte()
-let papiers: [(String, CIImage)] = [
-    ("oui ticket sur bois", poser(t, bois(), 540, 700, largeur: 520)),
-    ("oui ticket de loin", poser(t, bois(), 600, 760, largeur: 320, degres: -8)),
-    ("oui ticket long", poser(long, bois(0.35), 540, 720, largeur: 420)),
-    ("oui facture A4", poser(a4, bois(), 540, 720, largeur: 880, degres: 2)),
-    ("oui facture A4 table claire", poser(a4, claire(), 540, 720, largeur: 860, degres: -3)),
-    ("oui facture A4 de loin", poser(a4, bois(0.3), 540, 760, largeur: 600, degres: 6)),
-    ("oui ticket de carte", poser(carte, bois(), 540, 720, largeur: 430)),
-    ("oui ticket table claire", poser(t, claire(), 540, 720, largeur: 500, degres: 5)),
-    ("oui ticket sur carrelage", poser(t, carrelage(), 540, 700, largeur: 480)),
-    ("oui deux tickets", poser(t, poser(carte, bois(), 800, 760, largeur: 330, degres: 4), 310, 700, largeur: 400, degres: -3)),
-    ("oui facture en travers", poser(facture(paysage: true), bois(), 540, 720, largeur: 980, degres: 2)),
-    ("peut-etre livre", poser(livre(), bois(), 540, 720, largeur: 760)),
-    ("non table", bois()),
-    ("non table claire", claire()),
-    ("non carrelage", carrelage()),
-    ("non feuille blanche", poser(unie(2100, 2970, gris(0.97)), bois(), 540, 720, largeur: 800)),
-    ("non carnet", poser(unie(1480, 2100, NSColor(red: 0.15, green: 0.3, blue: 0.5, alpha: 1), rayon: 40), bois(), 540, 720, largeur: 640)),
-    ("non telephone", poser(unie(720, 1480, gris(0.06), rayon: 90), bois(), 540, 720, largeur: 420)),
-    ("non clavier", poser(clavier(), bois(), 540, 760, largeur: 1000, degres: 1)),
-    ("non ecran", poser(ecran(), bois(0.6), 540, 640, largeur: 1040, degres: 0)),
-    ("non portable", poser(portable(), bois(), 540, 720, largeur: 940, degres: 0)),
-    ("non bureau", poser(unie(720, 1480, gris(0.06), rayon: 90), poser(clavier(), poser(unie(1480, 2100, NSColor(red: 0.6, green: 0.2, blue: 0.2, alpha: 1)), bois(), 250, 1050, largeur: 400, degres: 7), 540, 380, largeur: 960, degres: -2), 800, 1050, largeur: 260, degres: -5)),
-]
-for (nom, i) in papiers { regarder(nom, finir(i)) }
+let carnet = unie(1480, 2100, NSColor(red: 0.15, green: 0.3, blue: 0.5, alpha: 1), rayon: 40), telephone = unie(720, 1480, gris(0.06), rayon: 90)
 
-// Le décor du Mac : des paysages, des fleurs, des objets.
-var images: [URL] = []
-for dossier in ["/Library/User Pictures", "/System/Library/Desktop Pictures"] {
-    guard let e = FileManager.default.enumerator(at: URL(fileURLWithPath: dossier), includingPropertiesForKeys: nil) else { continue }
-    for case let u as URL in e where ["heic", "jpg", "jpeg", "png", "tif"].contains(u.pathExtension.lowercased()) { images.append(u) }
+regarder("ticket sur bois", poser(t, bois(), 540, 700, largeur: 520), papiers: 1, connus: true, coupes: 1)
+regarder("ticket de loin", poser(t, bois(), 600, 760, largeur: 320, degres: -8), papiers: 1, connus: true, coupes: 1)
+regarder("ticket long", poser(long, bois(0.35), 540, 720, largeur: 420), papiers: 1, connus: true, coupes: 1)
+regarder("facture A4", poser(a4, bois(), 540, 720, largeur: 880, degres: 2), papiers: 1, connus: true, coupes: 1)
+regarder("facture A4 table claire", poser(a4, claire(), 540, 720, largeur: 860, degres: -3), papiers: 1, connus: true, coupes: 1)
+regarder("facture A4 de loin", poser(a4, bois(0.3), 540, 760, largeur: 600, degres: 6), papiers: 1, connus: true, coupes: 1)
+regarder("ticket de carte", poser(carte, bois(), 540, 720, largeur: 430), papiers: 1, connus: true, coupes: 1)
+regarder("ticket table claire", poser(t, claire(), 540, 720, largeur: 500, degres: 5), papiers: 1, connus: true, coupes: 1)
+regarder("ticket sur carrelage", poser(t, carrelage(), 540, 700, largeur: 480), papiers: 1, connus: true, coupes: 1)
+regarder("deux tickets", poser(t, poser(carte, bois(), 800, 760, largeur: 330, degres: 4), 310, 700, largeur: 400, degres: -3), papiers: 2, connus: true, coupes: 2)
+regarder("ticket a cote d'un carnet", poser(t, poser(carnet, bois(), 830, 740, largeur: 400, degres: 3), 300, 700, largeur: 420, degres: -2), papiers: 1, connus: true, coupes: 1)
+regarder("ticket sur un bureau", poser(t, poser(telephone, poser(clavier(), bois(), 540, 280, largeur: 960, degres: -2), 860, 980, largeur: 250, degres: -5), 340, 920, largeur: 440, degres: 3), papiers: 1, connus: true, coupes: 1)
+regarder("ticket pas net", poser(t, bois(), 540, 700, largeur: 520).clampedToExtent().applyingGaussianBlur(sigma: 2.5), papiers: 1, connus: true, coupes: 1)
+// Couché : il le voit, et attend qu'on appuie.
+regarder("facture en travers", poser(facture(paysage: true), bois(), 540, 720, largeur: 980, degres: 2), papiers: 1, connus: false, coupes: 1)
+regarder("livre", poser(livre(), bois(), 540, 720, largeur: 760), papiers: 1, connus: false, coupes: 1)
+regarder("ecran", poser(ecran(), bois(0.6), 540, 640, largeur: 1040, degres: 0), papiers: 1, connus: false)
+regarder("table", bois(), papiers: 0, coupes: 0)
+regarder("table claire", claire(), papiers: 0)
+regarder("carrelage", carrelage(), papiers: 0, coupes: 0)
+regarder("feuille blanche", poser(unie(2100, 2970, gris(0.97)), bois(), 540, 720, largeur: 800), papiers: 0, coupes: 1)
+regarder("carnet", poser(carnet, bois(), 540, 720, largeur: 640), papiers: 0)
+regarder("telephone", poser(telephone, bois(), 540, 720, largeur: 420), papiers: 0)
+regarder("clavier", poser(clavier(), bois(), 540, 760, largeur: 1000, degres: 1), papiers: 0)
+regarder("bureau", poser(telephone, poser(clavier(), poser(unie(1480, 2100, NSColor(red: 0.6, green: 0.2, blue: 0.2, alpha: 1)), bois(), 250, 1050, largeur: 400, degres: 7), 540, 380, largeur: 960, degres: -2), 800, 1050, largeur: 260, degres: -5), papiers: 0)
+// L'ordinateur ouvert : ni l'un ni l'autre ne part tout seul.
+do {
+    var f = Film()
+    f.montrer(finir(poser(portable(), bois(), 540, 720, largeur: 940, degres: 0)), 26)
+    let bon = f.guet.reconnus != true
+    if !bon { fautes += 1 }
+    print("\(bon ? "bon  " : "FAUX ") portable : voit \(f.guet.nets), reconnu \(dit(f.guet.reconnus))")
 }
-print("images du Mac : \(images.count)")
-let pas = max(1, images.count / 40)
-for (k, u) in images.enumerated() where k % pas == 0 {
-    guard let i = CIImage(contentsOf: u), i.extent.width > 100 else { continue }
-    let e = max(CGFloat(large) / i.extent.width, CGFloat(haut) / i.extent.height)
-    let grande = i.transformed(by: CGAffineTransform(scaleX: e, y: e))
-    let centree = grande.transformed(by: CGAffineTransform(translationX: CGFloat(large) / 2 - grande.extent.midX, y: CGFloat(haut) / 2 - grande.extent.midY))
-    regarder("mac \(k) \(u.deletingPathExtension().lastPathComponent)", finir(centree))
-}
+
+let table = bois()
+suivre("deux papiers l'un apres l'autre", [
+    ("le premier", poser(t, table, 540, 700, largeur: 520), 5, 1, true),
+    ("la table vide", table, 6, 0, nil),
+    ("le second", poser(a4, table, 540, 720, largeur: 800), 5, 1, true),
+])
+suivre("il remplace l'un par l'autre", [
+    ("le premier", poser(t, table, 420, 640, largeur: 420), 5, 1, true),
+    ("le livre", poser(livre(), table, 560, 760, largeur: 760), 5, 1, false),
+])
+suivre("la main bouge", [
+    ("immobile", poser(t, table, 500, 700, largeur: 520), 5, 1, true),
+    ("un peu", poser(t, table, 545, 700, largeur: 520), 1, 0, true),
+    ("encore un peu", poser(t, table, 590, 700, largeur: 520), 1, 0, true),
+    ("de nouveau immobile", poser(t, table, 590, 700, largeur: 520), 3, 1, true),
+])
+print(fautes == 0 ? "Tout est jugé comme prévu." : "\(fautes) scène(s) à revoir.")
+exit(fautes == 0 ? 0 : 1)

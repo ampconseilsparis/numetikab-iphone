@@ -145,6 +145,7 @@ extension Espace {
             prise.pile.insert(contentsOf: p.photos, at: 0)
         }
         garderPile()
+        juger()
     }
 
     /// Le reprend dans la file d'envoi. Faux s'il est déjà parti.
@@ -184,6 +185,7 @@ extension Espace {
                 if let vise { refermer(geste: vise.id) }
             }
         }
+        juger()
         essaiPhoto = gesteVise.map { ($0.recus ?? 0) + ($0.enRoute ?? 0) } ?? 0
         guard !encore, !prise.retient, let ou = prise.retour else { return veiller() }
         prise.retour = nil
