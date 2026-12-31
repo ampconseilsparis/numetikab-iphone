@@ -92,7 +92,7 @@ extension Textes {
         public static func bilan(_ n: Int) -> String { t(n > 1 ? "Il reste \(n) choses à retrouver" : "Il reste une chose à retrouver") }
         public static func carte(_ n: Int, sur total: Int) -> String { t("Carte \(n) sur \(total)") }
         public static func moisComplet(_ mois: Int) -> String { t("\(Jour.nom(duMois: mois).majuscule) est complet") }
-        public static func jePreviens(_ mois: Int) -> String { t("Je vous préviens quand \(Jour.nom(duMois: mois)) arrive") }
+        public static func jePreviens(_ mois: Int) -> String { t("Je vous préviens pour \(Jour.nom(duMois: mois))") }
 
         // MARK: Les pochettes
 
@@ -112,7 +112,7 @@ extension Textes {
         public static let dejaLa = t("Déjà là")
         public static let rienDuMois = t("Le cabinet vous préviendra ici quand il aura besoin d’un relevé.")
         public static func ilEnManque(_ n: Int) -> String { t("Il en manque \(n)") }
-        public static func toutesArrivees(_ mois: Int) -> String { t("Toutes vos factures \(Textes.Factures.de(mois)) sont arrivées") }
+        public static func toutesArrivees(_ mois: Int?) -> String { t("Toutes vos factures \(mois.map { Textes.Factures.de($0) + " " } ?? "")sont arrivées") }
         public static let rienAchete = t("Aucune facture à envoyer pour le moment")
         public static let aEnvoyer = t("À envoyer")
         public static let toutes = "Toutes"

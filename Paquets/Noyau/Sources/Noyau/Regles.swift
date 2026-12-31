@@ -88,6 +88,8 @@ extension MoisEnCours {
     public var queDuMois: Bool {
         aEnvoyer.allSatisfy { $0.manquants.allSatisfy { p in p.jour.map { ($0.annee, $0.mois) == (annee, mois) } ?? false } }
     }
+    /// Le mois dont parlent ses papiers : le cabinet demande parfois ceux d'un mois plus ancien. Vide s'ils sont de plusieurs mois, et aucun mois ne se dit.
+    public var moisDesPapiers: Int? { Jour.moisCommun(fournisseurs.filter { $0.nature != .document }.flatMap(\.paiements).compactMap(\.jour)) }
     /// Ce que l'application demande chaque mois : les relevés de banque, et le ticket Z de la caisse.
     public var duMois: [Fournisseur] { aEnvoyer.filter(\.nature.duMois) }
     public var achats: [Fournisseur] { aEnvoyer.filter(\.nature.estAchat) }
