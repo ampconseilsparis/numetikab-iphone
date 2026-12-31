@@ -110,7 +110,7 @@ private struct TuilePochette: View {
     private var devant: some View {
         VStack(spacing: 3) {
             Image(systemName: icone).font(.system(size: 21, weight: .medium)).frame(height: 25)
-            Text(pochette.nom).font(.system(size: 12.2, weight: .semibold)).tracking(-0.35).lineLimit(1).minimumScaleFactor(0.75).padding(.horizontal, 3)
+            Text(pochette.nom).font(.system(size: 11.6, weight: .semibold)).tracking(-0.25).lineLimit(1).minimumScaleFactor(0.75).padding(.horizontal, 3)
         }
         .padding(.top, 5)
         .foregroundStyle(pochette.encre)
