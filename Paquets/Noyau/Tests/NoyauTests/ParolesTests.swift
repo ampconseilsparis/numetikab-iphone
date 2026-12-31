@@ -10,9 +10,33 @@ struct ParolesTests {
         for id in ["primeurs-1", "primeurs-2", "primeurs-3", "froid-1", "four-1", "releve-12"] { m.noter(.recu(papier: id), pour: id) }
         #expect(net(Paroles.mois(m, prenom: "Nadia")) == "Plus qu’un papier pour décembre !")
         m.noter(.explique(.sansTicketZ), pour: "caisse-12")
-        #expect(net(Paroles.mois(m, prenom: "Nadia")) == "Plus qu’une question pour décembre.")
+        #expect(net(Paroles.mois(m, prenom: "Nadia")) == "Plus qu’une question.")
         m.question?.reponse = "Un achat"
         #expect(net(Paroles.mois(m, prenom: "Nadia")) == "Tout y est. Merci Nadia !")
+    }
+
+    /// « pour décembre » ne se dit que si tout ce qui manque est de décembre.
+    @Test func leMoisNeSeDitQueSIlEstVrai() throws {
+        var m = try Exemples.mois()
+        m.fournisseurs.append(Fournisseur(id: "banque-11", nom: "Banque des Lilas", nature: .releve, ou: "", paiements: [Paiement(id: "releve-11", jour: Jour.fin(duMois: 11, 2026))]))
+        #expect(!m.queDuMois && net(Paroles.mois(m, prenom: "Nadia")) == "Il me manque 8 papiers.")
+        for p in m.fournisseurs.flatMap(\.paiements) where p.id != "releve-11" { m.noter(.recu(papier: p.id), pour: p.id) }
+        #expect(net(Paroles.mois(m, prenom: "Nadia")) == "Plus qu’un papier !")
+        // Un papier demandé sans date n'est d'aucun mois.
+        m.fournisseurs = [Fournisseur(id: "a", nom: "Le Verger", nature: .facture, ou: "", paiements: [Paiement(id: "a1"), Paiement(id: "a2")])]
+        #expect(net(Paroles.mois(m, prenom: "Nadia")) == "Il me manque 2 papiers.")
+    }
+
+    /// Un seul s'écrit au singulier.
+    @Test func unSeul() {
+        let dit = { (s: String) in s.replacing("\u{a0}", with: " ") }
+        #expect([0, 1, 2, 6].map { dit(Textes.Demandes.court($0, sur: 6)) } == ["0 papier prêt sur 6", "1 papier prêt sur 6", "2 papiers prêts sur 6", "6 papiers, tout est prêt"])
+        #expect(dit(Textes.Factures.avancee(recus: 1, attendus: 7, sansVous: 0, expliques: 0)) == "1 papier reçu sur 7")
+        #expect(dit(Textes.Factures.avancee(recus: 9, attendus: 36, sansVous: 5, expliques: 0)) == "9 papiers reçus sur 36, dont 5 sans vous")
+        #expect(dit(Textes.Factures.avancee(recus: 9, attendus: 36, sansVous: 5, expliques: 1)) == "9 papiers reçus sur 36, 1 expliqué")
+        #expect(dit(Textes.Factures.promesse(mois: 1, 1, sur: 7)) == "En janvier, 1 papier sur 7 viendra sans vous")
+        #expect(dit(Textes.Bilan.manquaient(1, nil)) == "1 manquait" && dit(Textes.Bilan.manquaient(9, Montant(euros: 240))) == "9 manquaient, 240 €")
+        #expect(net(Paroles.toutLu(1)) == "Votre facture y est." && net(Paroles.sansVous(1, mois: 12, encore: 3, aPrendre: 3)) == "En décembre, 1 papier est venu tout seul.")
     }
 
     @Test func unFournisseurAuBonGenre() throws {
@@ -76,6 +100,12 @@ struct ParolesTests {
     /// Un nombre reste avec son mot quand il finit la phrase, même devant un point d'interrogation.
     @Test func leNombreDeLaFin() {
         #expect(t("Celui reçu le 8 ?") == "Celui reçu le\u{a0}8\u{a0}?" && t("J’en vois 4, c’est tout") == "J’en vois\u{a0}4, c’est tout")
+    }
+
+    /// Une majuscule seule reste avec un mot : celui d'avant au milieu d'une phrase, celui d'après au début.
+    @Test func laMajusculeSeule() {
+        #expect(t("votre ticket Z de novembre") == "votre ticket\u{a0}Z de novembre" && t("2 tickets Z.") == "2\u{a0}tickets\u{a0}Z.")
+        #expect(t("Bonjour ! À quelle adresse ?") == "Bonjour\u{a0}! À\u{a0}quelle adresse\u{a0}?" && t("chez La Lune et L’Est") == "chez La Lune et L’Est")
     }
 
     // MARK: Chaque mois, le relevé et le ticket Z

@@ -76,6 +76,10 @@ extension MoisEnCours {
     public var queDesDocuments: Bool {
         reste > 0 && enRoute == 0 && !questionOuverte && aEnvoyer.allSatisfy { $0.nature == .document }
     }
+    /// Tout ce qui manque est daté de ce mois : seulement alors, on dit « pour décembre ».
+    public var queDuMois: Bool {
+        aEnvoyer.allSatisfy { $0.manquants.allSatisfy { p in p.jour.map { ($0.annee, $0.mois) == (annee, mois) } ?? false } }
+    }
     /// Ce que l'application demande chaque mois : les relevés de banque, et le ticket Z de la caisse.
     public var duMois: [Fournisseur] { aEnvoyer.filter(\.nature.duMois) }
     public var achats: [Fournisseur] { aEnvoyer.filter(\.nature.estAchat) }

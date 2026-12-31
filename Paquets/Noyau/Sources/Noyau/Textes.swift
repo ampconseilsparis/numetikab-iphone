@@ -6,7 +6,7 @@
 import Foundation
 
 /// Pose les espaces qui ne se coupent pas : devant « ? ! : ; € % », entre un nombre et ce qu'il compte, devant celui qui finit une phrase,
-/// et après une majuscule seule : « Bonjour ! À / quelle adresse » se lit mal.
+/// et à côté d'une majuscule seule : « Bonjour ! À / quelle adresse » et « votre ticket / Z de novembre » se lisent mal.
 func t(_ texte: String) -> String {
     var sortie = ""
     let c = Array(auCabinet(texte))
@@ -14,8 +14,10 @@ func t(_ texte: String) -> String {
         guard x == " " else { sortie.append(x); continue }
         let apres = i + 1 < c.count ? c[i + 1] : " ", avant = i > 0 ? c[i - 1] : " "
         let compte = avant.isNumber && (apres.isLetter || apres.isNumber), minutes = avant == "h" && apres.isNumber
-        let seule = avant.isUppercase && (i < 2 || c[i - 2] == " ")
-        sortie += "?!:;€%»".contains(apres) || avant == "«" || compte || minutes || seule || finit(c, i + 1) ? Typo.fixe : " "
+        // « À quelle » commence une phrase : la lettre reste avec la suite. « ticket Z » : avec le mot d'avant.
+        let seule = avant.isUppercase && (i < 2 || c[i - 2] == " ") && !(i > 2 && c[i - 3].isLetter)
+        let finale = avant.isLetter && apres.isUppercase && (i + 2 == c.count || !(c[i + 2].isLetter || c[i + 2] == "’"))
+        sortie += "?!:;€%»".contains(apres) || avant == "«" || compte || minutes || seule || finale || finit(c, i + 1) ? Typo.fixe : " "
     }
     return sortie
 }
@@ -128,13 +130,13 @@ public enum Textes {
         public static let hier = "Hier"
 
         public static func avancee(recus: Int, attendus: Int, sansVous: Int, expliques: Int) -> String {
-            let fin = expliques > 0 ? Textes.nombre(expliques, "expliqué", "expliqués") : "dont \(sansVous) sans vous"
-            return t("\(recus) papiers reçus sur \(attendus), \(fin)")
+            let fin = expliques > 0 ? ", " + Textes.nombre(expliques, "expliqué", "expliqués") : sansVous > 0 ? ", dont \(sansVous) sans vous" : ""
+            return t("\(Textes.nombre(recus, "papier reçu", "papiers reçus")) sur \(attendus)\(fin)")
         }
 
         /// Ce que donneront le mois prochain les fournisseurs confiés à l'application.
         public static func promesse(mois: Int, _ n: Int, sur attendus: Int) -> String {
-            t("En \(Jour.nom(duMois: mois)), \(n) papiers sur \(attendus) viendront sans vous")
+            t("En \(Jour.nom(duMois: mois)), \(Textes.papiers(n)) sur \(attendus) \(n > 1 ? "viendront" : "viendra") sans vous")
         }
 
         /// Ce que c'est, en toutes lettres : « Relevé de banque », « Ticket Z de la caisse ».
@@ -739,7 +741,7 @@ public enum Textes {
         public static func recues(_ n: Int, sur total: Int) -> String { t(n > 1 ? "\(n) factures reçues sur \(total)" : "\(n) facture reçue sur \(total)") }
         public static func encore(_ n: Int) -> String { t(n > 1 ? "Il en manque encore \(n)." : "Il n’en manque plus qu’une.") }
         public static func lues(_ n: Int) -> String { t(n > 1 ? "\(n) factures lues" : "\(n) facture lue") }
-        public static func manquaient(_ n: Int, _ m: Montant?) -> String { t(m.map { "\(n) manquaient, \($0.rond)" } ?? "\(n) manquaient") }
+        public static func manquaient(_ n: Int, _ m: Montant?) -> String { t("\(n) \(n > 1 ? "manquaient" : "manquait")\(m.map { ", " + $0.rond } ?? "")") }
         public static func etaientLa(_ n: Int) -> String { t(n > 1 ? "\(n) étaient déjà là" : "\(n) était déjà là") }
 
         // Les deux chiffres

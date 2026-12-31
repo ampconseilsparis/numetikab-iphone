@@ -18,15 +18,14 @@ public enum Paroles {
     // MARK: Factures
 
     public static func mois(_ m: MoisEnCours, prenom: String) -> Parole {
-        let mois = Jour.nom(duMois: m.mois)
         if m.queDesDocuments { return Parole(t("Plus \(m.reste > 1 ? "que \(m.reste) documents" : "qu’un document"), et tout y est !")) }
-        // Un Kbis n'est pas un papier de décembre.
-        let duMois = m.documents.isEmpty
+        // Un Kbis n'est pas un papier de décembre, ni le relevé de novembre qu'on attend encore.
+        let pour = m.queDuMois ? " pour \(Jour.nom(duMois: m.mois))" : ""
         return switch m.reste {
-        case 2...: Parole(t("Il me manque \(m.reste) papiers\(duMois ? " pour \(mois)" : "")."))
-        case 1: Parole(t(duMois ? "Plus qu’un papier pour \(mois) !" : "Il me manque un document."))
+        case 2...: Parole(t("Il me manque \(m.reste) papiers\(pour)."))
+        case 1: Parole(t(m.documents.isEmpty ? "Plus qu’un papier\(pour) !" : "Il me manque un document."))
         case _ where m.enRoute > 0: toutPris
-        case _ where m.questionOuverte: Parole(t("Plus qu’une question pour \(mois)."), .yeux(.bas))
+        case _ where m.questionOuverte: Parole(t("Plus qu’une question."), .yeux(.bas))
         // Rien n'est encore compté : on ne promet pas que tout y est.
         default: m.attendus == 0 ? vide(prenom) : Parole(t("Tout y est. Merci \(prenom) !"), .content)
         }
@@ -58,7 +57,7 @@ public enum Paroles {
     public static let toutEstIci = Parole(t("Tout ce que j’ai reçu est ici."), .content)
     public static func sansVous(_ n: Int, mois: Int, encore: Int, aPrendre: Int) -> Parole {
         encore < aPrendre ? Parole(t("Vous n’en aurez plus que \(encore) par mois."), .calcul(String(encore)))
-            : Parole(t("En \(Jour.nom(duMois: mois)), \(n) papiers sont venus tout seuls."), .calcul(String(n)))
+            : Parole(t("En \(Jour.nom(duMois: mois)), \(n > 1 ? "\(n) papiers sont venus tout seuls" : "\(n) papier est venu tout seul")."), .calcul(String(n)))
     }
     public static let rappel = Parole(t("Une fois par semaine, pas plus."))
     public static func rappelGarde(_ r: Rappel) -> Parole { Parole(t(r == .jamais ? "D’accord, je ne dirai rien." : "C’est noté, une seule fois."), .content) }
@@ -273,7 +272,7 @@ public enum Paroles {
     public static let fichierArrive = Parole(t("C’est arrivé. On range les factures une par une."), .content)
 
     public static let litTout = Parole(t("Je les lis toutes."), .lire)
-    public static func toutLu(_ n: Int) -> Parole { Parole(t("Vos \(n) factures y sont toutes."), .content) }
+    public static func toutLu(_ n: Int) -> Parole { Parole(t(n > 1 ? "Vos \(n) factures y sont toutes." : "Votre facture y est."), .content) }
     public static func dUnCoup(_ n: Int) -> Parole { Parole(t("\(n) d’un coup, bravo !"), .content) }
 
     // MARK: Documents

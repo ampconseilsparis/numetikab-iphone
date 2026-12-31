@@ -242,7 +242,7 @@ extension Textes {
             }
         }
         /// Sous une tuile : « 6 papiers sur 8 »
-        public static func court(_ n: Int, sur: Int) -> String { t(n == sur ? "\(Textes.papiers(n)), tout est prêt" : "\(n) papiers prêts sur \(sur)") }
+        public static func court(_ n: Int, sur: Int) -> String { t(n == sur ? "\(Textes.papiers(n)), tout est prêt" : "\(Textes.nombre(n, "papier prêt", "papiers prêts")) sur \(sur)") }
         public static func termine(_ c: String) -> String { t("\(c) le termine") }
         public static let photo = "Photo"
         public static let demander = "Demander"
