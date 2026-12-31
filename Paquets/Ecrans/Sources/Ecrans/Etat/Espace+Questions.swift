@@ -33,6 +33,12 @@ extension Espace {
         dire(attente == nil ? Paroles.pasParti : Paroles.repondra(collaborateur))
     }
 
+    /// La conversation, sans page par-dessus.
+    func allerParler() {
+        chemins[.cabinet] = nil
+        aller(.pochette(.cabinet))
+    }
+
     // MARK: La réponse
 
     /// La conversation telle que le cabinet la garde. La question qui part en ce moment n'y est pas encore : elle reste à l'écran.
@@ -53,7 +59,7 @@ extension Espace {
     }
 
     /// La conversation est sous ses yeux, avec une réponse qu'il n'avait pas vue.
-    var decouvre: Bool { nonLus > 0 && porte == .ouverte && onglet == .questions && lampe == nil && panneau == nil }
+    var decouvre: Bool { nonLus > 0 && porte == .ouverte && vue == .pochette(.cabinet) && page == nil && lampe == nil && panneau == nil }
 
     /// Il l'a vue. Le cabinet le sait, et cesse de l'annoncer.
     func voirReponses() {
@@ -99,16 +105,18 @@ extension Espace {
     /// « Une question », depuis un papier ou un document. Ce qu'il avait commencé à écrire reste, derrière.
     func demander(sur nom: String) {
         eteindre()
-        withAnimation(mouvement(.glisse)) { onglet = .questions }
+        allerParler()
         question = Textes.Questions.aPropos(nom) + (question.hasSuffix(": ") ? "" : question)
     }
 
     func recevoirCourrier(_ cliches: [Cliche]) async {
         let id = prise.id, parti = await envoyer(cliches.map { Piece($0, genre: .courrier) })
         guard estLa(id) else { return }
+        prise.tenues = []
+        garderPile()
         guard let premier = parti.recus.first else { return conclure(parti) }
         reussites += 1
-        appareil.fermer()
+        suivante(vite: true)
         eclairer(.courrier(premier.id))
     }
 }

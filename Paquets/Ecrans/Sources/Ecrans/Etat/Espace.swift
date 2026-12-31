@@ -23,7 +23,7 @@ public final class Espace {
     var bilan: BilanEnCours?
     var papiers: [Papier] = []
     var documents = Documents.aucun
-    /// L'argent, l'équipe, ce qu'on lui demande. Ses réponses y sont déjà, même pas encore parties.
+    /// L'équipe, ce qu'on lui demande, ce qu'il signe. Ses réponses y sont déjà, même pas encore parties.
     var gestion: Gestion?
     var messages: [Message] = []
     var idees: [String] = []
@@ -31,9 +31,6 @@ public final class Espace {
     var nonLus = 0
     var rappel = Rappel.lundi
 
-    var idee = Idee(.verser)
-    var facture = BrouillonFacture()
-    var avance = BrouillonAvance()
     var embauche = BrouillonEmbauche()
     /// Le cadre où signer est ouvert, et ce qui y est dessiné.
     var signe = false
@@ -46,14 +43,27 @@ public final class Espace {
     // MARK: Où on est
 
     public internal(set) var porte: Porte
-    /// Les rubriques que le cabinet sait remplir, et que cette personne a le droit de voir.
-    var rubriques: Set<Onglet> = [.factures, .documents, .questions]
-    var onglet = Onglet.factures
-    var chemins: [Onglet: [Page]] = [:]
+    /// L'appareil photo, une carte, ou une pochette ouverte.
+    var vue = Vue.photo
+    var chemins: [Pochette: [Page]] = [:]
+    /// Le paiement déplié dans la pochette Achats.
+    var ligne: Paiement.ID?
     var panneau: Panneau?
     var lampe: Lampe?
     var prise = Prise(but: .papier(nil))
-    /// Une phrase qui passe devant celle de l'écran, deux secondes et demie.
+    /// Le papier qui vient de partir : il peut encore revenir.
+    var partance: Partance?
+    /// Le même, le temps de voler jusqu'à sa pochette.
+    var envol: Envol?
+    /// Les cartes remises à plus tard. Elles repassent à la fin.
+    var remis: [AFaire.ID] = []
+    /// « Je l'ai » : les papiers qu'il a promis de montrer.
+    var promis: [Paiement.ID] = []
+    /// L'envers de la carte : ce qui lui manque, et pourquoi.
+    var dos: Dos?
+    /// L'application n'est plus à l'écran : l'appareil photo s'éteint.
+    var dehors = false
+    /// Une phrase du robot, le temps de la lire.
     var mot: Parole?
     /// Où regardent les yeux : vers le doigt.
     var regard = Regard.droit
@@ -62,8 +72,6 @@ public final class Espace {
 
     var reseau = true
     var file = FileEnvoi()
-    /// Les papiers qui viennent d'arriver : leurs diodes brillent.
-    var neufs = 0
     /// Où étaient ceux qu'on a retrouvés.
     var retrouves: [Paiement.ID: String] = [:]
     var cherche = false
@@ -109,13 +117,17 @@ public final class Espace {
     @ObservationIgnored let horloge: () -> Moment
     /// Pour photographier un écran : rien ne bouge, rien ne s'efface.
     @ObservationIgnored let fige: Bool
+    /// Combien de secondes un papier reste rattrapable avant de partir. Zéro dans les essais.
+    @ObservationIgnored var delai = 4.0
     @ObservationIgnored var taches: [Tache: Task<Void, Never>] = [:]
     /// Le papier dont on parle : le client doit montrer son paiement, ou dire ce qu'il en fait.
-    @ObservationIgnored var enMain: Cliche?
+    var enMain: Cliche?
     /// Les photos de la pile qui se lisent encore.
     @ObservationIgnored var lectures: [UUID: Task<[Cliche], Never>] = [:]
-    /// La pile est en train de partir.
+    /// Un papier de la pile est en train de se ranger.
     @ObservationIgnored var trie = false
+    /// La photo se prend en ce moment : l'appareil ne s'éteint pas au milieu.
+    @ObservationIgnored var capte = false
     /// Les originaux qui attendent de partir.
     @ObservationIgnored var attente: [Envoi.ID: Depot] = [:]
     /// Ses réponses qui attendent de partir, dans l'ordre où il les a données.
@@ -140,7 +152,7 @@ public final class Espace {
     /// L'heure où il a quitté l'application. Vide tant qu'il est dedans.
     @ObservationIgnored var sortie: Date?
 
-    enum Tache: Hashable { case mot, regard, viseur, declic, suivi(Papier.ID), fiche, reprise, rappel }
+    enum Tache: Hashable { case mot, regard, viseur, declic, suivi(Papier.ID), partance, retour, reprise, rappel }
 
     public init(
         source: any Source, appareil: any Appareil, services: Services, reserve: Reserve? = nil, porte: Porte = .mail, revient: Bool = false,
@@ -207,7 +219,7 @@ public final class Espace {
 
     /// À l'ouverture, puis à chaque retour dans l'application.
     public func charger() async {
-        let demandee = societe?.id
+        let demandee = societe?.id, premiere = etat != .pret
         do {
             let source = source
             async let a = source.accueil(), m = source.manque(), p = source.papiers()
@@ -224,16 +236,14 @@ public final class Espace {
             base = manque
             self.papiers = papiers
             if let documents { self.documents = documents }
-            if let gestion {
-                baseGestion = gestion
-                montrer(gestion)
-            }
+            if let gestion { baseGestion = gestion }
             if let conversation { poser(conversation) }
             etat = .pret
             // « Partager » saura chez qui va un papier.
             if let societe { reserve?.retenir(Reserve.Ici(societe: societe.id, nom: societe.nom, cabinet: accueil.cabinet.nom)) }
             recalculer()
             donnerAdresse()
+            if premiere { reprendrePile() }
             suivreAvis()
         } catch is AccesFerme {
             refermer()
@@ -251,16 +261,6 @@ public final class Espace {
         } catch {
             return nil
         }
-    }
-
-    /// L'argent et l'équipe se montrent à la personne qui dirige, et seulement si le cabinet les suit.
-    private func montrer(_ g: Gestion) {
-        var r: Set<Onglet> = [.factures, .documents, .questions]
-        if voitTout, g.argent != nil { r.insert(.argent) }
-        if voitTout, g.equipe != nil { r.insert(.equipe) }
-        guard r != rubriques else { return }
-        rubriques = r
-        if !r.contains(onglet) { onglet = .factures }
     }
 
     /// Écoute le cabinet tant que l'application est ouverte.
@@ -294,7 +294,8 @@ public final class Espace {
     /// La société a son adresse : ce qu'on y répond arrive au cabinet sans lui.
     var arriveSeul: Bool { societe?.adressePapiers.isEmpty == false }
 
-    var chemin: [Page] { chemins[onglet] ?? [] }
+    var pochette: Pochette? { if case .pochette(let p) = vue { p } else { nil } }
+    var chemin: [Page] { pochette.flatMap { chemins[$0] } ?? [] }
     var page: Page? { chemin.last }
 
     func fournisseur(_ id: Fournisseur.ID) -> Fournisseur? { mois.flatMap { Regroupement.ranger($0.fournisseurs).first { $0.id == id } } }
@@ -310,22 +311,73 @@ public final class Espace {
 
     // MARK: Aller et venir
 
-    func ouvrir(_ p: Page) {
-        withAnimation(mouvement(.glisse)) { chemins[onglet, default: []].append(p) }
+    /// Change d'écran. L'appareil photo s'allume et s'éteint tout seul.
+    func aller(_ v: Vue) {
+        taches[.retour]?.cancel()
+        withAnimation(mouvement(.glisse)) {
+            if v != vue {
+                force = nil
+                champ = nil
+                ligne = nil
+                dos = nil
+                refermerGestes()
+            }
+            vue = v
+            panneau = nil
+            // Il n'a finalement rien montré : l'appareil prend de nouveau tout ce qui vient.
+            if v != .photo, prise.but != .papier(nil), prise.repose { prise = Prise(but: .papier(nil)) }
+        }
+        mot = nil
+        veiller()
+    }
+
+    /// Il y va pour un instant : rien ne se referme derrière lui.
+    func passer(a v: Vue) {
+        withAnimation(mouvement(.glisse)) {
+            vue = v
+            panneau = nil
+        }
+        mot = nil
+        veiller()
+    }
+
+    /// Toucher une pochette l'ouvre. La toucher encore la referme, sur l'appareil photo.
+    func toucher(_ p: Pochette) {
+        guard pochette == p else { return aller(.pochette(p)) }
+        if chemin.isEmpty { aller(.photo) } else { fermerPages() }
+    }
+
+    /// Ouvre une page, dans la pochette où il est, ou dans celle qui la contient.
+    func ouvrir(_ p: Page, dans ou: Pochette? = nil) {
+        if let ou, pochette != ou {
+            chemins[ou] = []
+            aller(.pochette(ou))
+        }
+        guard let pochette else { return }
+        withAnimation(mouvement(.glisse)) { chemins[pochette, default: []].append(p) }
         mot = nil
     }
 
     func revenir() {
+        guard let pochette else { return }
         withAnimation(mouvement(.glisse)) {
-            _ = chemins[onglet]?.popLast()
+            _ = chemins[pochette]?.popLast()
             force = nil
             champ = nil
-            if !rouverts.isEmpty {
-                rouverts = []
-                recalculer()
-            }
+            refermerGestes()
         }
         mot = nil
+    }
+
+    private func fermerPages() {
+        while !chemin.isEmpty { revenir() }
+    }
+
+    /// Un geste rouvert et laissé tel quel : sa réponse d'avant revient.
+    private func refermerGestes() {
+        guard !rouverts.isEmpty else { return }
+        rouverts = []
+        recalculer()
     }
 
     func montrer(_ p: Panneau?) {
@@ -333,6 +385,7 @@ public final class Espace {
         motif = nil
         cherche = false
         mot = nil
+        veiller()
     }
 
     func eclairer(_ l: Lampe) {
@@ -341,21 +394,17 @@ public final class Espace {
             panneau = nil
         }
         mot = nil
+        veiller()
     }
 
-    /// Referme la lampe et ramène la feuille.
+    /// Referme ce qu'il lisait.
     func eteindre() {
-        taches[.viseur]?.cancel()
-        taches[.declic]?.cancel()
-        if lampe == .prise { appareil.fermer() }
         withAnimation(mouvement(.glisse)) { lampe = nil }
         mot = nil
         lecture = nil
         signe = false
         trace = []
-        neufs = 0
-        enMain = nil
-        refermerFicheReglee()
+        veiller()
     }
 
     /// Une autre société de la même personne : tout se recharge.
@@ -365,6 +414,7 @@ public final class Espace {
             vider()
             societe = s
         }
+        veiller()
         Task {
             await source.choisir(s.id)
             guard societe?.id == s.id else { return }
@@ -374,7 +424,7 @@ public final class Espace {
 
     /// Plus rien de la société à l'écran. Ce qui attend de partir reste : chaque papier sait à qui il est.
     func vider() {
-        if lampe == .prise { appareil.fermer() }
+        appareil.fermer()
         for (nom, t) in taches where nom != .reprise && nom != .rappel { t.cancel() }
         taches = taches.filter { $0.key == .reprise || $0.key == .rappel }
         etat = .ouvre
@@ -386,9 +436,6 @@ public final class Espace {
         documents = .aucun
         baseGestion = nil
         gestion = nil
-        idee = Idee(.verser)
-        facture = BrouillonFacture()
-        avance = BrouillonAvance()
         embauche = BrouillonEmbauche()
         signe = false
         trace = []
@@ -397,12 +444,18 @@ public final class Espace {
         messages = []
         idees = []
         nonLus = 0
+        vue = .photo
         chemins = [:]
+        ligne = nil
         panneau = nil
         lampe = nil
+        partance = nil
+        envol = nil
+        remis = []
+        promis = []
+        dos = nil
         mot = nil
         motif = nil
-        neufs = 0
         retrouves = [:]
         cherche = false
         recherche = ""
@@ -448,16 +501,6 @@ public final class Espace {
     func patienter(_ secondes: Double) async {
         guard !fige else { return }
         try? await Task.sleep(for: .seconds(secondes))
-    }
-
-    /// Une fiche dont tout est réglé se referme seule, après l'avoir montré.
-    func refermerFicheReglee() {
-        guard onglet == .factures, case .fournisseur(let id)? = page, let f = fournisseur(id), f.manquants.isEmpty, !fige else { return }
-        taches[.fiche] = Task {
-            await patienter(0.7)
-            guard !Task.isCancelled, page == .fournisseur(id), panneau == nil, lampe == nil else { return }
-            revenir()
-        }
     }
 }
 

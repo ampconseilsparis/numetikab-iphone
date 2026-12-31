@@ -8,11 +8,18 @@ extension Espace {
 
     func sortir() {
         sortie = .now
+        dehors = true
+        veiller()
+        // Il ne changera plus d'avis : ce qui attendait encore un instant part maintenant.
+        partance = nil
         guard !fige, file.enAttente > 0 else { return }
+        file.reprendre()
         services.finir { [weak self] in await self?.finirDePartir() }
     }
 
     func rentrer() {
+        dehors = false
+        defer { veiller() }
         guard let depuis = sortie else { return }
         sortie = nil
         // Le cabinet a pu lui rouvrir la porte entre-temps.
@@ -45,15 +52,22 @@ extension Espace {
     private func suivre(_ r: Raccourci) {
         guard porte == .ouverte, etat == .pret, sortie == nil else { return }
         raccourci = nil
-        guard !retient else { return }
+        guard degager() else { return }
+        switch r {
+        case .photo: aller(.photo)
+        case .fichier:
+            aller(.photo)
+            choisir(.fichiers, pour: .papier(nil))
+        case .question: allerParler()
+        }
+    }
+
+    /// Referme ce qui est par-dessus. Faux si un papier attend sa réponse : ça passe d'abord.
+    private func degager() -> Bool {
+        guard !prise.etape.demande else { return false }
         if lampe != nil { eteindre() }
         montrer(nil)
-        withAnimation(mouvement(.glisse)) { onglet = r == .question ? .questions : .factures }
-        switch r {
-        case .photo: photographier(.papier(nil))
-        case .fichier: choisir(.fichiers, pour: .papier(nil))
-        case .question: break
-        }
+        return true
     }
 
     /// Ouvre ce dont parle le message, une fois la porte passée et les papiers arrivés.
@@ -68,20 +82,17 @@ extension Espace {
             return changerSociete(autre)
         }
         touche = nil
-        // Ce qu'il a en main attend sa réponse : ça passe d'abord.
-        guard !retient else { return }
-        if lampe != nil { eteindre() }
-        montrer(nil)
-        withAnimation(mouvement(.glisse)) {
-            onglet = switch a.sorte {
-            case .reponse: .questions
-            case .tva where rubriques.contains(.argent): .argent
-            default: .factures
-            }
-            chemins[onglet] = []
+        guard degager() else { return }
+        switch a.sorte {
+        case .reponse, .question: allerParler()
+        case .manque, .mois, .reprendre, .tva: aller(.photo)
         }
-        if let id = a.paiement, let f = mois?.aEnvoyer.first(where: { $0.paiements.contains { $0.id == id } }) { ouvrir(.fournisseur(f.id)) }
-        if photo { photographier(.papier(a.paiement)) }
+        guard let id = a.paiement, let (f, _) = fournisseur(de: id) else { return }
+        // « Prendre en photo », sans même ouvrir la liste. Sinon, sa ligne est ouverte dans sa pochette.
+        if photo { return photographier(.papier(id)) }
+        guard a.sorte != .question else { return }
+        aller(.pochette(Pochette(f.nature)))
+        ligne = id
     }
 
     /// Un message arrive alors qu'il est dans l'application : la liste se recharge, et le robot le dit. Faux s'il faut quand même le bandeau de l'iPhone.
@@ -135,7 +146,7 @@ extension Espace {
         Task {
             // La liste revient d'abord, avec une ligne de moins.
             try? await Task.sleep(for: .seconds(1.2))
-            guard await services.permis() == nil, porte == .ouverte, lampe == nil, panneau == nil else { return }
+            guard await services.permis() == nil, porte == .ouverte, lampe == nil, panneau == nil, !prise.etape.demande else { return }
             reserve.proposerRappel()
             montrer(.rappel)
         }

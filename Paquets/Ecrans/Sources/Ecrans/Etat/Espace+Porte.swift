@@ -72,26 +72,26 @@ extension Espace {
         if etat != .pret { await charger() }
         // Le cabinet vient peut-être de dire que cet accès est fermé.
         guard porte == .confirmer else { return }
+        let premiere = !revient
         reussites += 1
         revient = false
         withAnimation(mouvement(.glisse)) { porte = .ouverte }
         poserRappel()
         suivreAvis()
-        // Il finissait une photo, ou il vient d'en demander une : elle l'attend sous la lampe.
-        if lampe == nil, !reprendrePile() { dire(Paroles.entre(prenom)) }
+        if premiere, vue == .photo, lampe == nil, !prise.retient { dire(Paroles.entre(prenom)) }
+        veiller()
         Task { await rattraper() }
     }
 
     /// L'application est restée longtemps de côté : elle redemande qui est là.
     func verrouiller() {
         guard porte == .ouverte else { return }
-        taches[.viseur]?.cancel()
-        appareil.fermer()
         revient = true
-        // Ce qu'il a en main attend sa réponse : il la donnera en revenant.
-        if !retient { lampe = nil } else if prise.ouverte { passer(.enMain) }
+        // Un papier qui attend sa réponse la retrouvera en revenant.
+        lampe = nil
         panneau = nil
         porte = .confirmer
+        veiller()
     }
 
     func fermerAcces(partout: Bool) async {
@@ -131,7 +131,6 @@ extension Espace {
         taches[.reprise] = nil
         accueil = nil
         societe = nil
-        onglet = .factures
         file = FileEnvoi()
         attente = [:]
         carnet = []
