@@ -179,7 +179,9 @@ private struct HautAchats: View {
     var body: some View {
         let n = espace.manquent(.achats), somme = espace.sansFacture, siens = espace.attendus(achats)
         VStack(alignment: .leading, spacing: 0) {
-            Text(titre(n, siens)).gros(n > 0 ? 38 : 25, .white).lineLimit(n > 0 ? 1 : nil).minimumScaleFactor(0.6)
+            Text(titre(n, siens)).gros(n > 0 ? 38 : 25, .white).lineLimit(n > 0 ? 1 : nil)
+                // Le nombre est au bout : la phrase se serre autant qu'il faut pour qu'il se voie.
+                .minimumScaleFactor(n > 0 ? 0.3 : 0.6)
                 .contentTransition(.numericText())
                 .accessibilityAddTraits(.isHeader)
             if n > 0, somme > .zero {

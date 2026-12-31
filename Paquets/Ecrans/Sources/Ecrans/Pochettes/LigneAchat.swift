@@ -21,7 +21,6 @@ struct LigneAchat: View {
                 ligne.clipShape(.rect(cornerRadius: 18))
                 CaseAchat(espace: espace, achat: achat) { photographier() }
             }
-            .padding(.leading, 8)
             if ouverte {
                 Depliee(espace: espace, achat: achat)
                     .padding(.horizontal, 12)
@@ -62,7 +61,7 @@ struct LigneAchat: View {
                     } else if taille.isAccessibilitySize {
                         Text(Typo.afficher(achat.nom)).texte(17, .semibold, .encre)
                     } else {
-                        NomQuiTient(achat.nom, 17, .semibold)
+                        NomQuiTient(achat.nom, 17, .semibold, lignes: taille < .xxLarge ? 2 : 3)
                     }
                     if !sous.isEmpty { DetailQuiTient(long: sous, court: court) }
                 }
@@ -72,6 +71,8 @@ struct LigneAchat: View {
             }
         }
         .padding(.vertical, titre == .jour ? 5 : 8)
+        // Dedans, et pas autour : l'arrondi de la ligne mordait sur la première lettre.
+        .padding(.leading, 8)
         .padding(.trailing, 4)
         .frame(minHeight: titre == .jour ? 56 : 66)
     }
@@ -246,7 +247,7 @@ struct LigneFournisseur: View {
                 Initiale(nom: chez.nom)
                 DeuxBouts {
                     VStack(alignment: .leading, spacing: 1) {
-                        if taille.isAccessibilitySize { Text(Typo.afficher(chez.nom)).texte(17, .semibold, .encre) } else { NomQuiTient(chez.nom, 17, .semibold) }
+                        if taille.isAccessibilitySize { Text(Typo.afficher(chez.nom)).texte(17, .semibold, .encre) } else { NomQuiTient(chez.nom, 17, .semibold, lignes: taille < .xxLarge ? 2 : 3) }
                         DetailQuiTient(long: espace.resume(chez), court: chez.manquent > 0 && chez.demandees == 0 ? espace.combien(chez) : nil)
                     }
                     .multilineTextAlignment(.leading)
