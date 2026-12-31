@@ -56,13 +56,34 @@ extension Espace {
             var declic = DeclicSeul(premier: !prise.dejaPris)
             for await vus in appareil.voir(sujet) {
                 guard !Task.isCancelled, estLa(id), prise.etape == .vise || prise.etape == .net else { return }
+                let nouveau = declic.voir(vus.nets, a: ProcessInfo.processInfo.systemUptime)
                 withAnimation(mouvement(.bref)) {
-                    prise.vus = vus
-                    prise.etape = vus > 0 ? .net : .vise
+                    prise.vus = vus.nets
+                    prise.etape = vus.nets > 0 ? .net : .vise
+                    prise.nouveau = nouveau
+                    prise.reconnus = vus.reconnus
                 }
-                compter(declic.voir(vus, a: ProcessInfo.processInfo.systemUptime) && appareil.seul)
+                juger()
             }
         }
+    }
+
+    /// Le papier qui ne bouge plus, sous l'appareil.
+    enum Devant { case rien, encoreLui, seLit, partSeul, attendQuIlAppuie }
+
+    var devantLui: Devant {
+        guard prise.etape == .net else { return .rien }
+        guard appareil.seul else { return .seLit }
+        guard prise.nouveau else { return .encoreLui }
+        // Une page qu'il attend, un document demandé : rien à y reconnaître. Sinon, c'est peut-être un livre.
+        guard deComptes, !laSuite else { return .partSeul }
+        return prise.reconnus.map { $0 ? .partSeul : .attendQuIlAppuie } ?? .seLit
+    }
+
+    /// La photo doit-elle partir toute seule ? À redemander quand la page d'avant est lue : celle-ci est peut-être sa suite.
+    func juger() {
+        let oui = devantLui == .partSeul
+        if prise.compte != oui { compter(oui) }
     }
 
     /// Le papier ne bouge plus : l'anneau se remplit, puis la photo part. S'il bouge, tout s'arrête.

@@ -59,7 +59,7 @@ struct Mesures {
 
     /// La petite carte, au-dessus du quai.
     var petite: CGRect {
-        let h: CGFloat = grandTexte ? 122 : 86
+        let h: CGFloat = grandTexte ? 134 : 86
         return CGRect(x: 12, y: quai - 14 - h, width: ecran.width - 24, height: h)
     }
 
@@ -81,7 +81,8 @@ struct Mesures {
 
     /// Le cadre pointillé où poser un papier.
     var vide: CGRect {
-        let y = haut + 82, h = max(120, petite.minY - 26 - y), l = min(ecran.width * 0.78, h * 0.72)
+        // En très grand texte, l'en-tête a jusqu'à quatre lignes.
+        let y = haut + (grandTexte ? 104 : 82), h = max(120, petite.minY - 26 - y), l = min(ecran.width * 0.78, h * 0.72)
         return CGRect(x: (ecran.width - l) / 2, y: y, width: l, height: h)
     }
     /// Le papier lui-même, entre ses coins.

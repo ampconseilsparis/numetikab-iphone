@@ -44,9 +44,11 @@ struct CarteAFaire: View {
         let cote = DessinCarte.cote(carte, dans: CGSize(width: g.width - 36, height: g.height - hautDuTexte - marge))
         let vignette: CGFloat = m.etroit ? 58 : 64, petit = DessinCarte.cote(carte, dans: CGSize(width: vignette - 9, height: vignette - 9))
         let l = grande ? r.width : vignette, h = grande ? max(60, r.height - hautDuTexte) : vignette
+        // Derrière une question, la carte est plus basse : son dessin s'y réduit, il ne dépasse pas.
+        let tient = min(1, DessinCarte.cote(carte, dans: CGSize(width: r.width - 36, height: r.height - hautDuTexte - marge)) / cote)
         return RoundedRectangle(cornerRadius: grande ? 0 : 17).fill(carte.habit.ciel)
             .frame(width: l, height: h)
-            .overlay { DessinCarte(carte, cote: cote).fixedSize().scaleEffect(grande ? 1 : petit / cote) }
+            .overlay { DessinCarte(carte, cote: cote).fixedSize().scaleEffect(grande ? tient : petit / cote) }
             .offset(x: grande ? 0 : 11, y: grande ? 0 : (r.height - vignette) / 2)
     }
 
