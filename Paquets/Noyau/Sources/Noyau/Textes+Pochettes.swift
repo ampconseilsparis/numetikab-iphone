@@ -39,6 +39,11 @@ extension Textes {
         public static func demandee(_ nature: Nature) -> String { t(nature.estFeminin ? "Déjà demandée" : "Déjà demandé") }
         /// « 3 à envoyer, 17 demandées »
         public static func resume(_ n: Int, demandees d: Int) -> String { t("\(n) à envoyer, \(d) \(d > 1 ? "demandées" : "demandée")") }
+        /// « 20 factures, par carte »
+        public static func factures(_ n: Int, _ nature: Nature, _ moyen: String?) -> String {
+            let quoi = Textes.Accueil.factures(n, nature, nil)
+            return moyen.map { t("\(quoi), \($0)") } ?? quoi
+        }
         /// « Vendredi 18 », sous le nom de son mois.
         public static func jourDuMois(_ j: Jour) -> String { t("\(semaine[j.jourDeSemaine - 1]) \(j.numero)") }
         /// « 12 décembre, par carte »
