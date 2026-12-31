@@ -53,6 +53,16 @@ struct RapprochementTests {
         #expect(Rapprochement.chercher(papier("Primeurs Lacroix", nil), dans: try liste()) == .aConfirmer(["primeurs-1", "primeurs-2", "primeurs-3"]))
     }
 
+    /// Avec toute l'année dans la liste, sa date écarte ce qui a été payé à une tout autre époque.
+    @Test func sansMontantSaDateCompte() {
+        let p = { (mois: Int, jour: Int) in Paiement(id: "m\(mois)", jour: Jour(annee: 2026, mois: mois, jour: jour), montant: Montant(euros: 50)) }
+        let l = [Fournisseur(id: "f", nom: "Froid Express", nature: .facture, ou: "", paiements: [p(7, 8), p(10, 2), p(12, 12)])]
+        #expect(Rapprochement.chercher(papier("Froid Express", nil, "12/12/2026"), dans: l) == .aConfirmer(["m12"]))
+        #expect(Rapprochement.chercher(papier("Froid Express", nil, "01/09/2026"), dans: l) == .aConfirmer(["m10"]))
+        // Aucun n'est dans les temps : il les voit tous.
+        #expect(Rapprochement.chercher(papier("Froid Express", nil, "01/03/2026"), dans: l) == .aConfirmer(["m7", "m10", "m12"]))
+    }
+
     /// Un loyer, un abonnement : la même somme chaque mois.
     @Test func laMemeSommeChaqueMois() {
         let mois = (1...12).compactMap { Jour(annee: 2026, mois: $0, jour: 5) }.map { Paiement(id: "l\($0.mois)", jour: $0, montant: Montant(euros: 180)) }
@@ -64,6 +74,29 @@ struct RapprochementTests {
         // Douze possibles : on n'en montre que quatre, les plus proches.
         #expect(Rapprochement.chercher(papier("Location du four", 18_000, "20/06/2026"), dans: l(mois)) == .aConfirmer(["l5", "l6", "l7", "l8"]))
         #expect(Rapprochement.chercher(papier("Location du four", 18_000), dans: l(mois)) == .aConfirmer(["l9", "l10", "l11", "l12"]))
+    }
+
+    /// Toute l'année attend : la facture de juin va au paiement de juin, sans rien demander.
+    @Test func lAbonnementAvecTouteLAnnee() {
+        let mois = (1...12).compactMap { Jour(annee: 2026, mois: $0, jour: 5) }.map { Paiement(id: "l\($0.mois)", jour: $0, montant: Montant(euros: 180)) }
+        let l = [Fournisseur(id: "decembre", nom: "Location du four", nature: .facture, ou: "", paiements: [mois[11]]),
+                 Fournisseur(id: "annee", nom: "Location du four", nature: .facture, ou: "", paiements: Array(mois.dropLast()))]
+        #expect(Rapprochement.chercher(papier("Location du four", 18_000, "01/06/2026"), dans: l) == .sur("l6"))
+        #expect(Rapprochement.chercher(papier("Location du four", 18_000, "28/11/2026"), dans: l) == .sur("l12"))
+        // Sans date, ce sont les quatre derniers, même venus des deux listes.
+        #expect(Rapprochement.chercher(papier("Location du four", 18_000), dans: l) == .aConfirmer(["l9", "l10", "l11", "l12"]))
+    }
+
+    /// Avec des centaines de paiements, la même somme se croise souvent : un autre nom ne se range pas là sans demander.
+    @Test func laSommeDUnAutre() throws {
+        let p = { (id: String, jour: Int, euros: Int) in Paiement(id: id, jour: Jour(annee: 2026, mois: 12, jour: jour), montant: Montant(euros: euros)) }
+        let l = [Fournisseur(id: "a", nom: "Le Verger", nature: .facture, ou: "", paiements: [p("1", 4, 50)]),
+                 Fournisseur(id: "b", nom: "Halles Moreau", nature: .facture, ou: "", paiements: [p("2", 5, 72)])]
+        #expect(Rapprochement.chercher(papier("Halles Moreau", 5_000, "04/12/2026"), dans: l) == .aConfirmer(["1"]))
+        // Un nom que personne n'attend : le même jour suffit, trois semaines d'écart non.
+        #expect(Rapprochement.chercher(papier("Autre maison", 5_000, "02/12/2026"), dans: l) == .sur("1"))
+        #expect(Rapprochement.chercher(papier("Autre maison", 5_000, "12/11/2026"), dans: l) == .aConfirmer(["1"]))
+        #expect(Rapprochement.chercher(papier(nil, 5_000, "12/11/2026"), dans: l) == .sur("1"))
     }
 
     @Test func unReleveVaALaBanque() throws {

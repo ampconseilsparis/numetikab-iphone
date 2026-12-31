@@ -2,15 +2,17 @@ import Noyau
 import Robot
 import SwiftUI
 
-/// Ce qui a été payé, et sa facture : combien il en manque, puis un paiement par ligne avec sa case.
+/// Ce qui a été payé et dont la facture manque : combien, chez qui, et de quoi l'envoyer.
 struct PochetteAchats: View {
     @Bindable var espace: Espace
 
     var body: some View {
+        // Rangés une seule fois par image : une société peut en avoir des centaines.
+        let achats = espace.achats, tous = Espace.ranger(achats, espace.bilan?.gestes ?? [], tenue: espace.ligne)
         ScrollViewReader { lecteur in
             Defile {
-                HautAchats(espace: espace, achats: espace.achatsDuMois)
-                feuille
+                HautAchats(espace: espace, achats: achats, tous: tous)
+                feuille(achats, tous)
             }
             .task { retrouver(lecteur) }
             // Touchée tout en bas, une ligne remonte jusqu'à montrer ses boutons.
@@ -18,14 +20,16 @@ struct PochetteAchats: View {
         }
     }
 
-    private var feuille: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Filtre(espace: espace, toutes: $espace.toutes)
+    private func feuille(_ achats: [Espace.Achat], _ tous: [Espace.Chez]) -> some View {
+        // Une liste courte se lit d'un coup d'œil. Une longue se cherche.
+        let cherche = espace.toutes ? !achats.isEmpty : tous.count { $0.manquent > 0 } > 12 || !espace.recherche.isEmpty
+        return VStack(alignment: .leading, spacing: 0) {
+            Filtre(espace: espace, toutes: $espace.toutes, combien: combien(achats, tous))
                 // Il reste sous les yeux pendant que la liste défile.
                 .visualEffect { vue, place in vue.offset(y: max(0, -place.frame(in: .scrollView).minY)) }
                 .zIndex(1)
-            if espace.toutes, !espace.achats.isEmpty { ChampRecherche(invite: Textes.Factures.chercher, texte: $espace.recherche, fond: .repli).padding(.top, 4) }
-            liste
+            if cherche { ChampRecherche(invite: Textes.Factures.chercher, texte: $espace.recherche, fond: .repli).padding(.top, 4) }
+            if espace.toutes { parJour(achats) } else { parFournisseur(tous) }
             if !espace.toutes { Aussi(espace: espace).padding(.top, 22) }
         }
         .padding(.horizontal, 18)
@@ -35,100 +39,159 @@ struct PochetteAchats: View {
         .background { UnevenRoundedRectangle(topLeadingRadius: 28, topTrailingRadius: 28).fill(.white).padding(.bottom, -600) }
     }
 
-    // MARK: La liste
-
-    /// À envoyer : celles qui manquent, et la ligne touchée même si son papier vient d'arriver.
-    private var montres: [Espace.Achat] {
-        espace.toutes ? espace.trouves(espace.achats) : espace.achats.filter { $0.aEnvoyer || $0.id == espace.ligne }
+    /// « 61 fournisseurs », ou « 36 sur 42 » quand il les regarde toutes.
+    private func combien(_ achats: [Espace.Achat], _ tous: [Espace.Chez]) -> String {
+        if espace.toutes {
+            let siens = espace.attendus(achats)
+            return Textes.Accueil.sur(siens.count { $0.arrive }, siens.count)
+        }
+        let n = tous.count { $0.manquent > 0 }
+        return n > 0 ? Textes.Pochettes.fournisseurs(n) : ""
     }
 
-    @ViewBuilder private var liste: some View {
-        let jours = JourAchats.ranger(montres)
-        let ventes = espace.toutes ? espace.trouves(espace.ventes) : []
-        if jours.isEmpty, ventes.isEmpty { vide }
+    // MARK: À envoyer
+
+    /// Un fournisseur par ligne, le plus gros en haut. En dessous, ce qu'il a déjà demandé.
+    @ViewBuilder private func parFournisseur(_ tous: [Espace.Chez]) -> some View {
+        let l = espace.lignes(tous)
         LazyVStack(alignment: .leading, spacing: 0) {
-            ForEach(jours) { j in
-                Text(Textes.Pochettes.jour(j.jour, aujourdhui: espace.aujourdhui)).texte(16, .semibold, .gris)
-                    .padding(.top, 18)
-                    .padding(.bottom, 2)
-                    .accessibilityAddTraits(.isHeader)
-                ForEach(j.achats) { a in LigneAchat(espace: espace, achat: a).id(a.id) }
+            ForEach(l.aEnvoyer) { ligne($0) }
+            if !l.demandees.isEmpty {
+                titre(Textes.Pochettes.demandees).padding(.top, l.aEnvoyer.isEmpty ? 0 : 8)
+                ForEach(l.demandees) { ligne($0) }
+            }
+        }
+        .padding(.top, 4)
+        if l.aEnvoyer.isEmpty, l.demandees.isEmpty {
+            if !espace.recherche.isEmpty {
+                rien(Textes.Factures.rienTrouve)
+            } else if espace.etat == .pret {
+                VStack(spacing: 14) {
+                    Tete(.content).frame(width: 110)
+                    Text(Textes.Accueil.plusRienIci(espace.prenom)).texte(18, .semibold, .encre).multilineTextAlignment(.center)
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.top, 30)
+            }
+        }
+    }
+
+    @ViewBuilder private func ligne(_ l: Espace.LigneDAchat) -> some View {
+        switch l {
+        case .chez(let c): LigneFournisseur(espace: espace, chez: c)
+        case .une(let a): LigneAchat(espace: espace, achat: a, titre: .nomEtJour)
+        }
+    }
+
+    // MARK: Toutes
+
+    /// Jour par jour, le plus récent en haut. Ses propres factures au bout.
+    @ViewBuilder private func parJour(_ achats: [Espace.Achat]) -> some View {
+        let jours = LigneDuJour.ranger(espace.trouves(achats)), ventes = espace.trouves(espace.ventes)
+        LazyVStack(alignment: .leading, spacing: 0) {
+            ForEach(jours) { l in
+                switch l {
+                case .jour(let j): titre(Textes.Pochettes.jour(j, aujourdhui: espace.aujourdhui))
+                case .achat(let a): LigneAchat(espace: espace, achat: a)
+                }
             }
             if !ventes.isEmpty {
-                Text(Textes.Pochettes.vosVentes).texte(16, .semibold, .gris)
-                    .padding(.top, 26)
-                    .padding(.bottom, 2)
-                    .accessibilityAddTraits(.isHeader)
-                ForEach(ventes) { a in LigneAchat(espace: espace, achat: a).id(a.id) }
+                titre(Textes.Pochettes.vosVentes).padding(.top, 8)
+                ForEach(ventes) { LigneAchat(espace: espace, achat: $0) }
             }
         }
+        if jours.isEmpty, ventes.isEmpty { rien(achats.isEmpty ? Textes.Factures.videRecuSous : Textes.Factures.rienTrouve) }
     }
 
-    @ViewBuilder private var vide: some View {
-        if espace.toutes {
-            Text(espace.achats.isEmpty ? Textes.Factures.videRecuSous : Textes.Factures.rienTrouve).texte(16, .regular, .gris).padding(.top, 20)
-        } else if espace.etat == .pret {
-            VStack(spacing: 14) {
-                Tete(.content).frame(width: 110)
-                Text(Textes.Accueil.plusRienIci(espace.prenom)).texte(18, .semibold, .encre).multilineTextAlignment(.center)
-            }
-            .frame(maxWidth: .infinity)
-            .padding(.top, 34)
-        }
+    private func titre(_ texte: String) -> some View {
+        Text(texte).texte(16, .semibold, .gris)
+            .padding(.top, 18)
+            .padding(.bottom, 2)
+            .accessibilityAddTraits(.isHeader)
     }
 
-    /// Il revient de l'appareil photo : la ligne qu'il avait touchée est au milieu de l'écran. Les deux premières y sont déjà.
+    private func rien(_ texte: String) -> some View { Text(texte).texte(16, .regular, .gris).padding(.top, 20) }
+
+    // MARK: Retrouver sa ligne
+
+    /// La ligne touchée, ou celle du fournisseur qui la réunit aux autres. `enHaut` : elle est déjà sous les yeux.
+    private var ancre: (id: String, enHaut: Bool)? {
+        guard let ligne = espace.ligne else { return nil }
+        if espace.toutes { return (ligne, espace.achats.suffix(2).contains { $0.id == ligne }) }
+        let ids = espace.lignes(espace.parFournisseur).aEnvoyer.map(\.id)
+        let id = ids.contains(ligne) ? ligne : espace.fournisseur(de: ligne).map { Espace.LigneDAchat.id(chez: $0.0.clef) } ?? ligne
+        return (id, ids.prefix(3).contains(id))
+    }
+
+    /// Il revient de l'appareil photo : la ligne qu'il avait touchée est au milieu de l'écran.
     private func retrouver(_ lecteur: ScrollViewProxy) {
-        guard let ligne = espace.ligne else { return }
-        let ou: UnitPoint? = montres.suffix(2).contains { $0.id == ligne } ? nil : .center
-        lecteur.scrollTo(ligne, anchor: ou)
-        montrer(lecteur, ou)
+        guard let ancre else { return }
+        if !ancre.enHaut { lecteur.scrollTo(ancre.id, anchor: .center) }
+        montrer(lecteur, ancre.enHaut ? nil : .center)
     }
 
     /// Sans endroit précis, la liste ne bouge que si la ligne ne se voit pas en entier.
     private func montrer(_ lecteur: ScrollViewProxy, _ ou: UnitPoint? = nil) {
-        guard let ligne = espace.ligne, !espace.fige else { return }
+        guard let ancre, !espace.fige else { return }
         Task {
             // La liste n'est pas encore posée quand la pochette, ou la ligne, vient de s'ouvrir.
             try? await Task.sleep(for: .milliseconds(120))
-            withAnimation(espace.mouvement(.glisse)) { lecteur.scrollTo(ligne, anchor: ou) }
+            withAnimation(espace.mouvement(.glisse)) { lecteur.scrollTo(ancre.id, anchor: ou) }
         }
     }
 }
 
-/// Les paiements d'un même jour.
-private struct JourAchats: Identifiable {
-    let jour: Jour?
-    var achats: [Espace.Achat]
-    var id: String { jour?.complet ?? "" }
+/// Une ligne de « Toutes » : le nom d'un jour, ou l'un de ses paiements.
+private enum LigneDuJour: Identifiable {
+    case jour(Jour?)
+    case achat(Espace.Achat)
+
+    var id: String {
+        switch self {
+        case .jour(let j): "jour-" + (j?.complet ?? "")
+        case .achat(let a): a.id
+        }
+    }
 
     /// Le plus récent en haut.
-    static func ranger(_ achats: [Espace.Achat]) -> [JourAchats] {
-        var jours: [JourAchats] = []
+    static func ranger(_ achats: [Espace.Achat]) -> [LigneDuJour] {
+        var jours: [(jour: Jour?, achats: [Espace.Achat])] = [], rang: [Jour?: Int] = [:]
         for a in achats.reversed() {
-            if let i = jours.firstIndex(where: { $0.jour == a.jour }) { jours[i].achats.append(a) } else { jours.append(JourAchats(jour: a.jour, achats: [a])) }
+            if let i = rang[a.jour] {
+                jours[i].achats.append(a)
+            } else {
+                rang[a.jour] = jours.count
+                jours.append((a.jour, [a]))
+            }
         }
-        return jours
+        return jours.flatMap { j in [LigneDuJour.jour(j.jour)] + j.achats.map { .achat($0) } }
     }
 }
 
 // MARK: Le haut
 
-/// « Il en manque 5 », la somme payée sans facture, et un trait par paiement.
+/// « Il en manque 5 », la somme payée sans facture, et de quoi elle est faite.
 private struct HautAchats: View {
     let espace: Espace
     let achats: [Espace.Achat]
+    let tous: [Espace.Chez]
 
     var body: some View {
-        let n = achats.count { $0.aEnvoyer }, somme = espace.sansFacture
+        let n = espace.manquent(.achats), somme = espace.sansFacture, siens = espace.attendus(achats)
         VStack(alignment: .leading, spacing: 0) {
-            Text(titre(n)).gros(n > 0 ? 38 : 25, .white).lineLimit(n > 0 ? 1 : nil).minimumScaleFactor(0.6)
+            Text(titre(n, siens)).gros(n > 0 ? 38 : 25, .white).lineLimit(n > 0 ? 1 : nil).minimumScaleFactor(0.6)
                 .contentTransition(.numericText())
                 .accessibilityAddTraits(.isHeader)
             if n > 0, somme > .zero {
                 Text(Textes.Accueil.sansFacture(somme)).texte(17, .medium, .white).monospacedDigit().padding(.top, 2)
             }
-            if !achats.isEmpty { Traits(achats: achats).padding(.top, 14) }
+            // Au-delà, des traits ne se comptent plus : c'est la part de chaque fournisseur qui parle.
+            if n > 24 {
+                BandeFournisseurs(tous: tous).padding(.top, 14)
+                if let gros = Espace.gros(tous) { Text(Textes.Pochettes.gros(gros)).texte(15.5, .medium, .white).padding(.top, 9) }
+            } else if !siens.isEmpty {
+                Traits(achats: siens).padding(.top, 14)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 20)
@@ -136,14 +199,14 @@ private struct HautAchats: View {
         .padding(.bottom, 18)
     }
 
-    private func titre(_ n: Int) -> String {
+    private func titre(_ n: Int, _ siens: [Espace.Achat]) -> String {
         if n > 0 { return Textes.Accueil.ilEnManque(n) }
-        guard !achats.isEmpty else { return Textes.Accueil.rienAchete }
-        return achats.allSatisfy { $0.arrive } ? Textes.Accueil.toutesArrivees(Jour.moisCommun(achats.compactMap(\.jour))) : Textes.Pochettes.rienDePlus
+        guard !siens.isEmpty else { return Textes.Accueil.rienAchete }
+        return siens.allSatisfy { $0.arrive } ? Textes.Accueil.toutesArrivees(Jour.moisCommun(siens.compactMap(\.jour))) : Textes.Pochettes.rienDePlus
     }
 }
 
-/// Un trait par paiement, du plus ancien au plus récent. Les jaunes manquent.
+/// Un trait par paiement, du plus ancien au plus récent. Les jaunes manquent, les plus pâles sont demandés.
 private struct Traits: View {
     let achats: [Espace.Achat]
 
@@ -155,7 +218,8 @@ private struct Traits: View {
             for (i, a) in achats.enumerated() {
                 let haut: CGFloat = a.aEnvoyer ? taille.height : 16
                 let trait = CGRect(x: CGFloat(i) * (large + ecart), y: taille.height - haut, width: large, height: haut)
-                dessin.fill(Path(roundedRect: trait, cornerRadius: min(3, large / 2)), with: .color(a.aEnvoyer ? .manque : .white.opacity(a.arrive ? 0.5 : 0.25)))
+                let teinte: Color = a.aEnvoyer ? .manque : a.manque ? .manque.opacity(0.45) : .white.opacity(a.arrive ? 0.5 : 0.25)
+                dessin.fill(Path(roundedRect: trait, cornerRadius: min(3, large / 2)), with: .color(teinte))
             }
         }
         .frame(height: 24)
@@ -164,13 +228,50 @@ private struct Traits: View {
     }
 }
 
-/// « À envoyer », « Toutes », et combien sont arrivées.
+/// La part de chaque fournisseur dans ce qui manque, le plus gros à gauche. Au bout, les petits se serrent en fines barres.
+private struct BandeFournisseurs: View {
+    let tous: [Espace.Chez]
+
+    var body: some View {
+        // Un accès qui ne voit pas les sommes : c'est le nombre qui fait la largeur.
+        let dus = tous.filter { $0.manquent > 0 }, parSomme = dus.contains { $0.montant > .zero }
+        let parts = dus.map { parSomme ? Double($0.montant.centimes) : Double($0.manquent) }.sorted(by: >)
+        Canvas { dessin, taille in
+            for s in Self.segments(parts, sur: taille.width) {
+                dessin.fill(Path(roundedRect: CGRect(x: s.x, y: 0, width: s.large, height: taille.height), cornerRadius: min(4, s.large / 2)), with: .color(.manque))
+            }
+        }
+        .frame(height: 24)
+        .accessibilityElement()
+        .accessibilityLabel(Textes.Pochettes.fournisseurs(dus.count))
+    }
+
+    private nonisolated static func segments(_ parts: [Double], sur largeur: CGFloat) -> [(x: CGFloat, large: CGFloat)] {
+        let total = max(1, parts.reduce(0, +)), ecart: CGFloat = 2, fine: CGFloat = 1.5
+        var segments: [(x: CGFloat, large: CGFloat)] = [], x: CGFloat = 0
+        for (i, part) in parts.enumerated() {
+            let large = largeur * CGFloat(part / total) - ecart
+            guard large >= 3 else {
+                while x + fine <= largeur {
+                    segments.append((x, fine))
+                    x += fine + ecart
+                }
+                break
+            }
+            segments.append((x, i == parts.count - 1 ? largeur - x : large))
+            x += large + ecart
+        }
+        return segments
+    }
+}
+
+/// « À envoyer », « Toutes », et combien.
 private struct Filtre: View {
     let espace: Espace
     @Binding var toutes: Bool
+    let combien: String
 
     var body: some View {
-        let achats = espace.achatsDuMois, combien = Textes.Accueil.sur(achats.count { $0.arrive }, achats.count)
         ViewThatFits(in: .horizontal) {
             HStack(spacing: 7) {
                 boutons
@@ -205,186 +306,9 @@ private struct Filtre: View {
     }
 
     private func choisir(_ tout: Bool) {
-        withAnimation(espace.mouvement(.bref)) { toutes = tout }
-        if !tout { espace.recherche = "" }
-    }
-}
-
-// MARK: Un paiement
-
-private struct LigneAchat: View {
-    let espace: Espace
-    let achat: Espace.Achat
-    @Environment(\.dynamicTypeSize) private var taille
-
-    /// Ouverte : de quoi envoyer sa facture, ou changer sa réponse.
-    private var ouverte: Bool { espace.ligne == achat.id && (achat.aEnvoyer || achat.dit != nil) }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 0) {
-                ligne.clipShape(.rect(cornerRadius: 18))
-                CaseAchat(espace: espace, achat: achat) { photographier() }
-            }
-            .padding(.leading, 8)
-            if ouverte {
-                Depliee(espace: espace, achat: achat)
-                    .padding(.horizontal, 12)
-                    .padding(.top, 4)
-                    .padding(.bottom, 14)
-                    .transition(.opacity)
-            }
-        }
-        .background(ouverte ? Color.repli : .clear, in: .rect(cornerRadius: 22))
-        .padding(.horizontal, -8)
-    }
-
-    @ViewBuilder private var ligne: some View {
-        if achat.aEnvoyer || achat.dit != nil {
-            Button { deplier() } label: { contenu }
-                .buttonStyle(BoutonLigne())
-                .accessibilityElement(children: .combine)
-                .accessibilityAddTraits(ouverte ? [.isButton, .isSelected] : .isButton)
-                .accessibilityValue(achat.aEnvoyer ? Textes.Pochettes.manque(achat.nature) : "")
-        } else if let papier = achat.papier {
-            Button { espace.eclairer(.papier(papier.id)) } label: { contenu }
-                .buttonStyle(BoutonLigne())
-                .accessibilityElement(children: .combine)
-                .accessibilityAddTraits(.isButton)
-                .accessibilityHint(Textes.Accueil.voirPapier)
-        } else {
-            contenu.accessibilityElement(children: .combine)
-        }
-    }
-
-    private var contenu: some View {
-        HStack(spacing: 11) {
-            Text(Textes.initiale(achat.nom)).font(.system(size: 17, weight: .bold)).foregroundStyle(Color.encreDouce)
-                .frame(width: 42, height: 42)
-                .background(Color(0xE4E9F4), in: .circle)
-                .accessibilityHidden(true)
-            DeuxBouts {
-                VStack(alignment: .leading, spacing: 1) {
-                    if taille.isAccessibilitySize { Text(Typo.afficher(achat.nom)).texte(17, .semibold, .encre) } else { NomQuiTient(achat.nom, 17, .semibold) }
-                    if !sous.isEmpty { Text(sous).texte(15, .regular, .gris) }
-                }
-                .multilineTextAlignment(.leading)
-            } droite: {
-                if let m = achat.montant { Text(m.complet).texte(17, .semibold, .encre).monospacedDigit().lineLimit(1).fixedSize() }
-            }
-        }
-        .padding(.vertical, 8)
-        .padding(.trailing, 4)
-        .frame(minHeight: 66)
-    }
-
-    /// « par carte », ou ce qu'il en a dit, ou où elle en est.
-    private var sous: String {
-        if achat.dit != nil || achat.papier == nil, let suite = espace.suite(achat.etat, achat.nature, de: achat.id) { return suite }
-        return achat.moyen.map { Typo.afficher($0) } ?? espace.suite(achat.etat, achat.nature, de: achat.id) ?? ""
-    }
-
-    private func deplier() { withAnimation(espace.mouvement(.glisse)) { espace.ligne = espace.ligne == achat.id ? nil : achat.id } }
-
-    /// Sa ligne reste notée : il la retrouve en revenant.
-    private func photographier() {
-        espace.ligne = achat.id
-        espace.photographier(.papier(achat.id))
-    }
-}
-
-/// La case d'un paiement : jaune quand la facture manque, une feuille quand elle est là, barrée quand il ne l'a pas.
-private struct CaseAchat: View {
-    let espace: Espace
-    let achat: Espace.Achat
-    let montrer: () -> Void
-    @State private var posee = false
-    @Environment(\.accessibilityReduceMotion) private var calme
-
-    /// Elle vient d'arriver sous ses yeux : elle se pose comme un tampon.
-    private var neuve: Bool { achat.arrive && espace.ligne == achat.id && !calme && !espace.fige }
-
-    var body: some View {
-        if achat.aEnvoyer {
-            Button(action: montrer) {
-                forme.frame(width: 46).frame(minHeight: 52).contentShape(.rect)
-            }
-            .buttonStyle(BoutonDoux())
-            .accessibilityLabel(Textes.Pochettes.montrer(achat.nature, achat.nom))
-        } else {
-            let enLAir = neuve && !posee
-            forme.frame(width: 46).frame(minHeight: 52)
-                .scaleEffect(enLAir ? 1.9 : 1)
-                .rotationEffect(.degrees(enLAir ? -16 : 0))
-                .onAppear { withAnimation(espace.mouvement(.spring(duration: 0.5, bounce: 0.35).delay(0.25))) { posee = true } }
-                .accessibilityHidden(true)
-        }
-    }
-
-    @ViewBuilder private var forme: some View {
-        let bord = RoundedRectangle(cornerRadius: 7), gris = Color(0xC9CFDD)
-        ZStack {
-            if achat.aEnvoyer {
-                bord.fill(Color.manque)
-                Image(systemName: Icone.camera.rawValue).font(.system(size: 15, weight: .semibold)).foregroundStyle(Color.encre)
-            } else if achat.dit != nil {
-                bord.strokeBorder(gris, style: StrokeStyle(lineWidth: 2, dash: [4, 3]))
-                Barre().stroke(gris, style: StrokeStyle(lineWidth: 2, lineCap: .round))
-            } else {
-                bord.strokeBorder(gris, lineWidth: 2)
-                VStack(alignment: .leading, spacing: 4.5) {
-                    ForEach([16, 15, 10] as [CGFloat], id: \.self) { l in Capsule().fill(gris).frame(width: l, height: 2.5) }
-                }
-            }
-        }
-        .frame(width: 32, height: 42)
-    }
-}
-
-/// D'un coin à l'autre : il n'y aura pas de facture.
-private nonisolated struct Barre: Shape {
-    func path(in r: CGRect) -> Path {
-        var p = Path()
-        p.move(to: CGPoint(x: r.minX + 7, y: r.maxY - 9))
-        p.addLine(to: CGPoint(x: r.maxX - 7, y: r.minY + 9))
-        return p
-    }
-}
-
-/// La ligne ouverte : ce que dit le cabinet, où trouver la facture, et les façons de l'envoyer.
-private struct Depliee: View {
-    let espace: Espace
-    let achat: Espace.Achat
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 11) {
-            if let motif = achat.dit {
-                Text(Textes.SansPapier.etat(motif, achat.nature, collaborateur: espace.collaborateur)).texte(16, .regular, .encreDouce)
-                if espace.voitTout { Button(Textes.changer) { espace.changer(achat.id) }.buttonStyle(BoutonPoche.clair) }
-            } else {
-                if let mot = achat.mot { note(Textes.Factures.ecrit(espace.collaborateur), mot) }
-                if !achat.ou.isEmpty { note(achat.nature.estFeminin ? Textes.Factures.ouTrouver : Textes.Factures.ouTrouverLe, achat.ou) }
-                boutons
-            }
-        }
-    }
-
-    private func note(_ titre: String, _ corps: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(titre).texte(15.5, .semibold, .encre)
-            Text(Typo.afficher(corps)).texte(15.5, .regular, .encreDouce).lineSpacing(2)
-        }
-        .accessibilityElement(children: .combine)
-    }
-
-    private var boutons: some View {
-        let but = Prise.But.papier(achat.id)
-        return BoutonsPoche(parts: [1, 1, 1.35]) {
-            Button(Textes.Accueil.photo) { espace.photographier(but) }.buttonStyle(BoutonPoche.fonce)
-            Button(Textes.Accueil.fichier) { espace.choisir(.fichiers, pour: but) }.buttonStyle(BoutonPoche.clair)
-            if espace.peutDireNon(achat.nature) {
-                Button(Textes.Factures.pasLa) { espace.montrer(.sansPapier(achat.id)) }.buttonStyle(BoutonPoche.clair)
-            }
+        withAnimation(espace.mouvement(.bref)) {
+            toutes = tout
+            if !tout { espace.recherche = "" }
         }
     }
 }
@@ -408,16 +332,4 @@ private struct Aussi: View {
             .padding(.horizontal, -4)
         }
     }
-}
-
-private extension Espace.Achat {
-    /// Ce qu'il en a dit, s'il ne l'a pas.
-    var dit: Motif? { if case .explique(let m)? = etat { m } else { nil } }
-    /// Elle est là, ou en route.
-    var arrive: Bool { !aEnvoyer && dit == nil }
-}
-
-private extension Color {
-    /// Un repli sur la feuille blanche.
-    static let repli = Color(0xF2F4F9)
 }

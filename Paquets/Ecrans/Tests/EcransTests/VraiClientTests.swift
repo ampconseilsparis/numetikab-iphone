@@ -97,7 +97,8 @@ struct VraiClientTests {
         await source.lire(recu)
         let g = try #require(e.bilan?.gestes.first)
         e.ouvrir(.annee, dans: .achats)
-        e.ouvrir(.geste(g.id))
+        e.ouvrir(e.page(de: g))
+        #expect(e.page == .fournisseur(g.clef))
         e.choisir(.fichiers, pour: .geste(g.id))
         #expect(e.selecteur == .fichiers)
         e.selecteur = nil
@@ -135,6 +136,47 @@ struct VraiClientTests {
         #expect(e.bilan == nil && e.jeu.isEmpty && e.manquent(.documents) == 0)
     }
 
+    // MARK: Des centaines de factures
+
+    /// Quatre cent six factures chez soixante et un fournisseurs : la pastille, la pochette et la liste disent le même nombre.
+    @Test func desCentainesDeFactures() async throws {
+        let e = try await ouvrir(try Self.lire("../scenario/beaucoup.json", Manque.self))
+        let tous = e.parFournisseur, (ici, partis) = e.lignes(tous)
+        #expect(e.manquent(.achats) == 406 && e.sansFacture == Montant(centimes: 20_767_462))
+        #expect(tous.count == 61 && ici.count == 61 && partis.isEmpty)
+        #expect(tous.reduce(0) { $0 + $1.manquent } == 406 && tous.reduce(Montant.zero) { $0 + $1.montant } == e.sansFacture)
+        // Celles de décembre et celles d'avant sont ensemble, le plus gros en haut. Une seule facture garde sa ligne à elle.
+        #expect(tous[0].nom == "Halles Moreau" && tous[0].manquent == 55 && zip(tous, tous.dropFirst()).allSatisfy { $0.montant >= $1.montant })
+        #expect(Espace.gros(tous) == 3 && ici.count { if case .une = $0 { true } else { false } } == 27)
+        // L'appareil photo, lui, ne parle que du mois demandé.
+        #expect(e.mois?.reste == 28 && e.enTete == Espace.EnTete(Textes.Accueil.ilManque(28), Textes.Accueil.pour(12)))
+    }
+
+    /// Il en montre une, sans rien toucher avant : elle trouve sa place parmi les quatre cents. Puis toutes celles d'un fournisseur, d'un coup.
+    @Test func ellesSeRangentToutesSeules() async throws {
+        let e = try await ouvrir(try Self.lire("../scenario/beaucoup.json", Manque.self))
+        func facture(_ a: Espace.Achat) -> Cliche {
+            Cliche(fichier: Data(a.id.utf8), lecture: Lecture(nature: .facture, fournisseur: a.nom, jour: a.jour, montant: a.montant), origine: .fichier)
+        }
+        let une = try #require(e.achats.first { $0.chez == "boissons dorval" && $0.aEnvoyer })
+        e.choisir(.fichiers, pour: .papier(nil))
+        e.selecteur = nil
+        appareil.devant = [facture(une)]
+        await e.recevoirFichiers([Data("une".utf8)], origine: .fichier)
+        let depose = await source.deposes.last
+        #expect(depose?.paiement == une.id && e.manquent(.achats) == 405 && e.chez("boissons dorval")?.manquent == 54)
+
+        let siennes = e.achats.filter { $0.chez == "halles moreau" && $0.aEnvoyer }
+        e.ouvrir(chez: "halles moreau")
+        e.choisir(.fichiers, pour: .papier(nil), chez: "halles moreau")
+        e.selecteur = nil
+        appareil.devant = siennes.map(facture)
+        await e.recevoirFichiers([Data("toutes".utf8)], origine: .fichier)
+        #expect(siennes.count == 55 && e.chez("halles moreau")?.manquent == 0 && e.manquent(.achats) == 350)
+        // Plus rien chez lui : la liste revient, et le suivant est en haut.
+        #expect(e.page == nil && e.lignes(e.parFournisseur).aEnvoyer.first?.id == "chez-boissons dorval")
+    }
+
     // MARK: Le mois
 
     /// Fin décembre, le cabinet demande encore ceux de novembre : on parle de novembre, et le compte garde ceux qui sont arrivés.
@@ -149,7 +191,8 @@ struct VraiClientTests {
         mois.noter(.recu(papier: "un"), pour: "primeurs-1")
         mois.noter(.explique(.dejaEnvoyee), pour: "four-1")
         m.mois = mois
-        let e = try await ouvrir(m), tous = e.achatsDuMois
+        m.bilan = nil
+        let e = try await ouvrir(m), tous = e.achatsAttendus
         #expect(e.mois?.moisDesPapiers == 11)
         #expect(tous.map(\.id) == ["primeurs-1", "primeurs-2", "froid-1", "four-1", "primeurs-3"])
         #expect(tous.count { $0.etat == .recu(papier: "un") } == 1 && e.manquent(.achats) == 3)

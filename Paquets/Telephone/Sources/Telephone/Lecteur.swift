@@ -22,12 +22,6 @@ nonisolated struct Tire: Sendable {
 
 /// Redresse les papiers et lit ce qui est écrit dessus. Tout se passe sur l'iPhone.
 nonisolated enum Lecteur {
-    /// Un mot, ou un bout de ligne, et sa place : entre 0 et 1, depuis le haut à gauche.
-    nonisolated struct Mot: Equatable, Sendable {
-        var texte: String
-        var cadre: CGRect
-    }
-
     // MARK: Une photo
 
     /// Chaque papier de la photo, découpé et remis droit.
@@ -140,23 +134,10 @@ nonisolated enum Lecteur {
 
     private static func comprendre(_ mots: [Mot], _ tire: Tire, suite: [Mot] = [], connus: [String]) -> Tire {
         var t = tire
-        t.lignes = lignes(mots) + lignes(suite)
+        t.lignes = Mot.lignes(mots) + Mot.lignes(suite)
         t.lecture = Lecture(lignes: t.lignes, connus: connus)
         t.mots = mots.filter { compris($0, t.lecture) }.map(\.cadre)
         return t
-    }
-
-    /// Les bouts posés à la même hauteur font une seule ligne : « Total TTC » à gauche, « 214,60 » à droite.
-    static func lignes(_ mots: [Mot]) -> [String] {
-        var rangs: [[Mot]] = []
-        for m in mots.sorted(by: { $0.cadre.midY < $1.cadre.midY }) {
-            if let voisin = rangs.last?.last, abs(voisin.cadre.midY - m.cadre.midY) < min(voisin.cadre.height, m.cadre.height) * 0.6 {
-                rangs[rangs.count - 1].append(m)
-            } else {
-                rangs.append([m])
-            }
-        }
-        return rangs.map { r in r.sorted { $0.cadre.minX < $1.cadre.minX }.map(\.texte).joined(separator: " ") }
     }
 
     /// Ce que le robot surligne : le nom, la date, le montant.

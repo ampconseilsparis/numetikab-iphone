@@ -30,6 +30,31 @@ extension Textes {
         /// Ses propres factures, au bout de la liste des achats.
         public static let vosVentes = t("Vos factures de vente")
 
+        // MARK: Les achats, par fournisseur
+
+        public static func fournisseurs(_ n: Int) -> String { Textes.nombre(n, "fournisseur", "fournisseurs") }
+        /// Sous la bande : par où commencer.
+        public static func gros(_ n: Int) -> String { t("\(n) fournisseurs en font plus de la moitié") }
+        public static let demandees = t("Déjà demandées")
+        public static func demandee(_ nature: Nature) -> String { t(nature.estFeminin ? "Déjà demandée" : "Déjà demandé") }
+        /// « 3 à envoyer, 17 demandées »
+        public static func resume(_ n: Int, demandees d: Int) -> String { t("\(n) à envoyer, \(d) \(d > 1 ? "demandées" : "demandée")") }
+        /// « 20 factures, par carte »
+        public static func factures(_ n: Int, _ nature: Nature, _ moyen: String?) -> String {
+            let quoi = Textes.Accueil.factures(n, nature, nil)
+            return moyen.map { t("\(quoi), \($0)") } ?? quoi
+        }
+        /// « Vendredi 18 », sous le nom de son mois.
+        public static func jourDuMois(_ j: Jour) -> String { t("\(semaine[j.jourDeSemaine - 1]) \(j.numero)") }
+        /// « 12 décembre, par carte »
+        public static func quand(_ j: Jour?, _ moyen: String?) -> String {
+            guard let j else { return moyen.map(t) ?? "" }
+            return t(moyen.map { "\(j.long), \($0)" } ?? j.long)
+        }
+        /// La page du bilan ne montre que les premiers.
+        public static func autres(_ n: Int) -> String { t("Voir les \(n) autres dans Achats") }
+        public static let lireLeMail = t("Lire le mail")
+
         // MARK: Les documents
 
         public static let rienTrouve = t("Aucun document ne porte ce nom.")

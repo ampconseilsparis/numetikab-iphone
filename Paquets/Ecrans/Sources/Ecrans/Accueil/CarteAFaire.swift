@@ -65,7 +65,7 @@ struct CarteAFaire: View {
             .contentShape(.rect)
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isButton)
-            .accessibilityAction { espace.aller(.cartes) }
+            .accessibilityAction { espace.agrandir(carte) }
             Button(mots.bouton) { agir(mots) }
                 .buttonStyle(BoutonDePetiteCarte(fort: mots.ouvre, etroit: m.etroit))
         }
