@@ -44,6 +44,9 @@ extension Espace {
         return prise.suite == true || reste.attend || (sansFin && reste != .complet)
     }
 
+    /// Un papier de plusieurs pages est commencé : sa carte reste là, même pendant qu'une page se lit.
+    var pagesEnMain: Bool { attendSuite || (enLecture && !prise.close && (prise.tas.last?.count ?? 0) > 1) }
+
     /// La prochaine photo, vue de l'appareil.
     func devant(_ quoi: Sujet.Quoi, connus: [String]) -> Sujet {
         let suite = laSuite, papiers = prise.papiers

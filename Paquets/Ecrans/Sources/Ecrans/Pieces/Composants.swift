@@ -156,7 +156,7 @@ struct CarteVide: View {
     var body: some View {
         Carte {
             VStack(alignment: .leading, spacing: 5) {
-                Text(titre).font(.titre(18.5)).foregroundStyle(Color.encre)
+                Text(titre).texte(19, .bold, .encre)
                 Text(texte).texte(15.5, .regular, .encreDouce).lineSpacing(3)
             }
             .padding(18)

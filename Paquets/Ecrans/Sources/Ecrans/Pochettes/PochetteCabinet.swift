@@ -7,36 +7,41 @@ struct PochetteCabinet: View {
     @FocusState private var ecrit: Bool
 
     var body: some View {
-        ScrollViewReader { lecteur in
-            // Une question l'attend : on commence par elle. Sinon, par la dernière réponse.
-            Defile(depart: espace.mois?.questionOuverte == true && espace.nonLus == 0 ? .top : .bottom, tient: .bottom) {
-                VStack(spacing: 12) {
-                    enTete
-                    Spacer(minLength: 0)
-                    echanges
-                    Color.clear.frame(height: 1).id("fin")
+        // Le champ est sous la conversation, pas devant : quand il grandit, la dernière bulle reste entière.
+        VStack(spacing: 0) {
+            ScrollViewReader { lecteur in
+                // Une question l'attend : on commence par elle. Sinon, par la dernière réponse.
+                Defile(depart: espace.mois?.questionOuverte == true && espace.nonLus == 0 ? .top : .bottom, tient: .bottom) {
+                    VStack(spacing: 12) {
+                        enTete
+                        Spacer(minLength: 0)
+                        echanges
+                        Color.clear.frame(height: 1).id("fin")
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.top, 8)
+                    .padding(.bottom, 8)
                 }
-                .padding(.horizontal, 14)
-                .padding(.top, 8)
-                .padding(.bottom, 8)
+                .onChange(of: espace.messages.last) { descendre(lecteur) }
+                .onChange(of: espace.attendReponse) { descendre(lecteur) }
+                .onChange(of: ecrit) { if ecrit { descendre(lecteur) } }
             }
-            .onChange(of: espace.messages.last) { descendre(lecteur) }
-            .onChange(of: ecrit) { if ecrit { descendre(lecteur) } }
-        }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
             VStack(spacing: 10) {
                 if !espace.idees.isEmpty, !ecrit { idees }
                 champ
             }
             .padding(.top, 8)
             .padding(.bottom, 10)
-            .background(Pochette.cabinet.fond)
         }
         .onChange(of: espace.decouvre, initial: true) { espace.voirReponses() }
     }
 
+    /// La nouvelle bulle prend d'abord sa place, puis on descend jusqu'au bout.
     private func descendre(_ lecteur: ScrollViewProxy) {
-        withAnimation(espace.mouvement(.glisse)) { lecteur.scrollTo("fin", anchor: .bottom) }
+        Task {
+            try? await Task.sleep(for: .milliseconds(30))
+            withAnimation(espace.mouvement(.glisse)) { lecteur.scrollTo("fin", anchor: .bottom) }
+        }
     }
 
     @ViewBuilder private var enTete: some View {

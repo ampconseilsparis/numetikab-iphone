@@ -12,7 +12,9 @@ struct PochetteAchats: View {
                 HautAchats(espace: espace, achats: espace.achatsDuMois)
                 feuille
             }
-            .task { await retrouver(lecteur) }
+            .task { retrouver(lecteur) }
+            // Touchée tout en bas, une ligne remonte jusqu'à montrer ses boutons.
+            .onChange(of: espace.ligne) { montrer(lecteur) }
         }
     }
 
@@ -75,14 +77,22 @@ struct PochetteAchats: View {
         }
     }
 
-    /// Il revient de l'appareil photo : la ligne qu'il avait touchée est au milieu de l'écran.
-    private func retrouver(_ lecteur: ScrollViewProxy) async {
+    /// Il revient de l'appareil photo : la ligne qu'il avait touchée est au milieu de l'écran. Les deux premières y sont déjà.
+    private func retrouver(_ lecteur: ScrollViewProxy) {
         guard let ligne = espace.ligne else { return }
-        lecteur.scrollTo(ligne, anchor: .center)
-        guard !espace.fige else { return }
-        // La liste n'est pas encore posée quand la pochette s'ouvre.
-        try? await Task.sleep(for: .milliseconds(120))
-        withAnimation(espace.mouvement(.bref)) { lecteur.scrollTo(ligne, anchor: .center) }
+        let ou: UnitPoint? = montres.suffix(2).contains { $0.id == ligne } ? nil : .center
+        lecteur.scrollTo(ligne, anchor: ou)
+        montrer(lecteur, ou)
+    }
+
+    /// Sans endroit précis, la liste ne bouge que si la ligne ne se voit pas en entier.
+    private func montrer(_ lecteur: ScrollViewProxy, _ ou: UnitPoint? = nil) {
+        guard let ligne = espace.ligne, !espace.fige else { return }
+        Task {
+            // La liste n'est pas encore posée quand la pochette, ou la ligne, vient de s'ouvrir.
+            try? await Task.sleep(for: .milliseconds(120))
+            withAnimation(espace.mouvement(.glisse)) { lecteur.scrollTo(ligne, anchor: ou) }
+        }
     }
 }
 
@@ -139,12 +149,13 @@ private struct Traits: View {
 
     var body: some View {
         Canvas { dessin, taille in
-            let ecart: CGFloat = achats.count > 60 ? 1 : 2.5, n = CGFloat(achats.count)
-            let large = max(0.5, (taille.width - ecart * (n - 1)) / n)
+            // Un trait reste un trait, même quand il n'y a que quelques paiements.
+            let ecart: CGFloat = achats.count > 60 ? 1 : achats.count > 24 ? 2.5 : 4, n = CGFloat(achats.count)
+            let large = min(14, max(0.5, (taille.width - ecart * (n - 1)) / n))
             for (i, a) in achats.enumerated() {
                 let haut: CGFloat = a.aEnvoyer ? taille.height : 16
                 let trait = CGRect(x: CGFloat(i) * (large + ecart), y: taille.height - haut, width: large, height: haut)
-                dessin.fill(Path(roundedRect: trait, cornerRadius: min(2, large / 2)), with: .color(a.aEnvoyer ? .manque : .white.opacity(a.arrive ? 0.5 : 0.25)))
+                dessin.fill(Path(roundedRect: trait, cornerRadius: min(3, large / 2)), with: .color(a.aEnvoyer ? .manque : .white.opacity(a.arrive ? 0.5 : 0.25)))
             }
         }
         .frame(height: 24)

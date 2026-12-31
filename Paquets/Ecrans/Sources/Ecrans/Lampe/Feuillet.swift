@@ -96,7 +96,7 @@ struct FeuilletVue: View {
 
     private var papier: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(feuillet.titre).font(.custom("Montserrat-SemiBold", fixedSize: 18 * zoom))
+            Text(feuillet.titre).font(.system(size: 18.5 * zoom, weight: .bold))
                 .foregroundStyle(Color.encre).lineLimit(2).minimumScaleFactor(0.75)
                 .surligne(lu && zones > 0)
             Text(feuillet.sous).font(.system(size: 11.5 * zoom)).foregroundStyle(Color.encreDouce).lineLimit(2)

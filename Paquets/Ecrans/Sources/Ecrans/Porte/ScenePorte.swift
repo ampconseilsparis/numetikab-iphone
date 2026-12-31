@@ -88,8 +88,7 @@ private struct PanneauCode: View {
             ForEach(0..<6, id: \.self) { i in
                 let ici = i == chiffres.count && ecrit
                 Text(i < chiffres.count ? String(chiffres[i]) : "")
-                    .font(.titre(24))
-                    .foregroundStyle(Color.encre)
+                    .texte(25, .bold, .encre)
                     .frame(maxWidth: .infinity, minHeight: 58)
                     .encadre(ici, faux: faux)
             }
@@ -177,7 +176,7 @@ private struct CartePersonne: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(accueil.personne.entier).font(.custom("Montserrat-Bold", fixedSize: 20)).foregroundStyle(Color.encre).surligne(true)
+            Text(accueil.personne.entier).font(.system(size: 21, weight: .bold)).foregroundStyle(Color.encre).surligne(true)
             if let societe { Text(societe.nom).font(.system(size: 16, weight: .medium)).foregroundStyle(Color.encre).surligne(true).padding(.top, 9) }
             Spacer(minLength: 12)
             Pointilles().stroke(Color(0xB9C5DE), style: StrokeStyle(lineWidth: 1, dash: [3, 2.5])).frame(height: 1).padding(.bottom, 13)

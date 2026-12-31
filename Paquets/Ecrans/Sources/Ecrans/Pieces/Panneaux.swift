@@ -12,30 +12,16 @@ struct PanneauBas<Contenu: View, Boutons: View>: View {
     /// Toujours sous le pouce, même quand le reste défile.
     @ViewBuilder let boutons: Boutons
     @State private var tire: CGFloat = 0
-    @State private var ou = ScrollPosition()
-    /// Sa réponse à l'ouverture du panneau.
-    @State private var premier: AnyHashable?
     @Environment(\.pose) private var immobile
 
     var body: some View {
         VStack(spacing: 0) {
-            // Petit iPhone, ou grand texte : les lignes se serrent d'abord, et ne défilent que si ça ne suffit pas.
-            ViewThatFits(in: .vertical) {
-                interieur(serre: false)
-                interieur(serre: true)
-                ScrollView { interieur(serre: true).padding(.bottom, 12) }
-                    .scrollPosition($ou)
-                    // L'explication n'a plus tenu : la liste se met à défiler, déjà en bas.
-                    .defaultScrollAnchor(premier == nil || choix == premier ? .top : .bottom, for: .initialOffset)
-                    .scrollBounceBehavior(.basedOnSize)
-                    // Ce qui dépasse s'efface, en haut comme en bas.
-                    .mask {
-                        VStack(spacing: 0) {
-                            LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: 14)
-                            Color.black
-                            LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: 14)
-                        }
-                    }
+            SerreOuDefile(choix: choix) { serre in
+                VStack(alignment: .leading, spacing: 0) { contenu }
+                    .padding(.horizontal, 20)
+                    .padding(.top, serre ? 16 : 22)
+                    .padding(.bottom, serre ? 4 : 8)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
             Entier { VStack(spacing: 2) { boutons }.padding(.horizontal, 16).padding(.top, 6).padding(.bottom, 10) }
         }
@@ -45,21 +31,8 @@ struct PanneauBas<Contenu: View, Boutons: View>: View {
         .gesture(glisser, isEnabled: fermer != nil)
         .accessibilityAddTraits(fermer == nil ? [] : .isModal)
         .accessibilityAction(.escape) { fermer?() }
-        .onAppear { premier = choix }
-        .onChange(of: choix) { withAnimation(immobile ? nil : Animation.glisse) { ou.scrollTo(edge: .bottom) } }
         // Il monte d'un seul bloc, son texte avec lui.
         .geometryGroup()
-    }
-
-    private func interieur(serre: Bool) -> some View {
-        Entier {
-            VStack(alignment: .leading, spacing: 0) { contenu }
-                .padding(.horizontal, 20)
-                .padding(.top, serre ? 16 : 22)
-                .padding(.bottom, serre ? 4 : 8)
-                .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .environment(\.serre, serre)
     }
 
     private var glisser: some Gesture {
@@ -69,6 +42,44 @@ struct PanneauBas<Contenu: View, Boutons: View>: View {
                 if g.predictedEndTranslation.height > 160 { fermer?() }
                 withAnimation(immobile ? nil : Animation.bref) { tire = 0 }
             }
+    }
+}
+
+/// Petit iPhone, ou grand texte : les lignes se serrent d'abord, et ne défilent que si ça ne suffit pas.
+struct SerreOuDefile<Contenu: View>: View {
+    /// Ce que le client vient de choisir : si ça défile, on descend jusqu'à l'explication.
+    var choix: AnyHashable?
+    /// Vrai quand les lignes se serrent.
+    @ViewBuilder let contenu: (Bool) -> Contenu
+    @State private var ou = ScrollPosition()
+    /// Sa réponse à l'ouverture.
+    @State private var premier: AnyHashable?
+    @Environment(\.pose) private var immobile
+
+    var body: some View {
+        ViewThatFits(in: .vertical) {
+            interieur(serre: false)
+            interieur(serre: true)
+            ScrollView { interieur(serre: true).padding(.bottom, 12) }
+                .scrollPosition($ou)
+                // L'explication n'a plus tenu : la liste se met à défiler, déjà en bas.
+                .defaultScrollAnchor(premier == nil || choix == premier ? .top : .bottom, for: .initialOffset)
+                .scrollBounceBehavior(.basedOnSize)
+                // Ce qui dépasse s'efface, en haut comme en bas.
+                .mask {
+                    VStack(spacing: 0) {
+                        LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: 14)
+                        Color.black
+                        LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: 14)
+                    }
+                }
+        }
+        .onAppear { premier = choix }
+        .onChange(of: choix) { withAnimation(immobile ? nil : Animation.glisse) { ou.scrollTo(edge: .bottom) } }
+    }
+
+    private func interieur(serre: Bool) -> some View {
+        Entier { contenu(serre) }.environment(\.serre, serre)
     }
 }
 
@@ -107,7 +118,7 @@ struct TitrePanneau: View {
     init(_ texte: String) { self.texte = texte }
 
     var body: some View {
-        Text(texte).font(.titre(18.5)).foregroundStyle(Color.encre)
+        Text(texte).texte(20, .bold, .encre)
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityAddTraits(.isHeader)
     }

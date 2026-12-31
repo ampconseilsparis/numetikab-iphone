@@ -11,7 +11,6 @@ struct NumetiKabApp: App {
     @Environment(\.scenePhase) private var phase
 
     init() {
-        Polices.installer()
         let depart = Depart()
         _depart = State(initialValue: depart)
         Facteur.enFond = { await depart.espace.envoyerSansOuvrir() }

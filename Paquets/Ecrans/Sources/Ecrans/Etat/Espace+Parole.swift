@@ -153,7 +153,7 @@ extension Espace {
         case .geste: if let g = gesteVise { return EnTete(g.nom, T.montrezCePapier, .yeux(.bas)) }
         case .papier: break
         }
-        if let vise = vises.first, let (f, p) = fournisseur(de: vise) {
+        if vue == .photo, let vise = vises.first, let (f, p) = fournisseur(de: vise) {
             return EnTete(nomDu(f, p), vises.count > 1 ? T.encore(vises.count) : T.montrezCePapier, .yeux(.bas))
         }
         if etat == .panne { return EnTete(T.panne, T.panneSous, .desole) }
@@ -165,7 +165,7 @@ extension Espace {
         typealias T = Textes.Accueil
         if enLecture || prise.etape == .prend { return EnTete(T.jeLis(nature), T.suivante, .lire) }
         guard attendSuite else { return EnTete(T.jeLis(nature), T.suivante, .lire) }
-        if case .page(let n, let sur) = reste { return EnTete(T.page(n, sur: sur), T.laSuite, .yeux(.bas)) }
+        if case .page(let n, let sur) = reste { return EnTete(T.page(n, sur: sur), prise.etape == .net ? T.bougezPas : T.laSuite, .yeux(.bas)) }
         return EnTete(reste == .total && prise.suite == nil ? T.pasDeTotal : T.page(pageSuivante, sur: nil), T.suiteOuFini, .yeux(.bas))
     }
 

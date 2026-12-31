@@ -14,7 +14,6 @@ let package = Package(
         .target(
             name: "Ecrans",
             dependencies: ["Noyau", "Robot"],
-            resources: [.copy("Polices")],
             swiftSettings: ecran
         ),
         .testTarget(
