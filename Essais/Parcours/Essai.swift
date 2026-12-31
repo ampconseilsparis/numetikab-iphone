@@ -25,6 +25,12 @@ nonisolated class Essai: XCTestCase {
         return e
     }
 
+    /// Plus rien à l'écran ne porte ces mots.
+    @MainActor func nePlusVoir(_ mots: String, file: StaticString = #filePath, line: UInt = #line) {
+        let e = application.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", mots)).firstMatch
+        XCTAssert(e.waitForNonExistence(timeout: 8), mots + "\n" + application.debugDescription, file: file, line: line)
+    }
+
     /// Touche le premier bouton dont le nom contient ces mots.
     @MainActor func toucher(_ mots: String, file: StaticString = #filePath, line: UInt = #line) {
         let bouton = application.buttons.matching(NSPredicate(format: "label CONTAINS %@", mots)).firstMatch

@@ -75,8 +75,8 @@ nonisolated final class Parcours: Essai {
         attendre(2)
         toucher("achat")
         attendre(2.4)
-        XCTAssertFalse(application.staticTexts[T.cEtaitPourQuoi].exists, application.debugDescription)
         toucher(T.allerPhoto)
         attendre(2.4)
+        nePlusVoir(T.cEtaitPourQuoi)
     }
 }

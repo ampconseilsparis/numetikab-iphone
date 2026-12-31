@@ -298,6 +298,24 @@ struct GestesTests {
         await attendre { appareil.allume }
     }
 
+    /// Il referme la liste de ses fichiers sans rien choisir : l'appareil attend toujours le papier qu'il montrait.
+    @Test func refermerLaListeSansChoisir() async {
+        let e = await ouvrir()
+        e.toucher(.achats)
+        e.photographier(.papier("froid-1"))
+        e.choisir(.fichiers, pour: e.prise.but)
+        e.selecteur = nil
+        e.renoncerChoix()
+        #expect(e.prise.but == .papier("froid-1") && e.prise.retour == .pochette(.achats) && e.prise.origine == .photo)
+        await attendre { appareil.allume }
+        // Ouverte depuis une pochette, elle ne laisse rien derrière elle.
+        e.toucher(.releves)
+        e.choisir(.fichiers, pour: .papier("releve-12"))
+        e.selecteur = nil
+        e.renoncerChoix()
+        #expect(e.prise.but == .papier(nil) && e.vue == .pochette(.releves) && !appareil.allume)
+    }
+
     @Test func lIphoneRefuseLAppareilPhoto() async {
         appareil.coupe = true
         let e = await ouvrir()
@@ -732,6 +750,22 @@ struct GestesTests {
         let deposes = await source.deposes, seul = try #require(deposes.first)
         #expect(deposes.count == 1 && seul.paiement == "froid-1" && PDFDocument(data: seul.fichier)?.pageCount == 3)
         #expect(encore.mois?.reste == 6 && Reserve(dossier: dossier).piles(Vide.self).isEmpty)
+    }
+
+    /// L'application se ferme pendant que la photo se lit : elle était gardée dès le déclic, et elle part à la réouverture.
+    @Test func laPhotoEstGardeeDesLeDeclic() async throws {
+        let e = await ouvrir(), papier = try facture("froid-1", e)
+        appareil.lent = true
+        appareil.devant = [papier]
+        await e.declencher()
+        await attendre { appareil.enLecture == 1 }
+        #expect(Reserve(dossier: dossier).piles(Vide.self).count == 1)
+        appareil.devant = [papier]
+        let encore = await ouvrir()
+        await ranger(encore)
+        let deposes = await arrives()
+        #expect(deposes == ["froid-1"] && encore.mois?.reste == 6 && Reserve(dossier: dossier).piles(Vide.self).isEmpty)
+        appareil.rendre()
     }
 
     /// Une question attendait sa réponse : elle se repose à la réouverture.
@@ -1249,6 +1283,20 @@ struct GestesTests {
         e.changerSociete(une)
         await attendre { e.etat == .pret }
         #expect(e.prise.pile.count == 1 && e.attendSuite)
+    }
+
+    /// Il change de société pendant que sa photo se lit : elle part chez celle où il l'a prise.
+    @Test func laPhotoPartChezLaSocieteQuIlQuitte() async throws {
+        let e = await ouvrir(), autre = try #require(e.accueil?.societes.last)
+        appareil.lent = true
+        appareil.devant = [try facture("froid-1", e)]
+        await e.declencher()
+        await attendre { appareil.enLecture == 1 }
+        e.changerSociete(autre)
+        appareil.rendre()
+        await attendre { e.etat == .pret && Reserve(dossier: dossier).piles(Vide.self).isEmpty }
+        let deposes = await source.deposes.map(\.societe)
+        #expect(deposes == ["pizza-soleil"] && e.societe?.id == autre.id && e.prise.pile.isEmpty && e.papiers.isEmpty)
     }
 
     @Test func leDoutePasseParLeVerrou() async throws {
