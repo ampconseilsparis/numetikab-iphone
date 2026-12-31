@@ -53,9 +53,10 @@ extension Rapprochement {
     /// Une facture, un ticket : c'est la somme qui le place, puis la date et le nom.
     private static func achat(_ papier: Lecture, _ ouverts: [(Fournisseur, Paiement)]) -> Rapprochement {
         guard let montant = papier.montant else {
-            // Le total ne se lit pas, mais on sait chez qui : le client montre lequel.
-            let siens = ouverts.filter { memeNom($0.0.nom, papier.fournisseur) }
-            return siens.isEmpty ? .inconnu : .aConfirmer(proches(siens.map { $0.1 }, papier.jour))
+            // Le total ne se lit pas, mais on sait chez qui : le client montre lequel, parmi ceux payés dans les temps s'il y en a.
+            let siens = ouverts.filter { memeNom($0.0.nom, papier.fournisseur) }.map { $0.1 }
+            let possibles = siens.filter { tombe(papier.jour, $0.jour) != false }
+            return siens.isEmpty ? .inconnu : .aConfirmer(proches(possibles.isEmpty ? siens : possibles, papier.jour))
         }
         let memeSomme = ouverts.filter { $0.1.montant == montant }
         let nommes = memeSomme.filter { memeNom($0.0.nom, papier.fournisseur) }

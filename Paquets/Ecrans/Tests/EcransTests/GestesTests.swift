@@ -583,8 +583,8 @@ struct GestesTests {
         #expect(ici.map(\.id) == ["chez-loyer", "chez-halles moreau", "chez-primeurs lacroix", "chez-froid express", "chez-lave vaisselle loue", "four-1"] && partis.isEmpty)
         // Lacroix : trois en décembre et dix-sept avant. Un relevé suffit pour le loyer.
         let lacroix = try #require(e.chez("primeurs lacroix")), loyer = try #require(e.chez("loyer"))
-        #expect(e.resume(lacroix) == Textes.Accueil.factures(20, .facture, "par carte"))
-        #expect(loyer.geste.map(Textes.Bilan.resume) == e.resume(loyer))
+        #expect(e.resume(lacroix) == Textes.Pochettes.factures(20, .facture, "par carte") && e.combien(lacroix) == Textes.Accueil.factures(20, .facture, nil))
+        #expect(loyer.geste.map(Textes.Bilan.resume) == e.resume(loyer) && e.combien(loyer) == Textes.Bilan.combien(12, .releve))
         // Sa page : le plus récent en haut, un mois à la fois.
         let mois = e.montres(lacroix)
         #expect(mois.first?.jour?.mois == 12 && mois.first?.achats.map(\.id) == ["primeurs-3", "primeurs-2", "primeurs-1"] && mois.count == 12)
@@ -599,7 +599,7 @@ struct GestesTests {
         #expect(e.vises == ["froid-1", "froid-an-01"] && e.enTete == EnTete("Froid Express", T.encore(2), .yeux(.bas)))
         await prendre([try facture("froid-an-01", e)], e)
         // Il en reste une : l'appareil l'attend.
-        #expect(e.vue == .photo && e.vises == ["froid-1"] && e.carteDevant?.id == "chez-froid express" && e.mois?.reste == 7)
+        #expect(e.vue == .photo && e.vises == ["froid-1"] && e.carteDevant?.id == "papiers-chez-froid express" && e.mois?.reste == 7)
         #expect(e.enTete == EnTete("Froid Express", T.montrezCePapier, .yeux(.bas)))
         await prendre([try facture("froid-1", e)], e)
         // La dernière : il retrouve la liste, pas une page vide.
@@ -709,6 +709,9 @@ struct GestesTests {
         } else {
             e.photographier(.geste("loyer"))
             await prendre([Cliche(fichier: Data("relevé".utf8), lecture: releve)], e)
+            // Rien ne dit combien de pages il a : c'est lui qui le dit.
+            #expect(e.attendSuite && e.vue == .photo)
+            await cEstTout(e)
             await attendre { e.vue == .pochette(.achats) }
             #expect(e.geste("loyer")?.etat == .recu)
         }

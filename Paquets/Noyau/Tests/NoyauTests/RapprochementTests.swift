@@ -53,6 +53,16 @@ struct RapprochementTests {
         #expect(Rapprochement.chercher(papier("Primeurs Lacroix", nil), dans: try liste()) == .aConfirmer(["primeurs-1", "primeurs-2", "primeurs-3"]))
     }
 
+    /// Avec toute l'année dans la liste, sa date écarte ce qui a été payé à une tout autre époque.
+    @Test func sansMontantSaDateCompte() {
+        let p = { (mois: Int, jour: Int) in Paiement(id: "m\(mois)", jour: Jour(annee: 2026, mois: mois, jour: jour), montant: Montant(euros: 50)) }
+        let l = [Fournisseur(id: "f", nom: "Froid Express", nature: .facture, ou: "", paiements: [p(7, 8), p(10, 2), p(12, 12)])]
+        #expect(Rapprochement.chercher(papier("Froid Express", nil, "12/12/2026"), dans: l) == .aConfirmer(["m12"]))
+        #expect(Rapprochement.chercher(papier("Froid Express", nil, "01/09/2026"), dans: l) == .aConfirmer(["m10"]))
+        // Aucun n'est dans les temps : il les voit tous.
+        #expect(Rapprochement.chercher(papier("Froid Express", nil, "01/03/2026"), dans: l) == .aConfirmer(["m7", "m10", "m12"]))
+    }
+
     /// Un loyer, un abonnement : la même somme chaque mois.
     @Test func laMemeSommeChaqueMois() {
         let mois = (1...12).compactMap { Jour(annee: 2026, mois: $0, jour: 5) }.map { Paiement(id: "l\($0.mois)", jour: $0, montant: Montant(euros: 180)) }

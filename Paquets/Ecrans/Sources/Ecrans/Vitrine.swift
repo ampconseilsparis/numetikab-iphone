@@ -349,6 +349,7 @@ public enum Vitrine: String, CaseIterable, Sendable {
                 await calme(e)
                 return await declencher(e)
             }
+            e.ligne = p.id
             await prendre(e, .papier(p.id))
             guard self == .anneeBonne else { break }
             // D'abord le ticket de carte, puis la vraie facture.
