@@ -206,6 +206,8 @@ actor SourceDEssai: Source {
     var devant: [Cliche] = []
     var lent = false
     var seul = false
+    /// Il sait ce que c'est, ou c'est peut-être un livre. Rien : il n'a pas encore lu.
+    var reconnus: Bool? = true
     /// Tout ce qui est devant tient sur une seule photo.
     var ensemble = false
     /// L'iPhone le refuse.
@@ -230,8 +232,8 @@ actor SourceDEssai: Source {
 
     func fermer() { allume = false }
 
-    func voir(_ sujet: Sujet) -> AsyncStream<Int> {
-        let vus = devant.count
+    func voir(_ sujet: Sujet) -> AsyncStream<Vus> {
+        let vus = Vus(devant.count, reconnus: reconnus)
         return AsyncStream { sortie in
             sortie.yield(vus)
             sortie.finish()

@@ -134,6 +134,7 @@ extension Espace {
             }
         }
         garderPile()
+        juger()
     }
 
     /// La page suivante de celui qui vient de partir : les deux n'en font qu'un, et repartent ensemble.
@@ -144,8 +145,13 @@ extension Espace {
 
     /// Un livre, une lettre posée sur la table : l'appareil l'a pris tout seul, et rien ne dit que c'est un achat. S'il appuie, il part.
     private func passant(_ photo: Prise.Photo, _ lue: Lecture) -> Bool {
-        guard photo.seule, !photo.suite, case .papier = prise.but, documentVise(prise.but) == nil else { return false }
-        return !lue.reconnue
+        photo.seule && !photo.suite && deComptes && !lue.reconnue
+    }
+
+    /// Ce qu'on attend de lui porte un montant, ou dit ce que c'est. Un document demandé, un courrier, non.
+    var deComptes: Bool {
+        guard case .papier = prise.but else { return false }
+        return documentVise(prise.but) == nil
     }
 
     /// La même page, une seconde fois : il a appuyé deux fois, ou le papier est resté sur la table.
@@ -214,6 +220,7 @@ extension Espace {
                     prise.close = false
                 }
             }
+            juger()
             let papiers = await reunir(Self.separer(photos))
             guard estLa(id) else { return }
             await recevoir(papiers)
@@ -226,6 +233,7 @@ extension Espace {
             prise.close = true
             prise.suite = nil
         }
+        juger()
         Task { await avancer() }
     }
 
