@@ -7,37 +7,70 @@ struct PanneauSansPapier: View {
     let paiement: Paiement.ID
 
     var body: some View {
-        if let (f, p) = espace.fournisseur(de: paiement), let mois = espace.mois, let premier = Motif.proposes(pour: f.nature).first {
-            let motifs = Motif.proposes(pour: f.nature), motif = espace.motif ?? premier
-            PanneauBas(fermer: { espace.montrer(nil) }, choix: AnyHashable(motif)) {
-                TitrePanneau(Textes.SansPapier.titre(f, p, mois: mois.mois)).padding(.bottom, 6)
-                ForEach(motifs, id: \.self) { m in
-                    Rond(texte: Textes.SansPapier.nom(m, f.nature), coche: m == motif) {
-                        withAnimation(espace.mouvement(.bref)) { espace.motif = m }
-                    }
-                }
-                suite(motif, f.nature, p).padding(.top, 8)
+        if let choix = ChoixMotif(espace, paiement) {
+            PanneauBas(fermer: { espace.montrer(nil) }, choix: AnyHashable(choix.motif)) {
+                TitrePanneau(choix.titre).padding(.bottom, 6)
+                choix
             } boutons: {
-                Button(Textes.SansPapier.bouton(motif, f.nature, collaborateur: espace.collaborateur)) {
-                    Task { await espace.expliquer(paiement, motif) }
-                }
-                .buttonStyle(BoutonPrincipal())
-                .disabled(espace.cherche)
+                choix.bouton
             }
-            .sensoryFeedback(.selection, trigger: motif)
+            .sensoryFeedback(.selection, trigger: choix.motif)
+        }
+    }
+}
+
+/// Les raisons de s'en passer, et ce que chacune entraîne. Dans le panneau, et au dos d'une carte.
+struct ChoixMotif: View {
+    let espace: Espace
+    let fournisseur: Fournisseur
+    let paiement: Paiement
+    private let mois: Int
+    private let motifs: [Motif]
+
+    /// Vide si ce papier est obligatoire.
+    init?(_ espace: Espace, _ paiement: Paiement.ID) {
+        guard let (f, p) = espace.fournisseur(de: paiement), let mois = espace.mois else { return nil }
+        motifs = Motif.proposes(pour: f.nature)
+        guard !motifs.isEmpty else { return nil }
+        self.espace = espace
+        self.mois = mois.mois
+        fournisseur = f
+        self.paiement = p
+    }
+
+    var motif: Motif { espace.motif ?? motifs[0] }
+    var titre: String { Textes.SansPapier.titre(fournisseur, paiement, mois: mois) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(motifs, id: \.self) { m in
+                Rond(texte: Textes.SansPapier.nom(m, fournisseur.nature), coche: m == motif) {
+                    withAnimation(espace.mouvement(.bref)) { espace.motif = m }
+                }
+            }
+            suite.padding(.top, 8)
         }
     }
 
-    @ViewBuilder private func suite(_ m: Motif, _ nature: Nature, _ p: Paiement) -> some View {
-        let texte = Textes.SansPapier.suite(m, nature, collaborateur: espace.collaborateur)
+    /// Sa réponse part.
+    var bouton: some View {
+        Button(Textes.SansPapier.bouton(motif, fournisseur.nature, collaborateur: espace.collaborateur)) {
+            Task { await espace.expliquer(paiement.id, motif) }
+        }
+        .buttonStyle(BoutonPrincipal())
+        .disabled(espace.cherche)
+    }
+
+    @ViewBuilder private var suite: some View {
+        let texte = Textes.SansPapier.suite(motif, fournisseur.nature, collaborateur: espace.collaborateur)
         // Un document qui manque ne coûte pas de TVA : il n'y a rien à craindre à le dire.
-        if nature == .document || !m.passeOutre {
+        if fournisseur.nature == .document || !motif.passeOutre {
             Text(texte).texte(15, .regular, .encreDouce).lineSpacing(2)
                 .padding(14)
                 .frame(maxWidth: .infinity, minHeight: 68, alignment: .leading)
                 .background(Color.fond, in: .rect(cornerRadius: 14))
-        } else if m == .sansFacture {
-            Avertissement(alertes: PasserOutre.sansFacture(p.montant, collaborateur: espace.collaborateur))
+        } else if motif == .sansFacture {
+            Avertissement(alertes: PasserOutre.sansFacture(paiement.montant, collaborateur: espace.collaborateur))
         } else {
             Avertissement(alertes: [PasserOutre.sansTicketZ(texte)])
         }
