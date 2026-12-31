@@ -70,7 +70,7 @@ struct ParolesTests {
         ("Voilà Le cabinet", "Voilà le cabinet"), ("Bonjour !\nLe cabinet", "Bonjour !\nLe cabinet"), ("À Le cabinet de voir, dites-le à Le cabinet", "Au cabinet de voir, dites-le au cabinet"),
     ])
     func sansResponsable(_ ecrit: String, _ lu: String) {
-        #expect(Typo.afficher(ecrit).replacing("\u{a0}", with: " ") == lu)
+        #expect(t(ecrit).replacing("\u{a0}", with: " ") == lu)
     }
 
     /// Un nombre reste avec son mot quand il finit la phrase, même devant un point d'interrogation.
