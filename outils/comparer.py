@@ -1,51 +1,65 @@
 """Un écran qui a bougé sans qu'on l'ait voulu arrête le contrôle.
 Usage, sur un Mac : comparer.py PHOTOS REFERENCE [LISTE]
 LISTE reçoit le nom des écrans qui ont bougé : iOS pose parfois un message par-dessus, ils se photographient une seconde fois.
-Chaque photo est ramenée à la largeur de sa référence, puis comparée point par point."""
+On compare la couleur moyenne de petits carrés : la façon de réduire ou de compresser une photo n'y change rien."""
 import os
 import struct
 import subprocess
 import sys
 import tempfile
+from concurrent.futures import ProcessPoolExecutor
 
-LARGEUR = 402
-ECART = 48  # sur 255 : en dessous, c'est la compression de l'image
-POINTS = 60  # un mot changé en touche déjà une centaine
+LARGEUR = 134  # carrés sur la largeur : trois points de l'iPhone par carré
+ECART = 20  # sur 255 : la compression seule reste en dessous
+CARRES = 2  # un chiffre changé dans une pastille en touche au moins deux
 
 
-def points(image, dossier):
-    """Les couleurs d'une image, ramenée à la bonne largeur."""
-    sortie = os.path.join(dossier, "image.bmp")
-    subprocess.run(["sips", "--resampleWidth", str(LARGEUR), "-s", "format", "bmp", image, "--out", sortie], check=True, stdout=subprocess.DEVNULL)
-    with open(sortie, "rb") as fichier:
-        octets = fichier.read()
+def carres(image):
+    """La couleur moyenne de chaque petit carré, du bas vers le haut de l'image."""
+    with tempfile.TemporaryDirectory() as dossier:
+        sortie = os.path.join(dossier, "image.bmp")
+        subprocess.run(["sips", "-s", "format", "bmp", image, "--out", sortie], check=True, stdout=subprocess.DEVNULL)
+        with open(sortie, "rb") as fichier:
+            octets = fichier.read()
     debut, largeur, hauteur = struct.unpack_from("<I4xii", octets, 10)
     par_point = struct.unpack_from("<H", octets, 28)[0] // 8
     ligne = (largeur * par_point + 3) // 4 * 4
-    rangees = [octets[debut + n * ligne : debut + n * ligne + largeur * par_point] for n in range(abs(hauteur))]
-    return largeur, abs(hauteur), par_point, b"".join(rangees)
+    cote = largeur // LARGEUR
+    moyennes = []
+    for haut in range(0, abs(hauteur) - cote + 1, cote):
+        rangees = [octets[debut + n * ligne : debut + n * ligne + largeur * par_point] for n in range(haut, haut + cote)]
+        somme = [sum(colonne) for colonne in zip(*rangees)]
+        for couleur in range(3):
+            canal = somme[couleur::par_point]
+            moyennes.append([sum(canal[k : k + cote]) / cote**2 for k in range(0, LARGEUR * cote, cote)])
+    return moyennes
 
 
 def bouges(avant, apres):
-    """Combien de points ont changé de couleur."""
-    if avant[:3] != apres[:3]:
-        return avant[0] * avant[1]
-    pas = avant[2]
-    return len({n // pas for n, (a, b) in enumerate(zip(avant[3], apres[3])) if abs(a - b) > ECART})
+    """Combien de carrés ont changé de couleur."""
+    if len(avant) != len(apres):
+        return len(avant) * LARGEUR
+    return sum(
+        any(abs(a - b) > ECART for a, b in zip(points, autres))
+        for n in range(0, len(avant), 3)
+        for points, autres in zip(zip(*avant[n : n + 3]), zip(*apres[n : n + 3]))
+    )
+
+
+def compter(paire):
+    return bouges(*map(carres, paire))
 
 
 def main():
     photos, reference = sys.argv[1:3]
-    bouge = []
     connus = {n for n in os.listdir(reference) if n.endswith(".jpg")}
     vus = {n for n in os.listdir(photos) if n.endswith(".jpg")}
     problemes = [n[:-4] + " : pas de référence" for n in sorted(vus - connus)] + [n[:-4] + " : pas photographié" for n in sorted(connus - vus)]
-    with tempfile.TemporaryDirectory() as dossier:
-        for nom in sorted(vus & connus):
-            nombre = bouges(points(os.path.join(reference, nom), dossier), points(os.path.join(photos, nom), dossier))
-            if nombre > POINTS:
-                problemes.append(f"{nom[:-4]} : {nombre} points ont bougé")
-                bouge.append(nom[:-4])
+    communs = sorted(vus & connus)
+    with ProcessPoolExecutor() as plusieurs:
+        nombres = list(plusieurs.map(compter, [(os.path.join(reference, nom), os.path.join(photos, nom)) for nom in communs]))
+    bouge = [nom[:-4] for nom, nombre in zip(communs, nombres) if nombre >= CARRES]
+    problemes += [f"{nom[:-4]} : {nombre} petits carrés ont changé" for nom, nombre in zip(communs, nombres) if nombre >= CARRES]
     print("\n".join(problemes) or f"{len(vus)} écrans, rien n'a bougé")
     if len(sys.argv) > 3:
         with open(sys.argv[3], "w", encoding="utf-8") as liste:
@@ -53,4 +67,5 @@ def main():
     return bool(problemes)
 
 
-sys.exit(main())
+if __name__ == "__main__":
+    sys.exit(main())
