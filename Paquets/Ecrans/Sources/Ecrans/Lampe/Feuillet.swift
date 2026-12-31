@@ -70,12 +70,19 @@ struct FeuilletVue: View {
     let feuillet: Feuillet
     /// Le robot l'a lu : ce qu'il a compris est surligné.
     var lu = false
+    /// Le nom, puis la date, puis le total : combien sont déjà surlignés.
+    var zones = 3
+    /// Dessiné plus grand, et non pas étiré : ses lettres restent nettes.
+    var zoom: CGFloat = 1
+
+    /// Pour qu'il remplisse cette place.
+    static func zoom(_ place: CGSize) -> CGFloat { max(0.2, min(place.width / grand.width, place.height / grand.height)) }
 
     var body: some View {
         Group {
-            if let carte = feuillet.carte { TicketDeCarte(lecture: carte, lu: lu) } else { papier }
+            if let carte = feuillet.carte { TicketDeCarte(lecture: carte, lu: lu ? zones : 0, zoom: zoom) } else { papier }
         }
-        .frame(width: Self.grand.width, height: Self.grand.height)
+        .frame(width: Self.grand.width * zoom, height: Self.grand.height * zoom)
         .background {
             RoundedRectangle(cornerRadius: 3)
                 .fill(LinearGradient(colors: [.white, Color(0xF4F7FD)], startPoint: .top, endPoint: .bottom))
@@ -89,47 +96,52 @@ struct FeuilletVue: View {
 
     private var papier: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(feuillet.titre).font(.custom("Montserrat-SemiBold", fixedSize: 18))
+            Text(feuillet.titre).font(.custom("Montserrat-SemiBold", fixedSize: 18 * zoom))
                 .foregroundStyle(Color.encre).lineLimit(2).minimumScaleFactor(0.75)
-                .surligne(lu)
-            Text(feuillet.sous).font(.system(size: 11.5)).foregroundStyle(Color.encreDouce).lineLimit(2)
-                .surligne(lu)
-                .padding(.top, 6)
-            Griffonnis().padding(.top, 20)
+                .surligne(lu && zones > 0)
+            Text(feuillet.sous).font(.system(size: 11.5 * zoom)).foregroundStyle(Color.encreDouce).lineLimit(2)
+                .surligne(lu && zones > 1)
+                .padding(.top, 6 * zoom)
+            Griffonnis(zoom: zoom).padding(.top, 20 * zoom)
             Spacer(minLength: 0)
             Pointilles().stroke(Color(0xB9C5DE), style: StrokeStyle(lineWidth: 1, dash: [3, 2.5])).frame(height: 1)
-                .padding(.bottom, 10)
+                .padding(.bottom, 10 * zoom)
             pied
             if let page = feuillet.page {
-                Text(page).font(.system(size: 10.5)).foregroundStyle(Color.gris).frame(maxWidth: .infinity).padding(.top, 8)
+                Text(page).font(.system(size: 10.5 * zoom)).foregroundStyle(Color.gris).frame(maxWidth: .infinity).padding(.top, 8 * zoom)
             }
         }
-        .padding(17)
+        .padding(17 * zoom)
     }
 
     @ViewBuilder private var pied: some View {
         let lignes = feuillet.pied.suffix(3)
-        VStack(spacing: 6) {
+        VStack(spacing: 6 * zoom) {
             ForEach(Array(lignes.enumerated()), id: \.offset) { i, l in
-                let forte = i == lignes.count - 1
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text(l.nom).font(.system(size: forte ? 12.5 : 12, weight: forte ? .semibold : .regular))
-                    Spacer(minLength: 0)
-                    Text(l.valeur).font(.system(size: forte ? 17 : 12, weight: forte ? .semibold : .regular)).monospacedDigit()
-                        .surligne(lu && !l.valeur.isEmpty)
-                }
-                .lineLimit(1)
-                .minimumScaleFactor(0.55)
-                .foregroundStyle(forte ? Color.encre : .encreDouce)
+                ligne(l, forte: i == lignes.count - 1)
             }
         }
+    }
+
+    private func ligne(_ l: Feuillet.Ligne, forte: Bool) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6 * zoom) {
+            Text(l.nom).font(.system(size: (forte ? 12.5 : 12) * zoom, weight: forte ? .semibold : .regular))
+            Spacer(minLength: 0)
+            Text(l.valeur).font(.system(size: (forte ? 17 : 12) * zoom, weight: forte ? .semibold : .regular)).monospacedDigit()
+                .surligne(lu && zones > 2 && !l.valeur.isEmpty)
+        }
+        .lineLimit(1)
+        .minimumScaleFactor(0.55)
+        .foregroundStyle(forte ? Color.encre : .encreDouce)
     }
 }
 
 /// Les lignes d'articles, qu'on devine.
 private struct Griffonnis: View {
+    let zoom: CGFloat
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 11) {
+        VStack(alignment: .leading, spacing: 11 * zoom) {
             ForEach(Array([(0.72, 0.24), (0.57, 0.31), (0.81, 0.2)].enumerated()), id: \.offset) { _, l in
                 GeometryReader { g in
                     HStack {
@@ -138,7 +150,7 @@ private struct Griffonnis: View {
                         Capsule().frame(width: g.size.width * l.1 * 0.72)
                     }
                 }
-                .frame(height: 5.5)
+                .frame(height: 5.5 * zoom)
             }
         }
         .foregroundStyle(Color(0xD3DCEE))
@@ -157,29 +169,31 @@ nonisolated struct Pointilles: Shape {
 /// Le ticket qui sort du terminal : il dit qu'on a payé, pas ce qu'on a acheté.
 private struct TicketDeCarte: View {
     let lecture: Lecture
-    let lu: Bool
+    /// Combien de zones sont surlignées : le nom, la date, le montant.
+    let lu: Int
+    let zoom: CGFloat
 
     var body: some View {
-        VStack(spacing: 7) {
-            Text(Textes.TicketCarte.banque).font(.system(size: 14, weight: .medium)).padding(.top, 8)
-            if let jour = lecture.jour { Text(jour.complet).surligne(lu) }
-            if let nom = lecture.fournisseur { Text(nom.uppercased()).surligne(lu).padding(.top, 6) }
+        VStack(spacing: 7 * zoom) {
+            Text(Textes.TicketCarte.banque).font(.system(size: 14 * zoom, weight: .medium)).padding(.top, 8 * zoom)
+            if let jour = lecture.jour { Text(jour.complet).surligne(lu > 1) }
+            if let nom = lecture.fournisseur { Text(nom.uppercased()).surligne(lu > 0).padding(.top, 6 * zoom) }
             trait
             Text(Textes.TicketCarte.montant)
-            Text(lecture.montant?.complet ?? "").font(.system(size: 18, weight: .semibold)).monospacedDigit().surligne(lu)
+            Text(lecture.montant?.complet ?? "").font(.system(size: 18 * zoom, weight: .semibold)).monospacedDigit().surligne(lu > 2)
             trait
             Text(Textes.TicketCarte.client)
             Text(Textes.TicketCarte.conserver)
         }
-        .font(.system(size: 13.5))
+        .font(.system(size: 13.5 * zoom))
         .foregroundStyle(Color.encreDouce)
         .lineLimit(1)
         .minimumScaleFactor(0.7)
-        .padding(.horizontal, 18)
+        .padding(.horizontal, 18 * zoom)
     }
 
     private var trait: some View {
-        Pointilles().stroke(Color(0xB9C5DE), style: StrokeStyle(lineWidth: 1, dash: [3, 2.5])).frame(height: 1).padding(.vertical, 5)
+        Pointilles().stroke(Color(0xB9C5DE), style: StrokeStyle(lineWidth: 1, dash: [3, 2.5])).frame(height: 1).padding(.vertical, 5 * zoom)
     }
 }
 
@@ -273,43 +287,53 @@ public struct Tirage {
     }
 }
 
-/// Les vrais papiers sous la lampe : les mêmes coins et le même surligneur que dans la démonstration.
+/// Les vrais papiers choisis dans l'iPhone, à la place du cadre vide : ce qui est compris s'y allume.
 public struct TiragesVue: View {
     private let tirages: [Tirage]
     /// Lus, ou à reprendre.
     private let nets: Bool
+    private let cadre: CGRect
 
-    public init(_ tirages: [Tirage], nets: Bool = true) {
+    public init(_ tirages: [Tirage], nets: Bool = true, cadre: CGRect) {
         self.tirages = tirages
         self.nets = nets
+        self.cadre = cadre
     }
 
     public var body: some View {
         let petit = tirages.count > 1
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 14), count: petit ? 2 : 1), spacing: 12) {
-            ForEach(Array(tirages.enumerated()), id: \.offset) { _, t in
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 14), count: petit ? 2 : 1), spacing: 14) {
+            // Au-delà de quatre, ils ne se verraient plus.
+            ForEach(Array(tirages.prefix(4).enumerated()), id: \.offset) { _, t in
                 Image(uiImage: t.image).resizable().scaledToFit()
-                    .overlay {
-                        GeometryReader { g in
-                            ForEach(Array((nets ? t.mots : []).enumerated()), id: \.offset) { _, m in
-                                RoundedRectangle(cornerRadius: 3).fill(Color.surligne)
-                                    .frame(width: m.width * g.size.width + 6, height: m.height * g.size.height + 3)
-                                    .offset(x: m.minX * g.size.width - 3, y: m.minY * g.size.height - 1.5)
-                            }
-                        }
-                        // Le surligneur teinte le papier sans cacher l'encre.
-                        .blendMode(.multiply)
-                    }
+                    .overlay { MotsLus(mots: t.mots, allumes: nets ? t.mots.count : 0) }
                     .clipShape(.rect(cornerRadius: 3))
                     .shadow(color: .black.opacity(0.42), radius: 16, y: 12)
-                    .frame(maxWidth: petit ? 120 : 220, maxHeight: petit ? 124 : 250)
-                    .padding(petit ? 8 : 18)
-                    .overlay { Coins(long: petit ? 24 : 38, rayon: petit ? 11 : 17).stroke(nets ? Color.menthe : .jaune, style: StrokeStyle(lineWidth: petit ? 4 : 5, lineCap: .round)) }
+                    .frame(maxHeight: petit ? (cadre.height - 14) / 2 : cadre.height)
             }
         }
-        .fixedSize(horizontal: true, vertical: false)
-        .padding(.top, 24)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .frame(width: cadre.width, height: cadre.height)
+        .position(x: cadre.midX, y: cadre.midY)
         .accessibilityHidden(true)
+    }
+}
+
+/// Les mots compris, allumés sur la photo du papier.
+struct MotsLus: View {
+    let mots: [CGRect]
+    /// Combien le sont déjà.
+    let allumes: Int
+
+    var body: some View {
+        GeometryReader { g in
+            ForEach(Array(mots.enumerated()), id: \.offset) { i, m in
+                RoundedRectangle(cornerRadius: 5).fill(Color(0x40E2BA).opacity(0.3))
+                    .overlay { RoundedRectangle(cornerRadius: 5).strokeBorder(Color(0x14BE96).opacity(0.85), lineWidth: 2) }
+                    .frame(width: m.width * g.size.width + 10, height: m.height * g.size.height + 6)
+                    .scaleEffect(x: i < allumes ? 1 : 0.3, anchor: .leading)
+                    .opacity(i < allumes ? 1 : 0)
+                    .offset(x: m.minX * g.size.width - 5, y: m.minY * g.size.height - 3)
+            }
+        }
     }
 }

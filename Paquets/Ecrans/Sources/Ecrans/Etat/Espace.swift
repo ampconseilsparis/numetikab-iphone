@@ -48,6 +48,8 @@ public final class Espace {
     var chemins: [Pochette: [Page]] = [:]
     /// Le paiement déplié dans la pochette Achats.
     var ligne: Paiement.ID?
+    /// Achats montre toutes les factures du mois, pas seulement celles qui manquent.
+    var toutes = false
     var panneau: Panneau?
     var lampe: Lampe?
     var prise = Prise(but: .papier(nil))
@@ -319,6 +321,7 @@ public final class Espace {
                 force = nil
                 champ = nil
                 ligne = nil
+                toutes = false
                 dos = nil
                 refermerGestes()
             }
@@ -447,6 +450,7 @@ public final class Espace {
         vue = .photo
         chemins = [:]
         ligne = nil
+        toutes = false
         panneau = nil
         lampe = nil
         partance = nil

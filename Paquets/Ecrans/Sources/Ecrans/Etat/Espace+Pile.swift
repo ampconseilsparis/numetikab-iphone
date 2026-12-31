@@ -56,7 +56,7 @@ extension Espace {
     // MARK: Prendre
 
     /// La photo est prise, et l'appareil est déjà prêt pour la suivante. Il ne s'arrête jamais pour lire.
-    func empiler() async {
+    func empiler(seule: Bool = false) async {
         let id = prise.id, pris = sujet, reprise = prise.refaire > 0
         let suite = laSuite, choisie = prise.suite != nil || !peutSuivre || !peutChanger
         prise.sujet = pris
@@ -70,7 +70,7 @@ extension Espace {
             dire(Paroles.refuse(.illisible))
             return apresDeclic()
         }
-        let photo = Prise.Photo(apercu: instantane.apercu, suite: suite, choisie: choisie, reprise: reprise)
+        let photo = Prise.Photo(apercu: instantane.apercu, suite: suite, choisie: choisie, reprise: reprise, seule: seule)
         withAnimation(mouvement(.glisse)) {
             prise.pile.append(photo)
             prise.suite = nil
@@ -103,6 +103,9 @@ extension Espace {
             if nets.count == 1, dejaLa(nets[0], sauf: photo) {
                 retirer(i)
                 dire(Paroles.dejaRecue)
+            } else if nets.count == 1, passant(prise.pile[i], nets[0].lecture) {
+                retirer(i)
+                dire(Paroles.pasUnPapier, pendant: 4.2)
             } else if let premier = nets.first {
                 prise.pile[i].cliches = nets
                 prise.pile[i].apercu = premier
@@ -126,6 +129,12 @@ extension Espace {
     private func rejoindre(_ lue: Lecture) {
         guard let p = partance, let avant = p.photos.last?.cliches.last?.lecture, lue.suit(avant), retenir(p) else { return }
         rendre(p, suite: true)
+    }
+
+    /// Un livre, une lettre posée sur la table : l'appareil l'a pris tout seul, et rien ne dit que c'est un achat. S'il appuie, il part.
+    private func passant(_ photo: Prise.Photo, _ lue: Lecture) -> Bool {
+        guard photo.seule, !photo.suite, case .papier = prise.but, documentVise(prise.but) == nil else { return false }
+        return !lue.reconnue
     }
 
     /// La même page, une seconde fois : il a appuyé deux fois, ou remis le même papier.

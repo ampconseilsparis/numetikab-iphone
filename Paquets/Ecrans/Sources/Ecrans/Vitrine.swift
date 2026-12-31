@@ -6,22 +6,21 @@ import SwiftUI
 /// Un écran précis, sans rien qui bouge : GitHub le photographie à chaque envoi.
 public enum Vitrine: String, CaseIterable, Sendable {
     case mail, code, codeFaux, acces
-    case envoyer, dejaLa, dejaSans, sansVous, fini
-    case fournisseur, sans, sansForce, retrouvee
-    case releve, releveLu, mauvaisMois, caisse, caisseLue, unSoir, sansTicketZ, ouTrouver
-    case demandes, demande, demandeSans, demandePage, demandeLue, demandeRecue, redemandee
-    case photo, photoSeule, lue, pages, reunies, rafale, enMain, lus, trajet
-    case doute, inconnu, garde, deja, coupe, refuse
-    case autrement, rappel, rappelBloque
+    case photo, photoVide, photoBouton, photoSeule, lit, litFichier, lue, page, floue
+    case pastille, rangee, pasDansLaListe, dejaRecue, garde
+    case promis, promisPhoto, toutEstLa, fini
+    case carteReleve, carteTicketZ, carteFactures, carteFacture, carteDocument, carteQuestion, carteLettre, carteHeures, carteAnnee
+    case dosLesquelles, dosPourquoi, dosMotif
+    case ticketCarte, ticketForce, doute, mauvaisMois, unSoir, refuse, coupe
+    case releves, relevesRecus, sansTicketZ, ouTrouver
+    case achats, achatsToutes, ligne, ligneArrivee, ligneSans, sans, sansForce, retrouvee, sansVous, papier
+    case documents, demandes, demandePhoto, demandePage, demandeSans, demandeRecue, rayon, lot, reserve
+    case cabinet, reponse, courrier, equipe, salarie, bulletins, embauche
+    case signature, signatureLue, signer, signee
+    case annee, anneeMail, anneeSans, anneeEnvoye, anneeFichier, fichier, anneeChiffres, anneeDemandee, anneeTicket, anneeBonne, anneeCommence
+    case autrement, rappel, rappelBloque, espace, fermer, fermee
     case partage, partagePlusieurs, partageEnRoute, partageParti, partageSansAcces, partageRefus, partageFerme
-    case annee, anneeMail, anneeSans, anneeEnvoye, anneeFichier, fichier, anneeChiffres, anneeDemandee
-    case ticketCarte, ticketForce, bonne, commence
-    case documents, rayon, courrier, claire, reponse
-    case argent, etSi, etSiManque, votreMois, facture, factureLue, avances
-    case equipe, salarie, bulletins, embauche
-    case lot, signature, signatureLue, signer, signee
-    case espace, fermer, fermee
-    case vide, enAttente, horsLigne, panne, miseAJour
+    case ouverture, rien, enAttente, horsLigne, panne, miseAJour
 
     /// La porte où l'application commence pour cet écran.
     public var porte: Porte {
@@ -34,13 +33,25 @@ public enum Vitrine: String, CaseIterable, Sendable {
         }
     }
 
+    /// La pastille reste sur la photo : c'est elle qu'on montre.
+    private var montrePastille: Bool { [.pastille, .rangee, .pasDansLaListe, .dejaRecue, .garde, .ligneArrivee].contains(self) }
+
     /// Fait les mêmes gestes que le client, jusqu'à l'écran demandé.
     public func montrer(_ e: Espace, _ a: AppareilExemple) async {
+        guard self != .ouverture else { return }
+        // Un papier part tout de suite. Pour la pastille, il reste rattrapable.
+        e.delai = self == .pastille ? 600 : 0
+        if [.photoVide, .photoSeule].contains(self) { a.seul = true }
         if porte == .ouverte || porte == .confirmer { await e.charger() }
-        let geste = { (g: Geste.Genre) in e.bilan?.gestes.first { $0.genre == g } }
+        await preparer(e, a)
+        if self != .retrouvee { e.mot = nil }
+        e.envol = nil
+        if !montrePastille { e.partance = nil }
+    }
 
+    private func preparer(_ e: Espace, _ a: AppareilExemple) async {
         switch self {
-        case .acces, .envoyer, .miseAJour, .partage, .partagePlusieurs, .partageEnRoute, .partageParti, .partageSansAcces, .partageRefus, .partageFerme: break
+        case .acces, .miseAJour, .ouverture, .partage, .partagePlusieurs, .partageEnRoute, .partageParti, .partageSansAcces, .partageRefus, .partageFerme: break
         case .mail: e.mail = "nadia@exemple.fr"
         case .code, .codeFaux:
             e.mail = "nadia@exemple.fr"
@@ -49,175 +60,193 @@ public enum Vitrine: String, CaseIterable, Sendable {
             if self == .codeFaux { await e.essayerCode() }
         case .fermee: e.fermePar = Exemple.cabinet
 
-        case .dejaLa: e.ouvrir(.dejaLa)
-        case .dejaSans:
-            // Deux papiers qu'il a dit ne pas avoir.
-            for (f, motif) in zip(e.mois?.achats ?? [], [Motif.perdue, .personnelle]) {
-                if let p = f.manquants.first { e.repondre(.explique(paiement: p.id, motif: motif)) }
+        // L'appareil photo
+        case .photo, .photoSeule: await viser(e, .papier(nil))
+        case .photoVide, .photoBouton:
+            e.photographier(.papier(nil))
+            e.taches[.viseur]?.cancel()
+            await calme(e, combien: 10)
+            e.compter(false)
+            e.prise.etape = .vise
+            e.prise.vus = 0
+        case .lit:
+            // Prise, et la lecture n'est pas finie.
+            await viser(e, .papier(nil))
+            if let c = await a.prendre(e.sujet).first { e.prise.pile = [Prise.Photo(apercu: c)] }
+        case .litFichier:
+            e.photographier(.papier(nil))
+            e.prise.origine = .fichier
+            e.lire(1)
+        case .lue:
+            await viser(e, .papier(nil))
+            _ = await a.prendre(e.sujet)
+            e.prise.sujet = e.sujet
+            e.prise.etape = .lit
+        case .page:
+            // Elle dit « Page 1 sur 3 » : le robot demande la suite.
+            await viser(e, .papier("froid-1"))
+            await declencher(e)
+        case .floue:
+            a.flou = true
+            await viser(e, .papier(nil))
+            await declencher(e)
+        case .pastille, .rangee: await prendre(e, .papier(nil))
+        case .pasDansLaListe, .dejaRecue:
+            await viser(e, .papier(nil))
+            e.partance = Partance(cliches: [Cliche(lecture: a.pile.factureRetrouvee)], deja: self == .dejaRecue, inconnu: self == .pasDansLaListe)
+        case .garde, .enAttente:
+            e.reseau = false
+            for _ in 0..<(self == .garde ? 1 : 2) { await prendre(e, .papier(nil)) }
+        case .horsLigne:
+            e.reseau = false
+            await viser(e, .papier(nil))
+        case .panne:
+            e.etat = .panne
+            await viser(e, .papier(nil))
+        case .rien:
+            e.base = Manque()
+            e.baseGestion = nil
+            e.recalculer()
+            e.papiers = []
+            await viser(e, .papier(nil))
+
+        // Les cartes
+        case .carteReleve: carte(e) { chez($0)?.nature == .releve }
+        case .carteTicketZ: carte(e) { chez($0)?.nature == .ticketZ }
+        case .carteFactures: carte(e, plusieurs)
+        case .carteFacture: carte(e) { c in chez(c).map { $0.nature.estAchat && $0.paiements.count == 1 } ?? false }
+        case .carteDocument:
+            demander(e, a)
+            carte(e) { chez($0)?.nature == .document }
+        case .carteQuestion: carte(e) { $0.id.hasPrefix("question-") }
+        case .carteLettre: carte(e) { $0.id.hasPrefix("lettre-") }
+        case .carteHeures: carte(e) { $0.id.hasPrefix("heures-") }
+        case .carteAnnee: carte(e) { $0.id.hasPrefix("annee-") }
+        case .promis, .promisPhoto:
+            carte(e, plusieurs)
+            if let c = e.jeu.first { e.jeLai(c) }
+            if self == .promisPhoto {
+                e.aller(.photo)
+                await calme(e)
             }
-            e.ouvrir(.dejaLa)
-        case .sansVous: e.ouvrir(.sansVous)
-        case .fini: await toutEnvoyer(e)
-        case .fournisseur: if let f = e.mois?.fournisseurs.first { e.ouvrir(.fournisseur(f.id)) }
-        case .releve, .releveLu, .mauvaisMois, .ouTrouver:
-            guard let f = e.mois?.duMois.first(where: { $0.nature == .releve }), let p = f.manquants.first else { return }
-            e.ouvrir(.fournisseur(f.id))
-            if self == .ouTrouver { await e.montrerOu(p.jour, f) }
-            if self == .mauvaisMois { a.erreur = .autreMois }
-            if self == .releveLu || self == .mauvaisMois { await choisir(e, .papier(p.id)) }
-        case .caisse, .caisseLue, .unSoir, .sansTicketZ:
-            guard let f = e.mois?.duMois.first(where: { $0.nature == .ticketZ }), let p = f.manquants.first else { return }
-            e.ouvrir(.fournisseur(f.id))
-            if self == .unSoir { a.erreur = .unSoir }
-            if self == .caisseLue || self == .unSoir { await prendre(e, .papier(p.id)) }
-            guard self == .sansTicketZ else { break }
-            e.montrer(.sansPapier(p.id))
-            try? await Task.sleep(for: .milliseconds(80))
-            e.motif = .sansTicketZ
-        case .sans, .sansForce, .retrouvee:
-            guard let f = e.mois?.fournisseurs.first, let p = f.manquants.first else { return }
-            e.ouvrir(.fournisseur(f.id))
-            if self == .retrouvee { return await e.expliquer(p.id, .dejaEnvoyee) }
-            e.montrer(.sansPapier(p.id))
-            guard self == .sansForce else { break }
+        case .dosLesquelles, .dosPourquoi, .dosMotif:
+            carte(e, plusieurs)
+            guard let c = e.jeu.first, let p = c.paiement else { return }
+            e.jeNeLaiPas(c)
+            guard self != .dosLesquelles else { break }
+            e.demanderPourquoi(p.id)
+            guard self == .dosMotif else { break }
             // Le client voit d'abord les réponses, puis il en touche une.
             try? await Task.sleep(for: .milliseconds(80))
             e.motif = .sansFacture
-
-        case .demandes, .demande, .demandeSans, .demandePage, .demandeLue, .demandeRecue, .redemandee:
-            // Le cabinet demande deux documents, en plus des papiers du mois.
-            e.base.mois?.fournisseurs += a.pile.demandes
-            e.base.mois?.attendus += a.pile.demandes.count
+        case .toutEstLa: await toutEnvoyer(e)
+        case .fini:
+            await toutEnvoyer(e)
+            // Ni lettre, ni heures, ni bilan : plus une seule carte.
+            e.base.bilan = nil
+            e.baseGestion = nil
             e.recalculer()
-            guard self != .demandes, let f = self == .redemandee ? e.mois?.documents.last : e.mois?.documents.first, let p = f.manquants.first else { break }
-            e.ouvrir(.fournisseur(f.id))
-            if self == .demandePage {
-                await viser(e, .papier(p.id))
-                await declencher(e, 1)
-            }
-            if self == .demandeLue || self == .demandeRecue { await prendre(e, .papier(p.id)) }
-            if self == .demandeRecue { e.eteindre() }
-            guard self == .demandeSans else { break }
-            e.montrer(.sansPapier(p.id))
-            try? await Task.sleep(for: .milliseconds(80))
-            e.motif = .sansFacture
 
-        case .photo: await viser(e, .papier(nil))
-        case .photoSeule:
-            a.seul = true
+        // Ce que l'appareil demande
+        case .ticketCarte, .ticketForce:
             await viser(e, .papier(nil))
-        case .lue: await prendre(e, .papier(nil))
-        case .pages, .reunies:
-            // La première dit « Page 1 sur 3 », et le robot demande la suite.
-            await viser(e, .papier("froid-1"))
-            await declencher(e, self == .pages ? 1 : 3)
-            guard self == .reunies else { break }
-            e.prise.etape = .lit
-        case .rafale, .enMain, .lus:
-            // Trois factures d'une page, puis une de trois pages.
+            await e.recevoir([Cliche(lecture: a.pile.ticketCarte)])
+            if self == .ticketForce { e.avertir(a.pile.ticketCarte) }
+        case .doute:
             await viser(e, .papier(nil))
-            await declencher(e, self == .rafale ? 4 : 6)
-            if self == .enMain { e.tenirPile() }
-            if self == .lus { await e.terminer() }
-        case .trajet: if let p = e.papiers.first(where: { $0.montant != nil }) { e.eclairer(.papier(p.id)) }
-        case .doute, .inconnu:
-            await viser(e, .papier(nil))
-            guard let f = e.mois?.fournisseurs.first, let p = f.paiements.first else { return }
+            guard let f = e.mois?.fournisseurs.first(where: { $0.nature.estAchat && $0.paiements.count > 1 }), let p = f.paiements.first else { return }
             let l = Lecture(nature: .facture, fournisseur: f.nom, jour: p.jour, montant: p.montant)
-            _ = await a.prendre(e.sujet)
-            e.prise.etape = self == .inconnu ? .inconnu(l) : .doute(l, f.paiements.prefix(2).map(\.id))
-        case .garde:
-            e.reseau = false
-            await prendre(e, .papier(nil))
-        case .deja:
-            await viser(e, .papier(nil))
-            _ = await a.prendre(e.sujet)
-            e.prise.etape = .deja
-        case .coupe:
-            a.coupe = true
-            await viser(e, .papier(nil))
+            e.enMain = Cliche(lecture: l)
+            e.passer(.doute(l, f.paiements.prefix(2).map(\.id)))
+        case .mauvaisMois:
+            guard let p = premier(e, .releve) else { return }
+            a.erreur = .autreMois
+            e.toucher(.releves)
+            await choisir(e, .papier(p.id))
+        case .unSoir:
+            guard let p = premier(e, .ticketZ) else { return }
+            a.erreur = .unSoir
+            await prendre(e, .papier(p.id))
         case .refuse:
             a.flou = true
             await choisir(e, .papier(nil))
-        case .autrement: e.montrer(.autrement(.papier(nil)))
-        case .rappel, .rappelBloque:
-            if self == .rappelBloque { e.permis = false }
-            e.montrer(.rappel)
+        case .coupe:
+            a.coupe = true
+            await viser(e, .papier(nil))
 
-        case .annee: e.ouvrir(.annee)
-        case .anneeMail, .anneeSans, .anneeEnvoye:
-            guard let g = geste(.mail) else { return }
-            e.ouvrir(.annee)
-            e.ouvrir(.geste(g.id))
-            if self == .anneeSans { await e.passerOutre(g) }
-            if self == .anneeEnvoye { e.noter(g, .demande) }
-        case .ticketCarte, .ticketForce, .bonne, .commence:
-            // Une seule facture à retrouver, ou dix-sept.
-            guard let g = e.bilan?.gestes.first(where: { $0.id == (self == .commence ? "primeurs" : "froid") }) else { return }
-            e.ouvrir(.annee)
-            e.ouvrir(.geste(g.id))
-            await prendre(e, .geste(g.id))
-            if self == .ticketForce, case .carte(let l, _) = e.prise.etape { e.avertir(l) }
-            if self == .bonne {
-                e.reprendrePhoto()
-                await net(e)
-                await jusquAuBout(e)
+        // Relevés
+        case .releves: e.toucher(.releves)
+        case .relevesRecus:
+            e.toucher(.releves)
+            for n in [Nature.releve, .ticketZ] {
+                if let p = premier(e, n) { await prendre(e, .papier(p.id)) }
             }
-        case .anneeFichier, .fichier:
-            guard let g = geste(.fichier) else { return }
-            e.ouvrir(.annee)
-            e.ouvrir(.geste(g.id))
-            if self == .fichier { await e.lireFichier(g, [Cliche(lecture: Lecture(nature: .facture, fournisseur: g.nom), origine: .fichier)]) }
-        case .anneeChiffres:
-            guard let g = geste(.chiffres) else { return }
-            e.ouvrir(.annee)
-            e.ouvrir(.geste(g.id))
-            e.stock = Montant(euros: 2340)
-        case .anneeDemandee:
-            e.ouvrir(.annee)
-            // Un geste reçu, c'est le cabinet qui le dit.
-            for g in e.bilan?.gestes ?? [] where g.genre != .mail { e.base.bilan?.noter(.recu, pour: g.id) }
-            for g in e.bilan?.gestes ?? [] where g.genre == .mail { e.noter(g, .demande) }
+        case .sansTicketZ:
+            guard let p = premier(e, .ticketZ) else { return }
+            e.toucher(.releves)
+            await pourquoi(e, p, .sansTicketZ)
+        case .ouTrouver:
+            guard let f = e.mois?.fournisseurs.first(where: { $0.nature == .releve }) else { return }
+            e.toucher(.releves)
+            await e.montrerOu(f.paiements.first?.jour, f)
 
-        case .documents: e.onglet = .documents
+        // Achats
+        case .achats, .achatsToutes:
+            e.toucher(.achats)
+            e.toutes = self == .achatsToutes
+        case .ligne, .ligneArrivee, .ligneSans, .sans, .sansForce, .retrouvee:
+            guard let la = e.achats.last(where: \.aEnvoyer), let (_, p) = e.fournisseur(de: la.id) else { return }
+            e.toucher(.achats)
+            e.ligne = p.id
+            switch self {
+            case .ligneArrivee: await prendre(e, .papier(p.id))
+            case .ligneSans: e.repondre(.explique(paiement: p.id, motif: .personnelle))
+            case .sans: e.montrer(.sansPapier(p.id))
+            case .sansForce: await pourquoi(e, p, .sansFacture)
+            case .retrouvee: await e.expliquer(p.id, .dejaEnvoyee)
+            default: break
+            }
+        case .sansVous:
+            e.toucher(.achats)
+            e.ouvrir(.sansVous)
+        case .papier:
+            e.toucher(.achats)
+            if let p = e.papiers.first(where: { $0.montant != nil }) { e.eclairer(.papier(p.id)) }
+
+        // Documents
+        case .documents: e.toucher(.documents)
+        case .demandes, .demandePhoto, .demandePage, .demandeSans, .demandeRecue:
+            demander(e, a)
+            e.toucher(.documents)
+            guard let p = premier(e, .document) else { return }
+            switch self {
+            case .demandePhoto: await viser(e, .papier(p.id))
+            case .demandePage, .demandeRecue:
+                await viser(e, .papier(p.id))
+                await declencher(e)
+                if self == .demandeRecue { await finir(e) }
+            case .demandeSans: await pourquoi(e, p, .sansFacture)
+            default: break
+            }
         case .rayon:
-            e.onglet = .documents
+            e.toucher(.documents)
             if let r = e.documents.rayons.first { e.ouvrir(.rayon(r.id)) }
-        case .courrier:
-            e.onglet = .documents
-            await prendre(e, .courrier)
-        case .claire: e.onglet = .questions
-        case .reponse:
-            e.onglet = .questions
-            if let idee = e.idees.first { await e.demander(idee) }
-            if let c = try? await e.source.conversation() { e.recevoir(c) }
-
-        case .argent: e.onglet = .argent
-        case .etSi, .etSiManque:
-            e.onglet = .argent
-            e.envisager(self == .etSi ? .verser : .acheter)
-        case .votreMois, .avances:
-            e.onglet = .argent
-            e.ouvrir(self == .avances ? .avances : .votreMois)
-        case .facture, .factureLue:
-            e.onglet = .argent
-            e.ouvrir(.facture)
-            e.facture.client = e.argent?.clients.last?.id
-            e.facture.objet = e.argent?.aEncaisser.first?.objet ?? ""
-            e.facture.montant = Montant(euros: 330)
-            if self == .factureLue { e.eclairer(.facture) }
-        case .equipe: e.onglet = .equipe
-        case .salarie:
-            e.onglet = .equipe
-            if let s = e.equipe?.salaries.first(where: { !$0.absences.isEmpty }) { e.ouvrir(.salarie(s.id)) }
-        case .bulletins, .embauche:
-            e.onglet = .equipe
-            e.ouvrir(self == .bulletins ? .bulletins : .embauche)
         case .lot:
-            e.onglet = .documents
+            e.toucher(.documents)
             if let l = e.gestion?.lots.first { e.ouvrir(.lot(l.id)) }
+        case .reserve:
+            // Cette personne envoie les papiers, et ne voit rien d'autre.
+            e.societe?.droits = .factures
+            e.recalculer()
+            e.toucher(.documents)
+        case .bulletins:
+            e.toucher(.documents)
+            e.ouvrir(.bulletins)
+        case .courrier:
+            e.toucher(.documents)
+            await prendre(e, .courrier)
         case .signature, .signatureLue, .signer, .signee:
-            e.onglet = .documents
+            e.toucher(.documents)
             guard let s = e.aSigner.first else { return }
             e.eclairer(.signature(s.id))
             guard self != .signature else { break }
@@ -231,20 +260,53 @@ public enum Vitrine: String, CaseIterable, Sendable {
             }]
             if self == .signee { e.signer(s) }
 
-        case .espace: e.montrer(.espace)
-        case .fermer: e.montrer(.fermerAcces)
-        case .vide:
-            e.base = Manque()
-            e.recalculer()
-            e.papiers = []
-        case .enAttente:
-            e.reseau = false
-            for _ in 0..<2 { await prendre(e, .papier(nil)) }
-            e.eteindre()
-        case .horsLigne: e.reseau = false
-        case .panne: e.etat = .panne
+        // Cabinet
+        case .cabinet: e.toucher(.cabinet)
+        case .reponse:
+            e.toucher(.cabinet)
+            if let idee = e.idees.first { await e.demander(idee) }
+            if let c = try? await e.source.conversation() { e.recevoir(c) }
+        case .equipe, .salarie, .embauche:
+            e.toucher(.cabinet)
+            e.ouvrir(.equipe)
+            if self == .embauche { e.ouvrir(.embauche) }
+            if self == .salarie, let s = e.equipe?.salaries.first(where: { !$0.absences.isEmpty }) { e.ouvrir(.salarie(s.id)) }
+        case .espace, .fermer:
+            e.toucher(.cabinet)
+            e.montrer(self == .espace ? .espace : .fermerAcces)
+        case .autrement: e.montrer(.autrement(.papier(nil)))
+        case .rappel, .rappelBloque:
+            if self == .rappelBloque { e.permis = false }
+            e.montrer(.rappel)
+
+        // L'année
+        case .annee: e.ouvrir(.annee, dans: .achats)
+        case .anneeMail, .anneeSans, .anneeEnvoye:
+            guard let g = geste(e, .mail) else { return }
+            if self == .anneeSans { await e.passerOutre(g) }
+            if self == .anneeEnvoye { e.noter(g, .demande) }
+        case .anneeTicket, .anneeBonne, .anneeCommence:
+            // Une seule facture à retrouver, ou dix-sept.
+            guard let g = e.geste(self == .anneeCommence ? "primeurs" : "froid") else { return }
+            e.ouvrir(.annee, dans: .achats)
+            e.ouvrir(.geste(g.id))
+            await prendre(e, .geste(g.id))
+            guard self == .anneeBonne else { break }
+            // D'abord le ticket de carte, puis la vraie facture.
+            e.reprendrePhoto()
+            await calme(e)
+            await declencher(e)
+        case .anneeFichier, .fichier:
+            guard let g = geste(e, .fichier) else { return }
+            if self == .fichier { await e.lireFichier(g, [Cliche(lecture: Lecture(nature: .facture, fournisseur: g.nom), origine: .fichier)]) }
+        case .anneeChiffres:
+            if geste(e, .chiffres) != nil { e.stock = Montant(euros: 2340) }
+        case .anneeDemandee:
+            e.ouvrir(.annee, dans: .achats)
+            // Un geste reçu, c'est le cabinet qui le dit.
+            for g in e.bilan?.gestes ?? [] where g.genre != .mail { e.base.bilan?.noter(.recu, pour: g.id) }
+            for g in e.bilan?.gestes ?? [] where g.genre == .mail { e.noter(g, .demande) }
         }
-        if self != .retrouvee { e.mot = nil }
     }
 
     /// La petite fenêtre de « Partager », avec ce qu'une autre application vient de lui donner.
@@ -269,52 +331,92 @@ public enum Vitrine: String, CaseIterable, Sendable {
         }
     }
 
+    // MARK: Les gestes du client
+
     private func viser(_ e: Espace, _ but: Prise.But) async {
         e.photographier(but)
-        await net(e)
+        await calme(e)
     }
 
+    private func declencher(_ e: Espace) async {
+        await e.declencher()
+        await calme(e)
+    }
+
+    /// Toutes les pages d'un papier, jusqu'à ce qu'il parte ou pose une question.
     private func prendre(_ e: Espace, _ but: Prise.But) async {
         await viser(e, but)
-        await jusquAuBout(e)
-    }
-
-    private func declencher(_ e: Espace, _ fois: Int) async {
-        for _ in 0..<fois {
-            await e.declencher()
-            await net(e)
-        }
-    }
-
-    /// Toutes les pages d'un papier, puis « Envoyer ».
-    private func jusquAuBout(_ e: Espace) async {
         for _ in 0..<5 {
-            await declencher(e, 1)
-            if !e.prise.ouverte || !e.reste.attend { break }
+            await declencher(e)
+            if !e.attendSuite { return }
         }
-        if e.prise.ouverte { await e.terminer() }
-        for _ in 0..<200 where e.prise.etape == .lit { try? await Task.sleep(for: .milliseconds(10)) }
+        await finir(e)
+    }
+
+    /// « C'est tout »
+    private func finir(_ e: Espace) async {
+        e.terminer()
+        await calme(e)
     }
 
     private func choisir(_ e: Espace, _ but: Prise.But) async {
         e.choisir(.fichiers, pour: but)
-        let encours: [Prise.Etape] = [.vise, .lit]
-        for _ in 0..<200 where encours.contains(e.prise.etape) { try? await Task.sleep(for: .milliseconds(10)) }
+        await calme(e)
     }
 
-    /// Attend que le papier soit net.
-    private func net(_ e: Espace) async {
-        for _ in 0..<200 where e.prise.etape == .vise || !e.lectures.isEmpty { try? await Task.sleep(for: .milliseconds(10)) }
+    /// Attend que plus rien ne se lise ni ne se range, et que l'appareil voie de nouveau quelque chose.
+    private func calme(_ e: Espace, combien: Int = 300) async {
+        for _ in 0..<combien {
+            let etape = e.prise.etape
+            let lit = !e.lectures.isEmpty || e.trie || etape == .lit || etape == .prend
+            let range = e.prise.retient && !e.attendSuite && !etape.demande
+            if !lit, !range, !e.regarde || etape != .vise { return }
+            try? await Task.sleep(for: .milliseconds(10))
+        }
     }
 
-    /// Le mois est complet : tout est arrivé, et la question a sa réponse.
+    /// Cette carte devant, les autres derrière.
+    private func carte(_ e: Espace, _ devant: (AFaire) -> Bool) {
+        e.remis = e.jeu.filter { !devant($0) }.map(\.id)
+        e.aller(.cartes)
+    }
+
+    private func chez(_ c: AFaire) -> Fournisseur? { if case .papiers(let f) = c.quoi { f } else { nil } }
+    private func plusieurs(_ c: AFaire) -> Bool { chez(c).map { $0.nature.estAchat && $0.paiements.count > 1 } ?? false }
+
+    /// Le papier qui manque, de cette nature.
+    private func premier(_ e: Espace, _ n: Nature) -> Paiement? { e.mois?.fournisseurs.first { $0.nature == n }?.manquants.first }
+
+    /// Ouvre ce geste de l'année.
+    private func geste(_ e: Espace, _ genre: Geste.Genre) -> Geste? {
+        guard let g = e.bilan?.gestes.first(where: { $0.genre == genre }) else { return nil }
+        e.ouvrir(.annee, dans: .achats)
+        e.ouvrir(.geste(g.id))
+        return g
+    }
+
+    /// Le panneau « Je ne l'ai pas », avec la réponse qu'il touche.
+    private func pourquoi(_ e: Espace, _ p: Paiement, _ motif: Motif) async {
+        e.montrer(.sansPapier(p.id))
+        try? await Task.sleep(for: .milliseconds(80))
+        e.motif = motif
+    }
+
+    /// Le cabinet demande deux documents, en plus des papiers du mois.
+    private func demander(_ e: Espace, _ a: AppareilExemple) {
+        e.base.mois?.fournisseurs += a.pile.demandes
+        e.base.mois?.attendus += a.pile.demandes.count
+        e.recalculer()
+    }
+
+    /// Tous les papiers du mois sont arrivés, et la question a sa réponse.
     private func toutEnvoyer(_ e: Espace) async {
         for _ in 0..<40 {
             guard let p = e.mois?.aEnvoyer.first?.manquants.first else { break }
             await prendre(e, .papier(p.id))
-            e.eteindre()
         }
         if let q = e.mois?.question { e.repondre(question: q.choix.first) }
+        await calme(e)
     }
 }
 

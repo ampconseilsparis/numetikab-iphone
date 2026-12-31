@@ -1,4 +1,5 @@
 import Noyau
+import Robot
 import SwiftUI
 
 /// Un panneau blanc posé en bas de l'écran. Il se tire vers le bas pour se fermer.
@@ -14,6 +15,7 @@ struct PanneauBas<Contenu: View, Boutons: View>: View {
     @State private var ou = ScrollPosition()
     /// Sa réponse à l'ouverture du panneau.
     @State private var premier: AnyHashable?
+    @Environment(\.pose) private var immobile
 
     var body: some View {
         VStack(spacing: 0) {
@@ -44,7 +46,7 @@ struct PanneauBas<Contenu: View, Boutons: View>: View {
         .accessibilityAddTraits(fermer == nil ? [] : .isModal)
         .accessibilityAction(.escape) { fermer?() }
         .onAppear { premier = choix }
-        .onChange(of: choix) { withAnimation(.glisse) { ou.scrollTo(edge: .bottom) } }
+        .onChange(of: choix) { withAnimation(immobile ? nil : Animation.glisse) { ou.scrollTo(edge: .bottom) } }
         // Il monte d'un seul bloc, son texte avec lui.
         .geometryGroup()
     }
@@ -65,7 +67,7 @@ struct PanneauBas<Contenu: View, Boutons: View>: View {
             .onChanged { tire = max(0, $0.translation.height) }
             .onEnded { g in
                 if g.predictedEndTranslation.height > 160 { fermer?() }
-                withAnimation(.bref) { tire = 0 }
+                withAnimation(immobile ? nil : Animation.bref) { tire = 0 }
             }
     }
 }
@@ -125,7 +127,7 @@ struct CoteACote<Boutons: View>: View {
 
 /// Le bas d'une page : les boutons restent sous le pouce, la liste s'efface derrière eux.
 extension View {
-    /// Une page sans bouton : elle s'efface avant la barre des rubriques.
+    /// Une page sans bouton : elle s'efface en bas.
     func basLibre() -> some View { bas { Color.clear.frame(height: 0) } }
 
     func bas(@ViewBuilder _ boutons: () -> some View) -> some View {

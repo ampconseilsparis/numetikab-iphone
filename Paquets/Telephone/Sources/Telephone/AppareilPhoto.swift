@@ -15,6 +15,8 @@ public final class AppareilPhoto: Appareil {
     private var pris: [Tirage] = []
     /// L'appareil a servi. Un tableau ou une archive, choisi dans Fichiers, n'a pas d'image à montrer.
     private var vise = false
+    /// Il montre ce qu'il voit. Éteint, l'accueil garde sa table.
+    fileprivate var allume = false
     /// Les photos d'une pile se lisent une par une : la suivante attend celle-ci.
     @ObservationIgnored private var derniere: Task<[Cliche], Never>?
 
@@ -27,10 +29,16 @@ public final class AppareilPhoto: Appareil {
         vus = []
         vise = true
         guard await AVCaptureDevice.requestAccess(for: .video) else { return false }
-        return await chambre.ouvrir()
+        let ouverte = await chambre.ouvrir()
+        withAnimation(.easeOut(duration: 0.3)) { allume = ouverte }
+        return ouverte
     }
 
-    public func fermer() { Task { await chambre.fermer() } }
+    public func fermer() {
+        allume = false
+        vus = []
+        Task { await chambre.fermer() }
+    }
 
     public func voir(_ sujet: Sujet) -> AsyncStream<Int> {
         let images = chambre.regarder(plusieurs: sujet.coteACote)
@@ -88,21 +96,21 @@ public final class AppareilPhoto: Appareil {
     }
 
     private static func cliche(_ t: Tire, _ origine: Papier.Origine) -> Cliche {
-        Cliche(fichier: t.fichier, lecture: t.lecture, lignes: t.lignes, origine: origine, pages: t.pages, refus: t.refus)
+        Cliche(fichier: t.fichier, lecture: t.lecture, lignes: t.lignes, origine: origine, pages: t.pages, refus: t.refus, mots: t.mots)
     }
 
-    public func image(_ sujet: Sujet, _ lumiere: Lumiere, bas: CGFloat) -> AnyView {
-        if !pris.isEmpty { return AnyView(TiragesVue(pris, nets: lumiere != .refus)) }
-        return vise ? AnyView(Viseur(appareil: self, lumiere: lumiere, bas: bas)) : AnyView(Color.clear)
+    public func image(_ sujet: Sujet, _ lumiere: Lumiere, cadre: CGRect) -> AnyView {
+        if !pris.isEmpty { return AnyView(TiragesVue(pris, nets: lumiere != .refus, cadre: cadre)) }
+        return vise ? AnyView(Viseur(appareil: self, lumiere: lumiere)) : AnyView(Color.clear)
     }
 }
 
 // MARK: Ce qui se voit
 
+/// Tout l'écran, jusque sous la barre d'état.
 private struct Viseur: View {
     let appareil: AppareilPhoto
     let lumiere: Lumiere
-    let bas: CGFloat
 
     var body: some View {
         GeometryReader { g in
@@ -110,16 +118,13 @@ private struct Viseur: View {
                 Apercu(chambre: appareil.chambre)
                 ForEach(Array(appareil.vus.enumerated()), id: \.offset) { _, q in
                     CoinsSuivis(coins: q.coins.map { Self.placer($0, g.size) })
-                        .stroke(lumiere == .vise ? Color(red: 1, green: 0.89, blue: 0.36) : Color(red: 0.37, green: 0.92, blue: 0.83), style: StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round))
+                        .stroke(lumiere == .vise ? Color(red: 1, green: 0.89, blue: 0.36) : Color(red: 0.49, green: 1, blue: 0.88), style: StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round))
                 }
                 // Le déclic se voit : quand il enchaîne, l'image ne s'arrête pas.
                 Color.white.opacity(lumiere == .eclair ? 0.75 : 0)
             }
         }
-        .clipShape(.rect(cornerRadius: 28))
-        .padding(.horizontal, 14)
-        .padding(.top, 16)
-        .padding(.bottom, bas)
+        .opacity(appareil.allume ? 1 : 0)
     }
 
     /// L'aperçu remplit son cadre et déborde sur les côtés : trois de large pour quatre de haut.

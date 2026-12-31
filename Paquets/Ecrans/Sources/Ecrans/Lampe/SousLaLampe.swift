@@ -8,7 +8,6 @@ struct SousLaLampe: View {
 
     var body: some View {
         switch lampe {
-        case .prise: ScenePhoto(espace: espace)
         case .papier(let id):
             if let p = espace.papier(id) { ScenePapier(espace: espace, papier: p) }
         case .document(let id):
@@ -24,8 +23,6 @@ struct SousLaLampe: View {
         case .courrier(let id):
             if let c = espace.messages.first(where: { $0.id == id })?.courrier { SceneCourrier(espace: espace, courrier: c) }
         case .fichier: SceneFichier(espace: espace)
-        case .facture:
-            if let f = espace.facturePrete { SceneFacture(espace: espace, facture: f) }
         case .signature(let id):
             if let d = espace.signature(id) { SceneSignature(espace: espace, document: d) }
         }

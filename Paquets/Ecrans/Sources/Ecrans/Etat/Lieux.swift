@@ -119,6 +119,8 @@ struct Prise: Hashable {
         var choisie = false
         /// Il en remplace une floue.
         var reprise = false
+        /// L'appareil l'a prise tout seul. Ce qui n'a rien d'un papier de comptes ne part pas.
+        var seule = false
     }
 
     /// Une nouvelle prise remplace la précédente : ce qui arrive pour l'ancienne ne s'affiche plus.

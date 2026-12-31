@@ -2,14 +2,14 @@ import Foundation
 import Noyau
 import SwiftUI
 
-/// « Qui vous demande un papier ? » : la banque, un client, le propriétaire, un salarié. Le bon paquet est déjà fait.
+/// « Un dossier complet » : pour la banque, un client, le propriétaire, un salarié. Le bon paquet est déjà fait.
 struct QuiDemande: View {
     let espace: Espace
     let lots: [Lot]
     @Environment(\.dynamicTypeSize) private var taille
 
     var body: some View {
-        TitreGroupe(Textes.Demandes.qui).padding(.top, 4).padding(.bottom, -5)
+        TitrePoche(texte: Textes.Accueil.dossiers, encre: Pochette.documents.encre).padding(.top, 8)
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 11, alignment: .top), count: taille.isAccessibilitySize ? 1 : 2), spacing: 11) {
             ForEach(lots) { l in
                 Button { espace.ouvrir(.lot(l.id)) } label: {

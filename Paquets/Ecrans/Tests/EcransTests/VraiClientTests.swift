@@ -4,10 +4,11 @@ import Noyau
 import Testing
 import UIKit
 
-/// Chez un vrai client : ses vrais fichiers, son année, son argent. Rien n'est annoncé qui ne soit fait.
+/// Chez un vrai client : ses vrais fichiers, son année, ce qu'il signe. Rien n'est annoncé qui ne soit fait.
 @MainActor @Suite(.timeLimit(.minutes(2)))
 struct VraiClientTests {
     private let source: SourceDEssai
+    private let appareil = AppareilDEssai()
     private let notes = Envois()
     private let dossier = FileManager.default.temporaryDirectory.appending(path: "vrai-" + UUID().uuidString)
 
@@ -21,9 +22,9 @@ struct VraiClientTests {
 
     private func ouvrir(adresse: String = "", droits: String = "tout", _ manque: Manque? = nil) async throws -> Espace {
         let societe = #"{"id": "boulangerie-lune", "nom": "Boulangerie Lune", "adresse_papiers": "\#(adresse)", "droits": "\#(droits)"}"#
-        let annee = try manque ?? Self.lire("annee.json", Manque.self), argent = try Self.lire("argent.json", Gestion.self)
+        let annee = try manque ?? Self.lire("annee.json", Manque.self), gestion = try Self.lire("argent.json", Gestion.self)
         let lune = try Contrat.lire(Societe.self, Data(societe.utf8))
-        await source.accueillir(lune, annee, argent)
+        await source.accueillir(lune, annee, gestion)
         var services = Services.demonstration
         services.ecrire = { [notes] mail in
             notes.mails.append(mail)
@@ -33,7 +34,8 @@ struct VraiClientTests {
             notes.fichiers = fichiers
             notes.contenus = fichiers.compactMap { try? Data(contentsOf: $0) }
         }
-        let e = Espace(source: source, appareil: AppareilDEssai(), services: services, reserve: Reserve(dossier: dossier), porte: .ouverte, horloge: { midi })
+        let e = Espace(source: source, appareil: appareil, services: services, reserve: Reserve(dossier: dossier), porte: .ouverte, horloge: { midi })
+        e.delai = 0
         e.relireReserve()
         await e.charger()
         return e
@@ -47,26 +49,26 @@ struct VraiClientTests {
         UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: 200, height: 280)).pdfData { $0.beginPage() }
     }
 
-    /// Une rubrique illisible garde ce qu'elle montrait, et ses papiers peuvent toujours partir. Un accès fermé, lui, efface tout.
-    @Test func uneRubriqueIllisibleNArreteRien() async throws {
+    /// Des documents illisibles gardent ce qu'ils montraient, et ses papiers peuvent toujours partir. Un accès fermé, lui, efface tout.
+    @Test func ceQuiNeSeLitPasNArreteRien() async throws {
         await source.brouiller(true)
         let e = try await ouvrir()
-        #expect(e.etat == .pret && e.bilan != nil && e.documents == .aucun && e.rubriques == [.factures, .documents, .questions])
+        #expect(e.etat == .pret && e.bilan != nil && e.documents == .aucun && e.gestion == nil)
         await source.brouiller(false)
         await e.charger()
-        let lus = e.documents
-        #expect(e.rubriques.contains(.argent) && !lus.documents.isEmpty && !e.messages.isEmpty)
+        let lus = e.documents, gestion = e.gestion
+        #expect(gestion != nil && !lus.documents.isEmpty && !e.messages.isEmpty)
         await source.brouiller(true)
         await e.charger()
-        #expect(e.etat == .pret && e.documents == lus && e.argent != nil && !e.messages.isEmpty)
+        #expect(e.etat == .pret && e.documents == lus && e.gestion == gestion && !e.messages.isEmpty)
         await source.fermer()
         await e.charger()
-        #expect(e.porte == .fermee && e.documents == .aucun && e.argent == nil)
+        #expect(e.porte == .fermee && e.documents == .aucun && e.gestion == nil && e.bilan == nil && e.jeu.isEmpty)
     }
 
     // MARK: L'année
 
-    /// Rien ce mois-ci, mais l'année attend encore : il parle de l'année, il ne dit pas que rien ne presse.
+    /// Rien ce mois-ci, mais l'année attend encore : il ne dit pas que c'est fini.
     @Test func rienCeMoisCiMaisLAnnee() async throws {
         var m = try Self.lire("annee.json", Manque.self)
         var mois = try #require(try Self.lire("manque.json", Manque.self).mois)
@@ -74,12 +76,15 @@ struct VraiClientTests {
         m.mois = mois
         let e = try await ouvrir(m)
         let b = try #require(e.bilan)
-        #expect(e.mois?.vide == true && !b.fini)
+        #expect(e.mois?.vide == true && !b.fini && e.jeu.map { $0.id } == ["lettre-lettre-2027", "annee-2026"])
+        #expect(e.enTete == Espace.EnTete(Textes.Accueil.toutEstLa, Textes.Accueil.resteAFaire(questions: 0, signatures: 1, autres: 1), .content))
+        e.ouvrir(.annee, dans: .achats)
         #expect(e.parole == Paroles.bilan(b, collaborateur: e.collaborateur, aujourdhui: e.aujourdhui, seul: e.arriveSeul))
-        // Sans année à finir, rien ne presse.
+        // Sans année à finir ni lettre à signer, il n'a plus rien à faire.
         e.base.bilan = nil
+        e.baseGestion = nil
         e.recalculer()
-        #expect(e.parole == Paroles.vide(e.prenom))
+        #expect(e.jeu.isEmpty && e.enTete == Espace.EnTete(Textes.Accueil.merci(e.prenom), Textes.Accueil.plusRien, .content))
     }
 
     /// Son fichier est arrivé, mais personne ne l'a lu : aucun compte ne s'annonce, et il n'a plus rien à faire.
@@ -91,10 +96,15 @@ struct VraiClientTests {
         let e = try await ouvrir(m)
         await source.lire(recu)
         let g = try #require(e.bilan?.gestes.first)
-        e.ouvrir(.annee)
+        e.ouvrir(.annee, dans: .achats)
         e.ouvrir(.geste(g.id))
-        await e.lireFichier(g, [Cliche(fichier: Data("une année".utf8), lecture: Lecture(nature: .facture), origine: .fichier)])
-        #expect(e.lampe == nil && e.lecture == nil && e.page == .annee)
+        e.choisir(.fichiers, pour: .geste(g.id))
+        #expect(e.selecteur == .fichiers)
+        e.selecteur = nil
+        appareil.devant = [Cliche(fichier: Data("une année".utf8), lecture: Lecture(nature: .facture), origine: .fichier)]
+        await e.recevoirFichiers([Data("une année".utf8)], origine: .fichier)
+        // Il retrouve la route de l'année, et l'appareil photo ne l'attend plus.
+        #expect(e.lampe == nil && e.lecture == nil && e.page == .annee && e.prise.but == .papier(nil))
         #expect(e.geste(g.id)?.etat == .lecture && e.geste(g.id)?.recus == nil && e.parole == Paroles.fichierArrive)
         // Plus tard, toutes ses factures sont rangées.
         let avant = e.bilan
@@ -119,10 +129,10 @@ struct VraiClientTests {
         #expect(suivie.courriel(g).corps.contains("lune@exemple.fr"))
     }
 
-    /// « Envoyer seulement » ne voit ni l'année, ni l'argent.
+    /// « Envoyer seulement » ne voit ni l'année, ni ce qui se signe.
     @Test func envoyerSeulement() async throws {
         let e = try await ouvrir(droits: "factures")
-        #expect(e.bilan == nil && e.rubriques == [.factures, .documents, .questions])
+        #expect(e.bilan == nil && e.jeu.isEmpty && e.manquent(.documents) == 0)
     }
 
     // MARK: Les vrais fichiers
@@ -202,67 +212,6 @@ struct VraiClientTests {
         #expect(apres.estDemandee(p))
         await attendre { apres.carnet.isEmpty }
         #expect(!apres.estDemandee(p) && apres.parole == Paroles.pasPris(apres.collaborateur))
-    }
-
-    // MARK: L'argent
-
-    /// Le cabinet propose un taux ; celui qu'il choisit passe devant, le temps de sa facture.
-    @Test func leTauxPropose() async throws {
-        let e = try await ouvrir()
-        #expect(e.argent?.taux == 100 && e.tauxFacture == 100)
-        e.tauxFacture = 55
-        #expect(e.facture.taux == 55 && e.tauxFacture == 55)
-        e.facture = BrouillonFacture()
-        #expect(e.tauxFacture == 100)
-        // Rien de proposé, ou un taux qu'on ne sait pas montrer : le taux normal.
-        for inconnu in [nil, 21] as [Int?] {
-            e.gestion?.argent?.taux = inconnu
-            #expect(e.tauxFacture == 200)
-        }
-    }
-
-    /// C'est lui qui envoie le mail. S'il y renonce, personne n'est relancé.
-    @Test func relancerUnClient() async throws {
-        let e = try await ouvrir()
-        let studio = try #require(e.argent?.aEncaisser.last), mairie = try #require(e.argent?.aEncaisser.first)
-        notes.part = false
-        await e.relancer(studio)
-        #expect(e.argent?.aEncaisser.last?.relance == nil && e.carnet.isEmpty)
-        notes.part = true
-        await e.relancer(studio)
-        #expect(e.argent?.aEncaisser.last?.relance == true && e.parole == Paroles.relance("Studio Mirabelle"))
-        await e.relancer(mairie)
-        #expect(notes.mails.map(\.a) == ["Studio Mirabelle", "Studio Mirabelle", "comptabilite@exemple.fr"])
-    }
-
-    /// Un client dont personne n'a l'adresse : on la lui demande, sans l'y obliger.
-    @Test func facturerUnClientSansAdresse() async throws {
-        let e = try await ouvrir()
-        e.facture.objet = "Goûter"
-        e.facture.montant = Montant(euros: 90)
-        e.facture.client = "Mairie de Valbourg"
-        #expect(!e.clientSansMail && e.facturePrete?.client.mail == "comptabilite@exemple.fr")
-        e.facture.client = "École des Tilleuls"
-        #expect(e.clientSansMail && e.facturePrete != nil)
-        e.facture.mail = "ecole@"
-        #expect(e.mailIncomplet && e.facturePrete == nil)
-        e.facture.mail = "ecole@exemple.fr"
-        #expect(e.facturePrete?.client == Client(nom: "École des Tilleuls", mail: "ecole@exemple.fr"))
-        // Repassé à un client connu, ce qu'il a tapé pour l'autre ne sert plus.
-        e.facture.client = "Mairie de Valbourg"
-        #expect(e.facturePrete?.client.mail == "comptabilite@exemple.fr" && !e.mailIncomplet)
-    }
-
-    /// Le cabinet ne connaît pas la distance : il l'écrit.
-    @Test func sesKilometres() async throws {
-        let e = try await ouvrir()
-        #expect(e.kilometres == nil)
-        e.ajouterTrajets()
-        #expect(e.argent?.avances.count == 1)
-        e.avance.kilometres = "1 20"
-        e.ajouterTrajets()
-        #expect(e.argent?.avances.last?.kilometres == 120 && e.argent?.avances.last?.montant == Montant(centimes: 7_632))
-        #expect(e.avance.kilometres.isEmpty)
     }
 }
 

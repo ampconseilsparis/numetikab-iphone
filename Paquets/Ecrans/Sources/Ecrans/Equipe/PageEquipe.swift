@@ -3,11 +3,12 @@ import Noyau
 import SwiftUI
 
 /// L'équipe, vue par la personne qui dirige : les heures du mois, les absences qu'elle note, les bulletins, une embauche.
-struct RubriqueEquipe: View {
+struct PageEquipe: View {
     let espace: Espace
 
     var body: some View {
         Feuille {
+            EnTetePage(titre: Textes.Accueil.equipe) { espace.revenir() }
             if let e = espace.equipe {
                 Carte {
                     VStack(alignment: .leading, spacing: 1) {
@@ -126,7 +127,7 @@ struct PageSalarie: View {
                         HStack(spacing: 12) {
                             Text(Textes.Equipe.absence(a)).texte(16, .medium, .encre)
                             Spacer(minLength: 8)
-                            Button { withAnimation(.glisse) { espace.repondre(.sansAbsence(salarie: s.id, a)) } } label: {
+                            Button { withAnimation(espace.mouvement(.glisse)) { espace.repondre(.sansAbsence(salarie: s.id, a)) } } label: {
                                 Image(systemName: Icone.fermer.rawValue).font(.system(size: 14, weight: .semibold)).foregroundStyle(Color.gris).frame(width: 44, height: 44)
                             }
                             .buttonStyle(.plain)

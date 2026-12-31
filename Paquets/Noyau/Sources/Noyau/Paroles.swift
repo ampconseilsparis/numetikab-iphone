@@ -189,6 +189,8 @@ public enum Paroles {
     }
     /// Plusieurs papiers d'un coup, et certains sont à refaire.
     public static func presque(_ n: Int) -> Parole { Parole(t(n > 1 ? "J’en ai pris \(n). Il en reste à refaire." : "J’en ai pris un. Il en reste à refaire."), .yeux(.bas)) }
+    /// Pris tout seul, et ce n'est pas un achat.
+    public static let pasUnPapier = Parole(t("Je ne connais pas ce papier. Appuyez pour l’envoyer."), .yeux(.bas))
     public static let camera = Parole(t("Je ne vois rien, l’appareil photo est coupé."), .desole)
     public static let adresseCopiee = Parole(t("L’adresse est copiée. Donnez-la aussi à vos fournisseurs."), .mail)
 

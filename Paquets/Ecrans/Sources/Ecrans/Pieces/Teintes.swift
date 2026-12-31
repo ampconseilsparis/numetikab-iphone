@@ -12,6 +12,8 @@ extension Color {
     static let table = Color(0x241408)
     /// La nuit derrière les cartes et le quai.
     static let nuitDuQuai = Color(0x0D1738)
+    /// Le papier est net : ses coins, et ce qui vient d'être rangé.
+    static let mentheVive = Color(0x7DFFE0)
 }
 
 extension Pochette {

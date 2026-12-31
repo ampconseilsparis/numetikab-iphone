@@ -128,6 +128,16 @@ struct LectureTests {
         #expect(Lecture.sommes(ligne).map(\.centimes) == centimes)
     }
 
+    /// Un montant, ou le nom de ce qu'il est : c'est un papier de comptes. Sinon, c'est peut-être un livre.
+    @Test(arguments: [
+        (["LE VERGER", "TOTAL 64,80"], true), (["Froid Express", "Facture du 12 décembre 2026", "Page 1 sur 3"], true),
+        (["BANQUE DES LILAS", "RELEVE DE COMPTE"], true), (["FINANCES PUBLIQUES", "Rappel de paiement", "CFE 2026"], true),
+        (["Le jardin en hiver", "Chapitre premier"], false), (["Page 2 sur 3"], false), ([], false),
+    ] as [([String], Bool)])
+    func ceQuiEstReconnu(_ lignes: [String], _ reconnue: Bool) {
+        #expect(Lecture(lignes: lignes).reconnue == reconnue)
+    }
+
     @Test func unPapierVideNeDitRien() {
         let l = Lecture(lignes: [])
         #expect(l.absentes.count == 4 && l.fournisseur == nil && l.nature == .ticket)

@@ -17,8 +17,8 @@ public protocol Appareil: AnyObject {
     func lire(_ fichiers: [Data], _ sujet: Sujet, origine: Papier.Origine) async -> [Cliche]
     /// Dans la démonstration, le fichier est déjà choisi. Vide avec le vrai appareil : l'iPhone ouvre sa liste.
     func echantillon(_ sujet: Sujet, origine: Papier.Origine) -> [Cliche]?
-    /// Ce qui se voit sous la lampe, sur toute la place offerte. `bas` : la hauteur que cachent les boutons.
-    func image(_ sujet: Sujet, _ lumiere: Lumiere, bas: CGFloat) -> AnyView
+    /// Ce qu'il voit, sur tout l'écran. `cadre` : où se pose le papier, compté depuis le coin de l'écran. Éteint, il ne montre rien.
+    func image(_ sujet: Sujet, _ lumiere: Lumiere, cadre: CGRect) -> AnyView
 }
 
 /// Ce que le client photographie.
@@ -56,14 +56,31 @@ public nonisolated struct Cliche: Hashable, Sendable {
     public var pages: Int
     /// Illisible, trop lourd : on le dit tout de suite, sans attendre le cabinet.
     public var refus: Envoi.Refus?
+    /// Où sont le nom, la date et le total sur la photo, entre 0 et 1, depuis le haut à gauche.
+    public var mots: [CGRect]
 
-    public init(fichier: Data = Data(), lecture: Lecture, lignes: [String] = [], origine: Papier.Origine = .photo, pages: Int = 1, refus: Envoi.Refus? = nil) {
+    public init(
+        fichier: Data = Data(), lecture: Lecture, lignes: [String] = [], origine: Papier.Origine = .photo, pages: Int = 1, refus: Envoi.Refus? = nil, mots: [CGRect] = []
+    ) {
         self.fichier = fichier
         self.lecture = lecture
         self.lignes = lignes
         self.origine = origine
         self.pages = pages
         self.refus = refus
+        self.mots = mots
+    }
+
+    public static func == (a: Cliche, b: Cliche) -> Bool {
+        a.fichier == b.fichier && a.lecture == b.lecture && a.lignes == b.lignes && a.origine == b.origine && a.pages == b.pages && a.refus == b.refus && a.mots == b.mots
+    }
+
+    /// Deux clichés pareils ont les mêmes mots : inutile de les compter.
+    public func hash(into h: inout Hasher) {
+        h.combine(fichier)
+        h.combine(lecture)
+        h.combine(lignes)
+        h.combine(pages)
     }
 }
 

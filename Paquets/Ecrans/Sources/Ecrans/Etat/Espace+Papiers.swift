@@ -74,7 +74,7 @@ extension Espace {
             try? await Task.sleep(for: .seconds(DeclicSeul.compte))
             guard !Task.isCancelled, estLa(id), prise.compte, prise.etape == .net else { return }
             // Dans une tâche à elle : celle-ci s'arrête dès que l'appareil vise la photo suivante.
-            Task { await declencher() }
+            Task { await declencher(seul: true) }
         }
     }
 
@@ -101,11 +101,12 @@ extension Espace {
     /// Les noms à reconnaître sur un papier. « Kbis » n'en est pas un : il s'écrit aussi en bas d'une facture.
     var nomsConnus: [String] { mois?.fournisseurs.filter { $0.nature != .document }.map(\.nom) ?? [] }
 
-    func declencher() async {
+    /// `seul` : le papier ne bougeait plus, il n'a pas eu à appuyer.
+    func declencher(seul: Bool = false) async {
         guard regarde, !capte, prise.etape == .net || prise.etape == .vise else { return }
         taches[.viseur]?.cancel()
         compter(false)
-        await empiler()
+        await empiler(seule: seul)
     }
 
     /// Choisir dans l'iPhone, au lieu de photographier.
