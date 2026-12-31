@@ -151,13 +151,20 @@ struct BoutonSecond: ButtonStyle {
 /// Dans une carte : « Photo », « Je ne l'ai pas ».
 struct BoutonCarte: ButtonStyle {
     var plein = false
+    /// À trois côte à côte : « Embaucher » rapetisse au lieu de se couper en deux.
+    var serre = false
 
     func makeBody(configuration: Configuration) -> some View {
-        // « Embaucher » tient sur une ligne, même à trois sur un petit iPhone.
-        ViewThatFits(in: .horizontal) {
-            configuration.label.texte(15, .semibold).lineLimit(1)
-            configuration.label.texte(13.5, .semibold).lineLimit(1)
-            configuration.label.texte(15, .semibold)
+        Group {
+            if serre {
+                configuration.label.texte(15, .semibold).lineLimit(1).minimumScaleFactor(0.7)
+            } else {
+                ViewThatFits(in: .horizontal) {
+                    configuration.label.texte(15, .semibold).lineLimit(1)
+                    configuration.label.texte(13.5, .semibold).lineLimit(1)
+                    configuration.label.texte(15, .semibold)
+                }
+            }
         }
         .multilineTextAlignment(.center)
         .foregroundStyle(Color.marine)

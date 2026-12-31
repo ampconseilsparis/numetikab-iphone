@@ -22,6 +22,8 @@ struct RubriqueFactures: View {
                         }
                     }
                     if !mois.achats.isEmpty { CarteAchats(espace: espace, achats: mois.achats, mois: mois.mois) }
+                } else if mois.fini, mois.attendus == 0 {
+                    CarteVide(titre: Textes.Factures.videTitre, texte: Textes.Factures.prochaine(mois) ?? Textes.Factures.vide(espace.collaborateur))
                 } else if mois.fini {
                     CarteSuite(mois: mois, espace: espace)
                 }

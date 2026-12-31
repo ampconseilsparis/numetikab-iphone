@@ -75,7 +75,7 @@ private struct LignePiece: View {
     var body: some View {
         switch piece.etat {
         case .prete:
-            Button { if let d = piece.document, espace.documents.documents.contains(where: { $0.id == d }) { espace.eclairer(.document(d)) } } label: { ligne { Pastille(icone: Icone.coche.rawValue, cote: 34, fond: .vertPale, encre: .vertFonce) } droite: { Chevron() } }
+            Button { if let d = piece.document, espace.documents.documents.contains(where: { $0.id == d }) { espace.eclairer(.document(d)) } } label: { ligne(fleche: true) { Pastille(icone: Icone.coche.rawValue, cote: 34, fond: .vertPale, encre: .vertFonce) } droite: { EmptyView() } }
                 .buttonStyle(BoutonLigne())
                 .accessibilityElement(children: .combine)
                 .accessibilityAddTraits(.isButton)
@@ -98,10 +98,11 @@ private struct LignePiece: View {
         }
     }
 
-    private func ligne(@ViewBuilder gauche: () -> some View, @ViewBuilder droite: () -> some View) -> some View {
+    private func ligne(fleche: Bool = false, @ViewBuilder gauche: () -> some View, @ViewBuilder droite: () -> some View) -> some View {
         HStack(spacing: 13) {
             gauche()
             DeuxBouts { NomEtSous(nom: piece.nom, sous: piece.sous) } droite: { droite() }
+            if fleche { Chevron() }
         }
         .padding(.horizontal, 15)
         .padding(.vertical, 8)

@@ -157,6 +157,11 @@ struct ParolesTests {
         #expect(dit(m) == nil)
         m.prochainsReleves = 2
         #expect(dit(m) == "Début février, je vous demanderai vos relevés de janvier.")
+        // Une société toute neuve : rien n'est encore compté, il ne dit pas que tout y est.
+        (m.fournisseurs, m.question, m.attendus) = ([], nil, 0)
+        #expect(Paroles.mois(m, prenom: "Nadia") == Paroles.vide("Nadia"))
+        m.attendus = 4
+        #expect(net(Paroles.mois(m, prenom: "Nadia")) == "Tout y est. Merci Nadia !")
     }
 
     /// La TVA : son montant dès qu'on le sait. Sinon, seulement le dernier jour de la déclaration.

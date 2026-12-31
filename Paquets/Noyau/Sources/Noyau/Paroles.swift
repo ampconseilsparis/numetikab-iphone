@@ -25,7 +25,10 @@ public enum Paroles {
         return switch m.reste {
         case 2...: Parole(t("Il me manque \(m.reste) papiers\(duMois ? " pour \(mois)" : "")."))
         case 1: Parole(t(duMois ? "Plus qu’un papier pour \(mois) !" : "Il me manque un document."))
-        default: m.enRoute > 0 ? toutPris : m.questionOuverte ? Parole(t("Plus qu’une question pour \(mois)."), .yeux(.bas)) : Parole(t("Tout y est. Merci \(prenom) !"), .content)
+        case _ where m.enRoute > 0: toutPris
+        case _ where m.questionOuverte: Parole(t("Plus qu’une question pour \(mois)."), .yeux(.bas))
+        // Rien n'est encore compté : on ne promet pas que tout y est.
+        default: m.attendus == 0 ? vide(prenom) : Parole(t("Tout y est. Merci \(prenom) !"), .content)
         }
     }
 

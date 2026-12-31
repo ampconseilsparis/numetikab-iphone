@@ -52,6 +52,7 @@ struct SceneSignature: View {
                     if !lettre.lue, lettre.pages > 1 {
                         Text(Textes.Signature.vues(lettre.dejaVues, sur: lettre.pages))
                             .texte(13.5, .semibold, .white).monospacedDigit()
+                            .dynamicTypeSize(...(.xLarge))
                             .padding(.horizontal, 12).padding(.vertical, 6)
                             .background(Color.marine.opacity(0.88), in: .capsule)
                             .padding(12)

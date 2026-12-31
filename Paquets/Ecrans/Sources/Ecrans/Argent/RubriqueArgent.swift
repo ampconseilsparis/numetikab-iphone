@@ -75,6 +75,7 @@ struct TitreCarte: View {
 private struct CarteCompte: View {
     let espace: Espace
     let argent: Argent
+    @Environment(\.dynamicTypeSize) private var taille
 
     var body: some View {
         Carte {
@@ -84,7 +85,7 @@ private struct CarteCompte: View {
                     DeuxBouts {
                         NomEtSous(nom: argent.banque, sous: Textes.Argent.promis(argent.promis(espace.aujourdhui)))
                     } droite: {
-                        VStack(alignment: .trailing, spacing: 1) {
+                        VStack(alignment: taille.isAccessibilitySize ? .leading : .trailing, spacing: 1) {
                             Text(argent.solde.rond).font(.titre(20)).foregroundStyle(Color.encre).monospacedDigit()
                             if let le = argent.calculeLe { Text(Textes.Argent.calcule(le, aujourdhui: espace.aujourdhui)).texte(13.5, .regular, .gris) }
                         }
@@ -94,7 +95,7 @@ private struct CarteCompte: View {
                 Courbe(prevision: Prevision(argent, aujourdhui: espace.aujourdhui))
                 CoteACote {
                     ForEach(Idee.Genre.allCases, id: \.self) { g in
-                        Button(Textes.Argent.idee(g)) { espace.envisager(g) }.buttonStyle(BoutonCarte())
+                        Button(Textes.Argent.idee(g)) { espace.envisager(g) }.buttonStyle(BoutonCarte(serre: true))
                     }
                 }
             }
