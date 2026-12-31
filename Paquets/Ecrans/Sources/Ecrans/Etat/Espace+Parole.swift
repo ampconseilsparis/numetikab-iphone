@@ -153,7 +153,7 @@ extension Espace {
         case .geste: if let g = gesteVise { return EnTete(g.nom, T.montrezCePapier, .yeux(.bas)) }
         case .papier: break
         }
-        if let vise = vises.first, let (f, p) = fournisseur(de: vise) {
+        if vue == .photo, let vise = vises.first, let (f, p) = fournisseur(de: vise) {
             return EnTete(nomDu(f, p), vises.count > 1 ? T.encore(vises.count) : T.montrezCePapier, .yeux(.bas))
         }
         if etat == .panne { return EnTete(T.panne, T.panneSous, .desole) }

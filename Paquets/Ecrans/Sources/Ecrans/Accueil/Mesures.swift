@@ -74,6 +74,9 @@ struct Mesures {
         return CGRect(x: 18, y: y, width: ecran.width - 36, height: quai - 26 - reponses - y)
     }
 
+    /// Le dos d'une carte : sans réponse dessous, il descend plus bas.
+    var dos: CGRect { grande(-12) }
+
     // MARK: Le papier
 
     /// Le cadre pointillé où poser un papier.

@@ -14,31 +14,49 @@ struct DosDeCarte: View {
             case .pourquoi(let id): pourquoi(id)
             }
         }
-        .padding(.horizontal, 20)
-        .padding(.top, m.court ? 16 : 22)
-        .padding(.bottom, 14)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(.white, in: .rect(cornerRadius: 34))
-        .shadow(color: Color(0x0A0410).opacity(0.32), radius: 14, y: 10)
+        .padding(.top, m.court ? 7 : 12)
+        .padding(.bottom, m.court ? 12 : 16)
+        .frame(width: m.dos.width, height: m.dos.height, alignment: .topLeading)
+        .background { RoundedRectangle(cornerRadius: 34).fill(.white).shadow(color: Color(0x0A0410).opacity(0.32), radius: 14, y: 10) }
         .accessibilityElement(children: .contain)
         .accessibilityAction(.escape) { espace.retourner() }
     }
 
-    private func titre(_ texte: String) -> some View {
-        Text(texte).gros(22, .encre).lineLimit(2).minimumScaleFactor(0.7).dynamicTypeSize(...(.accessibility1))
-            .accessibilityAddTraits(.isHeader)
-            .padding(.bottom, 8)
+    /// La question, et la flèche qui retourne la carte.
+    private func titre(_ texte: String, _ sous: String = "") -> some View {
+        HStack(alignment: .top, spacing: 0) {
+            Button { espace.retourner() } label: {
+                Image(systemName: Icone.retour.rawValue).font(.system(size: 19, weight: .bold)).foregroundStyle(Color.encre)
+                    .frame(width: 48, height: 48)
+                    .contentShape(.rect)
+            }
+            .buttonStyle(BoutonDuQuai())
+            .accessibilityLabel(Textes.retour)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(texte).gros(22, .encre).minimumScaleFactor(0.7).accessibilityAddTraits(.isHeader)
+                if !sous.isEmpty { Text(Typo.afficher(sous)).texte(15.5, .regular, .gris) }
+            }
+            .lineLimit(2)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.top, 10)
+        }
+        .dynamicTypeSize(...(.accessibility1))
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.leading, 5)
+        .padding(.trailing, 18)
     }
 
     @ViewBuilder private func lesquelles(_ f: Fournisseur?) -> some View {
-        titre(Textes.Accueil.laquelle)
+        titre(Textes.Accueil.laquelle, f?.nom ?? "").padding(.bottom, 10)
         ScrollView {
             VStack(spacing: 0) {
                 ForEach((f?.paiements ?? []).filter { $0.etat == nil }) { p in
                     Trait()
                     Button { espace.demanderPourquoi(p.id) } label: { ligne(p) }.buttonStyle(BoutonLigne())
                 }
+                Trait()
             }
+            .padding(.horizontal, 20)
         }
         .scrollBounceBehavior(.basedOnSize)
     }
@@ -53,15 +71,17 @@ struct DosDeCarte: View {
             Chevron()
         }
         .padding(.horizontal, 4)
-        .frame(minHeight: 56)
+        .frame(minHeight: m.court ? 58 : 66)
     }
 
     @ViewBuilder private func pourquoi(_ id: Paiement.ID) -> some View {
         if let choix = ChoixMotif(espace, id) {
-            titre(Textes.Accueil.pourquoi)
-            Text(Typo.afficher(choix.titre)).texte(15.5, .regular, .gris).padding(.top, -4).padding(.bottom, 6)
-            ScrollView { choix }.scrollBounceBehavior(.basedOnSize)
-            choix.bouton.padding(.top, 10)
+            titre(Textes.Accueil.pourquoi, choix.titre)
+            SerreOuDefile(choix: AnyHashable(choix.motif)) { _ in
+                choix.padding(.horizontal, 20).padding(.vertical, 6)
+            }
+            .frame(maxHeight: .infinity, alignment: .top)
+            choix.bouton.fixedSize(horizontal: false, vertical: true).padding(.horizontal, 16).padding(.top, 6)
         }
     }
 }
