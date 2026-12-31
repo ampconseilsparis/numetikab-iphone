@@ -265,7 +265,7 @@ private struct LigneAchat: View {
                 .accessibilityHidden(true)
             DeuxBouts {
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(Typo.afficher(achat.nom)).texte(17, .semibold, .encre).lineLimit(taille.isAccessibilitySize ? nil : 1)
+                    if taille.isAccessibilitySize { Text(Typo.afficher(achat.nom)).texte(17, .semibold, .encre) } else { NomQuiTient(achat.nom, 17, .semibold) }
                     if !sous.isEmpty { Text(sous).texte(15, .regular, .gris) }
                 }
                 .multilineTextAlignment(.leading)

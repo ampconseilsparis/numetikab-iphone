@@ -56,7 +56,7 @@ struct CarteAFaire: View {
         HStack(spacing: m.etroit ? 9 : 12) {
             Color.clear.frame(width: m.etroit ? 58 : 64)
             VStack(alignment: .leading, spacing: 2) {
-                NomDeCarte(petitTitre(mots), etroit: m.etroit)
+                NomQuiTient(petitTitre(mots), m.etroit ? 16 : 17.5, .bold)
                 if !mots.mini.isEmpty { sousLeTitre(Text(Typo.afficher(mots.mini)), m.etroit ? 14 : 15) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -164,25 +164,6 @@ extension AFaire {
     /// Chez qui il manque un papier.
     var chez: Fournisseur? { if case .papiers(let f) = quoi { f } else { nil } }
     var estQuestion: Bool { if case .question = quoi { true } else { false } }
-}
-
-/// Le nom en haut d'une petite carte. Il tient sur une ligne, quitte à se serrer un peu. Vraiment long, il en prend deux.
-struct NomDeCarte: View {
-    private let mots: Text
-    private let taille: CGFloat
-
-    init(_ nom: String, etroit: Bool) {
-        mots = Text(Typo.afficher(nom))
-        taille = etroit ? 16 : 17.5
-    }
-
-    var body: some View {
-        ViewThatFits(in: .horizontal) {
-            mots.texte(taille, .bold, .encre).lineLimit(1)
-            mots.texte(taille - 2, .bold, .encre).lineLimit(1)
-            mots.texte(taille - 2, .bold, .encre).lineLimit(2).minimumScaleFactor(0.8)
-        }
-    }
 }
 
 /// Le bouton de la petite carte : foncé quand il ouvre, gris quand il dit non.
