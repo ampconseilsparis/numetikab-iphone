@@ -167,6 +167,18 @@ struct VraiClientTests {
         #expect(mots("kbis")?.mini == Textes.Factures.demande(par: e.collaborateur) && mots("kbis")?.sous == mots("kbis")?.mini)
     }
 
+    /// Deux mois de retard à la banque et à la caisse : une carte chacune, qui dit lesquels.
+    @Test func plusieursMoisDeRetard() async throws {
+        var m = try Self.lire("manque.json", Manque.self)
+        for id in ["banque", "caisse"] {
+            let f = try #require(m.mois?.fournisseurs.firstIndex { $0.id == id })
+            m.mois?.fournisseurs[f].paiements.insert(Paiement(id: id + "-11", jour: Jour(annee: 2026, mois: 11, jour: 30)), at: 0)
+        }
+        let e = try await ouvrir(m), mots = { (id: String) in e.jeu.first { $0.id == "papiers-" + id }.map { MotsDeCarte($0, e) } }
+        #expect(mots("banque")?.titre == Typo.afficher("2 relevés de banque") && mots("banque")?.mini == "Banque des Lilas, novembre et décembre")
+        #expect(mots("caisse")?.titre == Typo.afficher("2 tickets Z de la caisse") && mots("caisse")?.mini == "Novembre et décembre")
+    }
+
     // MARK: Les vrais fichiers
 
     @Test func lOriginalSOuvre() async throws {

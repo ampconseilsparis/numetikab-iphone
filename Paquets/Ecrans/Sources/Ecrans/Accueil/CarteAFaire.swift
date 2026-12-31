@@ -97,7 +97,8 @@ struct CarteAFaire: View {
         VStack(alignment: .leading, spacing: 0) {
             Text(Typo.afficher(mots.titre)).gros(m.etroit || mots.titre.count > 28 ? 25 : 29, .encre).lineLimit(4).minimumScaleFactor(0.6)
                 .accessibilityAddTraits(.isHeader)
-            if !mots.sous.isEmpty { Text(Typo.afficher(mots.sous)).texte(16.5, .regular, .gris).lineLimit(3).minimumScaleFactor(0.7).padding(.top, 5) }
+            // Ce que le cabinet explique prend la place qu'il faut : c'est le dessin qui se réduit.
+            if !mots.sous.isEmpty { Text(Typo.afficher(mots.sous)).texte(16.5, .regular, .gris).lineLimit(6).minimumScaleFactor(0.8).padding(.top, 5) }
             if let montant = mots.montant {
                 Text(montant).gros(m.court ? 40 : 46, .encre).monospacedDigit().lineLimit(1).minimumScaleFactor(0.4).padding(.top, m.court ? 7 : 11)
             }
