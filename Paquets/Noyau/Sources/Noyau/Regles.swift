@@ -299,7 +299,10 @@ extension BilanEnCours {
         guard let i = gestes.firstIndex(where: { $0.id == geste }), gestes[i].etat != .recu else { return }
         switch suite {
         case .demande:
-            if gestes[i].etat != .lecture { noter(.demande, pour: geste, a: moment) }
+            guard gestes[i].etat != .lecture else { return }
+            // Il continuait sans, et finit par écrire : ce sont ces factures-là qu'il demande.
+            if gestes[i].etat == .force { suivre(.reprend, pour: geste, a: moment) }
+            noter(.demande, pour: geste, a: moment)
         case .force:
             noter(.force, pour: geste)
         case .reprend:

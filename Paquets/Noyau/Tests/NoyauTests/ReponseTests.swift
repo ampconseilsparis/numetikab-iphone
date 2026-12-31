@@ -201,6 +201,17 @@ struct ReponseTests {
         #expect(try geste(m, "froid").etat == nil && geste(m, "froid").manquent == 1)
     }
 
+    /// Il continuait sans, et finit par écrire : c'est comme s'il avait écrit tout de suite.
+    @Test func ilEcritFinalement() throws {
+        var m = try Exemples.manque(), direct = m
+        m.appliquer(dire(.geste(id: "primeurs", etat: .force)))
+        m.appliquer(dire(.geste(id: "primeurs", etat: .demande)))
+        direct.appliquer(dire(.geste(id: "primeurs", etat: .demande)))
+        let g = try geste(m, "primeurs")
+        #expect(g.etat == .demande && g.manquent == 17 && tient(g))
+        #expect(m == direct)
+    }
+
     /// Un mail est parti pour toutes : une photo de plus ne l'efface pas, et la même facture ne compte qu'une fois.
     @Test func leMailEtLesPhotosVontEnsemble() throws {
         var m = try Exemples.manque()
