@@ -168,14 +168,21 @@ extension Espace {
         return (ici, partis)
     }
 
-    /// Sous son nom : « 28 factures à télécharger », « 3 factures, payées par carte », « 3 à envoyer, 17 demandées ».
+    /// « 20 factures », « 12 loyers » : ce qui n'est pas arrivé chez lui.
+    func combien(_ c: Chez) -> String {
+        let n = c.manquent + c.demandees
+        if let p = c.geste?.piece, p == .releve || p == .echeancier { return Textes.Bilan.combien(n, p) }
+        return Textes.Accueil.factures(n, c.achats.first { $0.manque }?.nature ?? .facture, nil)
+    }
+
+    /// Sous son nom : « 28 factures à télécharger », « 3 factures, par carte », « 3 à envoyer, 17 demandées ».
     func resume(_ c: Chez) -> String {
         guard c.manquent > 0 else { return c.geste.map { Textes.Bilan.etat($0, aujourdhui: aujourdhui) } ?? Textes.Pochettes.demandees }
         if c.demandees > 0 { return Textes.Pochettes.resume(c.manquent, demandees: c.demandees) }
         // Tout vient de l'année : le geste dit comment les avoir d'un coup. Un relevé couvre tout, même s'il n'en manque que quelques-unes.
         if let g = c.geste, g.etat == nil, c.manquent == g.aMontrer, c.manquent == g.manquent || g.suffitDUn { return Textes.Bilan.resume(g) }
         let siennes = c.achats.filter(\.aEnvoyer), moyens = Set(siennes.map(\.moyen))
-        return Textes.Accueil.factures(c.manquent, siennes.first?.nature ?? .facture, moyens.count == 1 ? siennes.first?.moyen : nil)
+        return Textes.Pochettes.factures(c.manquent, siennes.first?.nature ?? .facture, moyens.count == 1 ? siennes.first?.moyen : nil)
     }
 
     /// Ce que montre sa page : ce qui manque, ce qu'il n'a pas, et celle qu'il vient de montrer.

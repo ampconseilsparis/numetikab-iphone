@@ -228,7 +228,7 @@ private struct Traits: View {
     }
 }
 
-/// La part de chaque fournisseur dans ce qui manque, le plus gros à gauche. Les petits se réunissent au bout, plus pâles.
+/// La part de chaque fournisseur dans ce qui manque, le plus gros à gauche. Au bout, les petits se serrent en fines barres.
 private struct BandeFournisseurs: View {
     let tous: [Espace.Chez]
 
@@ -237,20 +237,31 @@ private struct BandeFournisseurs: View {
         let dus = tous.filter { $0.manquent > 0 }, parSomme = dus.contains { $0.montant > .zero }
         let parts = dus.map { parSomme ? Double($0.montant.centimes) : Double($0.manquent) }.sorted(by: >)
         Canvas { dessin, taille in
-            let total = max(1, parts.reduce(0, +)), ecart: CGFloat = 2
-            var x: CGFloat = 0
-            for (i, part) in parts.enumerated() {
-                let large = taille.width * CGFloat(part / total) - ecart, petits = large < 3
-                let l = petits || i == parts.count - 1 ? taille.width - x : large
-                guard l > 0 else { break }
-                dessin.fill(Path(roundedRect: CGRect(x: x, y: 0, width: l, height: taille.height), cornerRadius: min(4, l / 2)), with: .color(.manque.opacity(petits ? 0.45 : 1)))
-                if petits { break }
-                x += l + ecart
+            for s in Self.segments(parts, sur: taille.width) {
+                dessin.fill(Path(roundedRect: CGRect(x: s.x, y: 0, width: s.large, height: taille.height), cornerRadius: min(4, s.large / 2)), with: .color(.manque))
             }
         }
         .frame(height: 24)
         .accessibilityElement()
         .accessibilityLabel(Textes.Pochettes.fournisseurs(dus.count))
+    }
+
+    private nonisolated static func segments(_ parts: [Double], sur largeur: CGFloat) -> [(x: CGFloat, large: CGFloat)] {
+        let total = max(1, parts.reduce(0, +)), ecart: CGFloat = 2, fine: CGFloat = 1.5
+        var segments: [(x: CGFloat, large: CGFloat)] = [], x: CGFloat = 0
+        for (i, part) in parts.enumerated() {
+            let large = largeur * CGFloat(part / total) - ecart
+            guard large >= 3 else {
+                while x + fine <= largeur {
+                    segments.append((x, fine))
+                    x += fine + ecart
+                }
+                break
+            }
+            segments.append((x, i == parts.count - 1 ? largeur - x : large))
+            x += large + ecart
+        }
+        return segments
     }
 }
 

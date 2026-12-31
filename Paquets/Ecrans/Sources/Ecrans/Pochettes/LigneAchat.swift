@@ -64,7 +64,7 @@ struct LigneAchat: View {
                     } else {
                         NomQuiTient(achat.nom, 17, .semibold)
                     }
-                    if !sous.isEmpty { Text(sous).texte(15, .regular, .gris) }
+                    if !sous.isEmpty { DetailQuiTient(long: sous, court: court) }
                 }
                 .multilineTextAlignment(.leading)
             } droite: {
@@ -83,6 +83,9 @@ struct LigneAchat: View {
         if achat.manque, titre == .nomEtJour { return Textes.Pochettes.quand(achat.jour, achat.moyen) }
         return achat.moyen.map { Typo.afficher($0) } ?? espace.suite(achat.etat, achat.nature, de: achat.id) ?? ""
     }
+
+    /// Son jour suffit, quand la ligne est trop étroite pour dire aussi comment elle a été payée.
+    private var court: String? { achat.aEnvoyer && titre == .nomEtJour ? achat.jour.map { Textes.Pochettes.quand($0, nil) } : nil }
 
     private func deplier() { withAnimation(espace.mouvement(.glisse)) { espace.ligne = espace.ligne == achat.id ? nil : achat.id } }
 
@@ -244,7 +247,7 @@ struct LigneFournisseur: View {
                 DeuxBouts {
                     VStack(alignment: .leading, spacing: 1) {
                         if taille.isAccessibilitySize { Text(Typo.afficher(chez.nom)).texte(17, .semibold, .encre) } else { NomQuiTient(chez.nom, 17, .semibold) }
-                        Text(espace.resume(chez)).texte(15, .regular, .gris)
+                        DetailQuiTient(long: espace.resume(chez), court: chez.manquent > 0 && chez.demandees == 0 ? espace.combien(chez) : nil)
                     }
                     .multilineTextAlignment(.leading)
                 } droite: {

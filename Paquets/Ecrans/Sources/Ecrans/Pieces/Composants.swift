@@ -96,6 +96,28 @@ struct NomQuiTient: View {
     }
 }
 
+/// Le détail sous un nom. S'il ne tient pas sur sa ligne, il laisse tomber le moins utile.
+struct DetailQuiTient: View {
+    let long: String
+    let court: String?
+    @Environment(\.dynamicTypeSize) private var taille
+
+    var body: some View {
+        if let court, !taille.isAccessibilitySize {
+            ViewThatFits(in: .horizontal) {
+                ecrit(long).lineLimit(1)
+                ecrit(court)
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(long)
+        } else {
+            ecrit(long)
+        }
+    }
+
+    private func ecrit(_ mots: String) -> some View { Text(mots).texte(15, .regular, .gris) }
+}
+
 struct NomEtSous: View {
     let nom: String
     let sous: String

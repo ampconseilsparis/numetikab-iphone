@@ -10,7 +10,7 @@ nonisolated final class Partage: Essai {
         continueAfterFailure = false
         // Il est déjà entré une fois : « Partager » sait chez qui envoyer.
         entrer()
-        manquent(5, Textes.Accueil.achats)
+        manquent(75, Textes.Accueil.achats)
         manquent(2, Textes.Accueil.releves)
 
         let photos = ouvrir("com.apple.mobileslideshow")
@@ -23,7 +23,7 @@ nonisolated final class Partage: Essai {
         attendre(1.5)
         photo("photo-dans-photos")
         partager(photos, "photo")
-        retrouver("photo", 4, Textes.Accueil.achats)
+        retrouver("photo", 74, Textes.Accueil.achats)
 
         let fichiers = ouvrir("com.apple.DocumentsApp")
         let releve = fichiers.cells.matching(NSPredicate(format: "label CONTAINS[c] 'releve'")).firstMatch
