@@ -423,6 +423,13 @@ public struct FichierLu: Codable, Hashable, Sendable {
     public var montant: Montant?
     public var pages: Int?
 
+    public init(lues: Int, deja: [Int] = [], montant: Montant? = nil, pages: Int? = nil) {
+        self.lues = lues
+        self.deja = deja
+        self.montant = montant
+        self.pages = pages
+    }
+
     public var nouvelles: Int { lues - deja.count }
 }
 
