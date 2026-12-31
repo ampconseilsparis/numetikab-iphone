@@ -19,6 +19,8 @@ extension Espace {
         if !voitTout { m.bilan = nil }
         if mois != m.mois { mois = m.mois }
         if bilan != m.bilan { bilan = m.bilan }
+        // Tout est arrivé chez ce fournisseur, et pas par lui : sa page n'a plus rien à montrer.
+        if case .fournisseur(let clef)? = chemins[.achats]?.last, chez(clef) == nil { _ = chemins[.achats]?.popLast() }
         var g = baseGestion
         for r in carnet where ici(r.societe) { g?.appliquer(r) }
         if gestion != g { gestion = g }

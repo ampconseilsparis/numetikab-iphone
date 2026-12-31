@@ -17,6 +17,8 @@ extension Rapprochement {
     static let delai = -5...62
     /// Au-delà, on ne choisit plus : on cherche.
     static let choix = 4
+    /// Un achat par carte sort de la banque dans les trois jours.
+    private static let memesJours = 3
 
     public static func chercher(_ papier: Lecture, dans liste: [Fournisseur]) -> Rapprochement {
         if papier.nature.duMois { return duMois(papier, liste.filter { $0.nature == papier.nature }) }
@@ -58,27 +60,39 @@ extension Rapprochement {
         let memeSomme = ouverts.filter { $0.1.montant == montant }
         let nommes = memeSomme.filter { memeNom($0.0.nom, papier.fournisseur) }
         let restants = nommes.isEmpty ? memeSomme : nommes
+        // C'est la somme d'un autre, et le nom de celui-ci est dans la liste : on ne range pas chez l'autre sans demander.
+        if nommes.isEmpty, !memeSomme.isEmpty, ouverts.contains(where: { memeNom($0.0.nom, papier.fournisseur) }) {
+            return .aConfirmer(proches(memeSomme.map { $0.1 }, papier.jour))
+        }
+        /// Sous un autre nom, la somme et le jour doivent aller ensemble : sinon ce n'est peut-être qu'un hasard.
+        func seul(_ p: Paiement) -> Rapprochement {
+            guard nommes.isEmpty, papier.fournisseur != nil, let paye = p.jour, let du = papier.jour else { return .sur(p.id) }
+            return abs(paye.depuis(du)) <= memesJours ? .sur(p.id) : .aConfirmer([p.id])
+        }
 
-        if let seul = restants.first, restants.count == 1 {
+        if restants.count == 1 {
             // Un loyer, un abonnement : la même somme revient chaque mois. Une date d'un autre mois se vérifie.
-            let dansLesTemps = tombe(papier.jour, seul.1.jour)
-            return dansLesTemps == true || (dansLesTemps == nil && !nommes.isEmpty) ? .sur(seul.1.id) : .aConfirmer([seul.1.id])
+            let p = restants[0].1, dansLesTemps = tombe(papier.jour, p.jour)
+            return dansLesTemps == true || (dansLesTemps == nil && !nommes.isEmpty) ? seul(p) : .aConfirmer([p.id])
         }
         if restants.count > 1 {
-            let duJour = restants.filter { $0.1.jour != nil && $0.1.jour == papier.jour }
-            if duJour.count == 1 { return .sur(duJour[0].1.id) }
+            let siens = restants.map { $0.1 }, duJour = siens.filter { $0.jour != nil && $0.jour == papier.jour }
+            if duJour.count == 1 { return .sur(duJour[0].id) }
+            guard let du = papier.jour else { return .aConfirmer(proches(siens, nil)) }
             // Un seul a été payé après le papier, et dans les temps.
-            let apres = restants.filter { _, p in
-                guard let paye = p.jour, let du = papier.jour else { return false }
-                return paye >= du && tombe(du, paye) == true
+            let apres = siens.filter { p in p.jour.map { $0 >= du } == true && tombe(du, p.jour) == true }.sorted(by: avant)
+            if apres.count == 1 { return seul(apres[0]) }
+            // Un abonnement : payé dans les dix jours, et le suivant ne vient qu'un mois plus tard.
+            if !nommes.isEmpty, apres.count > 1, let un = apres[0].jour, let deux = apres[1].jour, un.depuis(du) <= 10, deux.depuis(un) >= 20 {
+                return .sur(apres[0].id)
             }
-            return apres.count == 1 ? .sur(apres[0].1.id) : .aConfirmer(proches(restants.map { $0.1 }, papier.jour))
+            return .aConfirmer(proches(siens, du))
         }
 
         // Un pourboire, un avoir, un règlement en deux fois : même fournisseur, même jour, montant voisin.
         let voisins = ouverts.filter { f, p in
             guard let jour = p.jour, let du = papier.jour, let paye = p.montant, memeNom(f.nom, papier.fournisseur) else { return false }
-            return abs(jour.depuis(du)) <= 3 && abs(paye.centimes - montant.centimes) * 10 <= montant.centimes
+            return abs(jour.depuis(du)) <= memesJours && abs(paye.centimes - montant.centimes) * 10 <= montant.centimes
         }
         return voisins.isEmpty ? .inconnu : .aConfirmer(proches(voisins.map { $0.1 }, papier.jour))
     }
@@ -89,9 +103,12 @@ extension Rapprochement {
         return delai.contains(paiement.depuis(papier))
     }
 
-    /// Les plus proches de la date du papier, ou les plus récents s'il n'en a pas. Ils restent dans l'ordre de la liste.
-    private static func proches(_ p: [Paiement], _ jour: Jour?) -> [Paiement.ID] {
-        guard p.count > choix else { return p.map(\.id) }
+    private static func avant(_ a: Paiement, _ b: Paiement) -> Bool { (a.jour?.rang ?? 0) < (b.jour?.rang ?? 0) }
+
+    /// Les plus proches de la date du papier, ou les plus récents s'il n'en a pas, dans l'ordre des jours.
+    private static func proches(_ liste: [Paiement], _ jour: Jour?) -> [Paiement.ID] {
+        guard liste.count > choix else { return liste.map(\.id) }
+        let p = liste.sorted(by: avant)
         guard let jour else { return p.suffix(choix).map(\.id) }
         let ecarts: [Int] = p.map { q in q.jour.map { abs($0.depuis(jour)) } ?? .max }
         let gardes = Set(p.indices.sorted { (ecarts[$0], $0) < (ecarts[$1], $1) }.prefix(choix))

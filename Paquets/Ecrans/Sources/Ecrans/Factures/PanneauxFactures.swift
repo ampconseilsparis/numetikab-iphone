@@ -29,11 +29,11 @@ struct ChoixMotif: View {
 
     /// Vide si ce papier est obligatoire.
     init?(_ espace: Espace, _ paiement: Paiement.ID) {
-        guard let (f, p) = espace.fournisseur(de: paiement), let mois = espace.mois else { return nil }
+        guard let (f, p) = espace.fournisseur(de: paiement) else { return nil }
         motifs = Motif.proposes(pour: f.nature)
         guard !motifs.isEmpty else { return nil }
         self.espace = espace
-        self.mois = mois.mois
+        mois = espace.mois?.mois ?? p.jour?.mois ?? espace.aujourdhui.mois
         fournisseur = f
         self.paiement = p
     }
@@ -84,9 +84,9 @@ struct PanneauAutrement: View {
 
     var body: some View {
         PanneauBas(fermer: { espace.montrer(nil) }) {
-            ligne(.mesPhotos, Textes.Envoi.mesPhotos, Textes.Envoi.mesPhotosSous) { espace.choisir(.photos, pour: but) }
+            ligne(.mesPhotos, Textes.Envoi.mesPhotos, Textes.Envoi.mesPhotosSous) { espace.choisir(.photos, pour: but, chez: espace.prise.chez) }
             Trait()
-            ligne(.fichier, Textes.Envoi.unFichier, Textes.Envoi.unFichierSous) { espace.choisir(.fichiers, pour: but) }
+            ligne(.fichier, Textes.Envoi.unFichier, Textes.Envoi.unFichierSous) { espace.choisir(.fichiers, pour: but, chez: espace.prise.chez) }
             if let adresse = espace.societe?.adressePapiers, !adresse.isEmpty {
                 Trait()
                 ligne(.mail, Textes.Envoi.unMail, Textes.Envoi.unMailSous(adresse)) { espace.copierAdresse() }

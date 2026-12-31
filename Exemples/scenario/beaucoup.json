@@ -1,0 +1,1431 @@
+{
+ "societe": "pizza-soleil",
+ "mois": {
+  "annee": 2026,
+  "mois": 12,
+  "attendus": 37,
+  "sans_vous": 0,
+  "tva_le": "2027-01-25",
+  "prochaine_demande": "2027-02-05",
+  "prochains_releves": 1,
+  "prochaines_caisses": 1,
+  "fournisseurs": [
+   {
+    "id": "releve-banque-des-lilas",
+    "nom": "Banque des Lilas",
+    "nature": "releve",
+    "ou": "Ouvrez-le dans l’application de votre banque, rubrique Documents.",
+    "paiements": [
+     { "id": "dec-releve", "jour": "2026-12-31" }
+    ]
+   },
+   {
+    "id": "ticket_z-votre-caisse",
+    "nom": "Votre caisse",
+    "nature": "ticket_z",
+    "ou": "Sur la caisse, cherchez la clôture du mois. Elle imprime un seul ticket pour tout le mois.",
+    "paiements": [
+     { "id": "dec-caisse", "jour": "2026-12-31" }
+    ]
+   },
+   {
+    "id": "halles-moreau",
+    "nom": "Halles Moreau",
+    "nature": "facture",
+    "ou": "Regardez d’abord dans vos mails, puis sur le site du fournisseur.",
+    "paiements": [
+     { "id": "dec-halles-moreau-1", "jour": "2026-12-04", "montant": 81767, "moyen": "par prélèvement" },
+     { "id": "dec-halles-moreau-2", "jour": "2026-12-09", "montant": 127167, "moyen": "par prélèvement" },
+     { "id": "dec-halles-moreau-3", "jour": "2026-12-13", "montant": 98632, "moyen": "par prélèvement" },
+     { "id": "dec-halles-moreau-4", "jour": "2026-12-17", "montant": 160263, "moyen": "par prélèvement" },
+     { "id": "dec-halles-moreau-5", "jour": "2026-12-22", "montant": 88771, "moyen": "par prélèvement" },
+     { "id": "dec-halles-moreau-6", "jour": "2026-12-28", "montant": 113987, "moyen": "par prélèvement" }
+    ]
+   },
+   {
+    "id": "boissons-dorval",
+    "nom": "Boissons Dorval",
+    "nature": "facture",
+    "ou": "Regardez d’abord dans vos mails, puis sur le site du fournisseur.",
+    "paiements": [
+     { "id": "dec-boissons-dorval-1", "jour": "2026-12-03", "montant": 83279 },
+     { "id": "dec-boissons-dorval-2", "jour": "2026-12-14", "montant": 74592 },
+     { "id": "dec-boissons-dorval-3", "jour": "2026-12-21", "montant": 67786 },
+     { "id": "dec-boissons-dorval-4", "jour": "2026-12-25", "montant": 61213 }
+    ]
+   },
+   {
+    "id": "boucherie-vernet",
+    "nom": "Boucherie Vernet",
+    "nature": "facture",
+    "ou": "Regardez d’abord dans vos mails, puis sur le site du fournisseur.",
+    "paiements": [
+     { "id": "dec-boucherie-vernet-1", "jour": "2026-12-07", "montant": 97697 },
+     { "id": "dec-boucherie-vernet-2", "jour": "2026-12-11", "montant": 78614 },
+     { "id": "dec-boucherie-vernet-3", "jour": "2026-12-20", "montant": 85417 }
+    ]
+   },
+   {
+    "id": "des-lilas",
+    "nom": "SCI des Lilas",
+    "nature": "facture",
+    "ou": "Regardez d’abord dans vos mails, puis sur le site du fournisseur.",
+    "paiements": [
+     { "id": "dec-des-lilas-1", "jour": "2026-12-01", "montant": 185000, "moyen": "par virement" }
+    ]
+   },
+   {
+    "id": "primeurs-lacroix",
+    "nom": "Primeurs Lacroix",
+    "nature": "facture",
+    "ou": "Regardez d’abord dans vos mails, puis sur le site du fournisseur.",
+    "paiements": [
+     { "id": "dec-primeurs-lacroix-1", "jour": "2026-12-03", "montant": 20615, "moyen": "par carte" },
+     { "id": "dec-primeurs-lacroix-2", "jour": "2026-12-14", "montant": 35809, "moyen": "par carte" },
+     { "id": "dec-primeurs-lacroix-3", "jour": "2026-12-18", "montant": 32296, "moyen": "par carte" },
+     { "id": "dec-primeurs-lacroix-4", "jour": "2026-12-27", "montant": 32584, "moyen": "par carte" }
+    ]
+   },
+   {
+    "id": "cremerie-blanchet",
+    "nom": "Crémerie Blanchet",
+    "nature": "facture",
+    "ou": "Regardez d’abord dans vos mails, puis sur le site du fournisseur.",
+    "paiements": [
+     { "id": "dec-cremerie-blanchet-1", "jour": "2026-12-09", "montant": 22453 },
+     { "id": "dec-cremerie-blanchet-2", "jour": "2026-12-16", "montant": 35235 }
+    ]
+   },
+   {
+    "id": "froid-express",
+    "nom": "Froid Express",
+    "nature": "facture",
+    "ou": "Regardez d’abord dans vos mails, puis sur le site du fournisseur.",
+    "paiements": [
+     { "id": "dec-froid-express-1", "jour": "2026-12-08", "montant": 36495, "moyen": "par carte" }
+    ]
+   },
+   {
+    "id": "station-bellevue",
+    "nom": "Station Bellevue",
+    "nature": "facture",
+    "ou": "Regardez d’abord dans vos mails, puis sur le site du fournisseur.",
+    "paiements": [
+     { "id": "dec-station-bellevue-1", "jour": "2026-12-02", "montant": 6756, "moyen": "par carte" },
+     { "id": "dec-station-bellevue-2", "jour": "2026-12-19", "montant": 8038, "moyen": "par carte" },
+     { "id": "dec-station-bellevue-3", "jour": "2026-12-24", "montant": 5000, "moyen": "par carte" }
+    ]
+   },
+   {
+    "id": "emballages-rivet",
+    "nom": "Emballages Rivet",
+    "nature": "facture",
+    "ou": "Regardez d’abord dans vos mails, puis sur le site du fournisseur.",
+    "paiements": [
+     { "id": "dec-emballages-rivet-1", "jour": "2026-12-12", "montant": 19161, "moyen": "par carte" }
+    ]
+   },
+   {
+    "id": "linge-du-canal",
+    "nom": "Linge du Canal",
+    "nature": "facture",
+    "ou": "Regardez d’abord dans vos mails, puis sur le site du fournisseur.",
+    "paiements": [
+     { "id": "dec-linge-du-canal-1", "jour": "2026-12-10", "montant": 14000, "moyen": "par prélèvement" }
+    ]
+   }
+  ],
+  "sources": [],
+  "propositions": []
+ },
+ "bilan": {
+  "annee": 2026,
+  "total": 48620000,
+  "gestes": [
+   {
+    "id": "2026-halles-moreau",
+    "nom": "Halles Moreau",
+    "genre": "fichier",
+    "piece": "factures",
+    "nombre": 49,
+    "montant": 5838025,
+    "par_mois": [4, 3, 5, 2, 7, 2, 10, 3, 7, 4, 2, 0],
+    "paiements": [
+     { "id": "an-halles-moreau-1", "jour": "2026-01-05", "montant": 98382, "moyen": "par prélèvement" },
+     { "id": "an-halles-moreau-2", "jour": "2026-01-15", "montant": 79754, "moyen": "par prélèvement" },
+     { "id": "an-halles-moreau-3", "jour": "2026-01-16", "montant": 82195, "moyen": "par prélèvement" },
+     { "id": "an-halles-moreau-4", "jour": "2026-01-16", "montant": 80489, "moyen": "par prélèvement" },
+     { "id": "an-halles-moreau-5", "jour": "2026-02-04", "montant": 136022, "moyen": "par prélèvement" },
+     { "id": "an-halles-moreau-6", "jour": "2026-02-23", "montant": 129070, "moyen": "par prélèvement" },
+     { "id": "an-halles-moreau-7", "jour": "2026-02-28", "montant": 94309, "moyen": "par prélèvement" },
+     { "id": "an-halles-moreau-8", "jour": "2026-03-10", "montant": 123850, "moyen": "par prélèvement" },
+     { "id": "an-halles-moreau-9", "jour": "2026-03-12", "montant": 137934, "moyen": "par prélèvement" },
+     { "id": "an-halles-moreau-10", "jour": "2026-03-15", "montant": 154407, "moyen": "par prélèvement" },
+     { "id": "an-halles-moreau-11", "jour": "2026-03-23", "montant": 153980, "moyen": "par prélèvement" },
+     { "id": "an-halles-moreau-12", "jour": "2026-03-25", "montant": 162783, "moyen": "par prélèvement" },
+     { "id": "an-halles-moreau-13", "jour": "2026-04-03", "montant": 154120, "moyen": "par prélèvement" },
+     { "id": "an-halles-moreau-14", "jour": "2026-04-15", "montant": 112447, "moyen": "par prélèvement" },
+     { "id": "an-halles-moreau-15", "jour": "2026-05-01", "montant": 138338, "moyen": "par prélèvement" },
+     { "id": "an-halles-moreau-16", "jour": "2026-05-04", "montant": 125135, "moyen": "par prélèvement" },
+     { "id": "an-halles-moreau-17", "jour": "2026-05-09", "montant": 84748, "moyen": "par prélèvement" },
+     { "id": "an-halles-moreau-18", "jour": "2026-05-19", "montant": 123081, "moyen": "par prélèvement" },
+     { "id": "an-halles-moreau-19", "jour": "2026-05-24", "montant": 78973, "moyen": "par prélèvement" },
+     { "id": "an-halles-moreau-20", "jour": "2026-05-26", "montant": 110342, "moyen": "par prélèvement" },
+     { "id": "an-halles-moreau-21", "jour": "2026-05-28", "montant": 123739, "moyen": "par prélèvement" },
+     { "id": "an-halles-moreau-22", "jour": "2026-06-19", "montant": 88298, "moyen": "par prélèvement" },
+     { "id": "an-halles-moreau-23", "jour": "2026-06-24", "montant": 79925, "moyen": "par prélèvement" },
+     { "id": "an-halles-moreau-24", "jour": "2026-07-03", "montant": 127112, "moyen": "par prélèvement" },
+     { "id": "an-halles-moreau-25", "jour": "2026-07-04", "montant": 96263, "moyen": "par prélèvement" },
+     { "id": "an-halles-moreau-26", "jour": "2026-07-06", "montant": 149885, "moyen": "par prélèvement" },
+     { "id": "an-halles-moreau-28", "jour": "2026-07-11", "montant": 128249, "moyen": "par prélèvement" },
+     { "id": "an-halles-moreau-27", "jour": "2026-07-11", "montant": 109567, "moyen": "par prélèvement" },
+     { "id": "an-halles-moreau-29", "jour": "2026-07-14", "montant": 143156, "moyen": "par prélèvement" },
+     { "id": "an-halles-moreau-30", "jour": "2026-07-15", "montant": 77902, "moyen": "par prélèvement" },
+     { "id": "an-halles-moreau-31", "jour": "2026-07-17", "montant": 119472, "moyen": "par prélèvement" },
+     { "id": "an-halles-moreau-32", "jour": "2026-07-18", "montant": 94102, "moyen": "par prélèvement" },
+     { "id": "an-halles-moreau-33", "jour": "2026-07-21", "montant": 128838, "moyen": "par prélèvement" },
+     { "id": "an-halles-moreau-34", "jour": "2026-08-17", "montant": 128216, "moyen": "par prélèvement" },
+     { "id": "an-halles-moreau-36", "jour": "2026-08-22", "montant": 148992, "moyen": "par prélèvement" },
+     { "id": "an-halles-moreau-35", "jour": "2026-08-22", "montant": 132550, "moyen": "par prélèvement" },
+     { "id": "an-halles-moreau-37", "jour": "2026-09-01", "montant": 100009, "moyen": "par prélèvement" },
+     { "id": "an-halles-moreau-38", "jour": "2026-09-03", "montant": 146054, "moyen": "par prélèvement" },
+     { "id": "an-halles-moreau-39", "jour": "2026-09-05", "montant": 143447, "moyen": "par prélèvement" },
+     { "id": "an-halles-moreau-40", "jour": "2026-09-12", "montant": 126436, "moyen": "par prélèvement" },
+     { "id": "an-halles-moreau-41", "jour": "2026-09-15", "montant": 118462, "moyen": "par prélèvement" },
+     { "id": "an-halles-moreau-42", "jour": "2026-09-18", "montant": 95778, "moyen": "par prélèvement" },
+     { "id": "an-halles-moreau-43", "jour": "2026-09-27", "montant": 165740, "moyen": "par prélèvement" },
+     { "id": "an-halles-moreau-44", "jour": "2026-10-07", "montant": 110111, "moyen": "par prélèvement" },
+     { "id": "an-halles-moreau-45", "jour": "2026-10-10", "montant": 75646, "moyen": "par prélèvement" },
+     { "id": "an-halles-moreau-46", "jour": "2026-10-15", "montant": 133177, "moyen": "par prélèvement" },
+     { "id": "an-halles-moreau-47", "jour": "2026-10-15", "montant": 89065, "moyen": "par prélèvement" },
+     { "id": "an-halles-moreau-48", "jour": "2026-11-05", "montant": 149651, "moyen": "par prélèvement" },
+     { "id": "an-halles-moreau-49", "jour": "2026-11-25", "montant": 147824, "moyen": "par prélèvement" }
+    ],
+    "destinataire": "Halles Moreau",
+    "objet": "Factures 2026",
+    "corps": "Pouvez-vous m’envoyer le double de mes factures de janvier à novembre 2026 ? Il m’en manque 49.\n\nVoici les paiements :\n5 janvier, 983,82 €\n15 janvier, 797,54 €\n16 janvier, 821,95 €\n16 janvier, 804,89 €\n4 février, 1 360,22 €\n23 février, 1 290,70 €\n28 février, 943,09 €\n10 mars, 1 238,50 €\n12 mars, 1 379,34 €\n15 mars, 1 544,07 €\n23 mars, 1 539,80 €\n25 mars, 1 627,83 €\n3 avril, 1 541,20 €\n15 avril, 1 124,47 €\n1er mai, 1 383,38 €\n4 mai, 1 251,35 €\n9 mai, 847,48 €\n19 mai, 1 230,81 €\n24 mai, 789,73 €\n26 mai, 1 103,42 €\n28 mai, 1 237,39 €\n19 juin, 882,98 €\n24 juin, 799,25 €\n3 juillet, 1 271,12 €\n4 juillet, 962,63 €\n6 juillet, 1 498,85 €\n11 juillet, 1 282,49 €\n11 juillet, 1 095,67 €\n14 juillet, 1 431,56 €\n15 juillet, 779,02 €\net 19 autres",
+    "etapes": [
+     "Dans votre compte Halles Moreau, ouvrez « Mes factures ».",
+     "Choisissez 2026, puis « Tout télécharger ».",
+     "Touchez Partager, puis NumetiKab."
+    ]
+   },
+   {
+    "id": "2026-boissons-dorval",
+    "nom": "Boissons Dorval",
+    "genre": "mail",
+    "piece": "factures",
+    "nombre": 51,
+    "montant": 3175613,
+    "par_mois": [3, 4, 3, 6, 5, 3, 8, 9, 5, 3, 2, 0],
+    "paiements": [
+     { "id": "an-boissons-dorval-1", "jour": "2026-01-13", "montant": 86414 },
+     { "id": "an-boissons-dorval-2", "jour": "2026-01-13", "montant": 46237 },
+     { "id": "an-boissons-dorval-3", "jour": "2026-01-18", "montant": 43985 },
+     { "id": "an-boissons-dorval-4", "jour": "2026-02-01", "montant": 45919 },
+     { "id": "an-boissons-dorval-5", "jour": "2026-02-02", "montant": 82230 },
+     { "id": "an-boissons-dorval-6", "jour": "2026-02-13", "montant": 46596 },
+     { "id": "an-boissons-dorval-7", "jour": "2026-02-27", "montant": 78512 },
+     { "id": "an-boissons-dorval-8", "jour": "2026-03-03", "montant": 49232 },
+     { "id": "an-boissons-dorval-9", "jour": "2026-03-07", "montant": 65872 },
+     { "id": "an-boissons-dorval-10", "jour": "2026-03-28", "montant": 74032 },
+     { "id": "an-boissons-dorval-12", "jour": "2026-04-04", "montant": 72710 },
+     { "id": "an-boissons-dorval-11", "jour": "2026-04-04", "montant": 42033 },
+     { "id": "an-boissons-dorval-13", "jour": "2026-04-11", "montant": 76087 },
+     { "id": "an-boissons-dorval-14", "jour": "2026-04-13", "montant": 50491 },
+     { "id": "an-boissons-dorval-16", "jour": "2026-04-17", "montant": 79437 },
+     { "id": "an-boissons-dorval-15", "jour": "2026-04-17", "montant": 64690 },
+     { "id": "an-boissons-dorval-17", "jour": "2026-05-01", "montant": 85121 },
+     { "id": "an-boissons-dorval-18", "jour": "2026-05-13", "montant": 44149 },
+     { "id": "an-boissons-dorval-19", "jour": "2026-05-18", "montant": 51451 },
+     { "id": "an-boissons-dorval-20", "jour": "2026-05-22", "montant": 53527 },
+     { "id": "an-boissons-dorval-21", "jour": "2026-05-24", "montant": 86032 },
+     { "id": "an-boissons-dorval-22", "jour": "2026-06-02", "montant": 53954 },
+     { "id": "an-boissons-dorval-23", "jour": "2026-06-14", "montant": 59717 },
+     { "id": "an-boissons-dorval-24", "jour": "2026-06-28", "montant": 69805 },
+     { "id": "an-boissons-dorval-25", "jour": "2026-07-04", "montant": 56982 },
+     { "id": "an-boissons-dorval-26", "jour": "2026-07-05", "montant": 43662 },
+     { "id": "an-boissons-dorval-27", "jour": "2026-07-10", "montant": 72273 },
+     { "id": "an-boissons-dorval-28", "jour": "2026-07-20", "montant": 77198 },
+     { "id": "an-boissons-dorval-29", "jour": "2026-07-25", "montant": 62791 },
+     { "id": "an-boissons-dorval-30", "jour": "2026-07-26", "montant": 61891 },
+     { "id": "an-boissons-dorval-31", "jour": "2026-07-27", "montant": 45307 },
+     { "id": "an-boissons-dorval-32", "jour": "2026-07-28", "montant": 54289 },
+     { "id": "an-boissons-dorval-33", "jour": "2026-08-03", "montant": 74559 },
+     { "id": "an-boissons-dorval-34", "jour": "2026-08-04", "montant": 74953 },
+     { "id": "an-boissons-dorval-35", "jour": "2026-08-05", "montant": 79605 },
+     { "id": "an-boissons-dorval-36", "jour": "2026-08-12", "montant": 61591 },
+     { "id": "an-boissons-dorval-37", "jour": "2026-08-16", "montant": 60880 },
+     { "id": "an-boissons-dorval-38", "jour": "2026-08-16", "montant": 57934 },
+     { "id": "an-boissons-dorval-39", "jour": "2026-08-17", "montant": 83103 },
+     { "id": "an-boissons-dorval-40", "jour": "2026-08-20", "montant": 53366 },
+     { "id": "an-boissons-dorval-41", "jour": "2026-08-28", "montant": 47023 },
+     { "id": "an-boissons-dorval-42", "jour": "2026-09-06", "montant": 64059 },
+     { "id": "an-boissons-dorval-43", "jour": "2026-09-18", "montant": 44177 },
+     { "id": "an-boissons-dorval-44", "jour": "2026-09-25", "montant": 70307 },
+     { "id": "an-boissons-dorval-45", "jour": "2026-09-25", "montant": 66754 },
+     { "id": "an-boissons-dorval-46", "jour": "2026-09-28", "montant": 44599 },
+     { "id": "an-boissons-dorval-47", "jour": "2026-10-03", "montant": 77302 },
+     { "id": "an-boissons-dorval-48", "jour": "2026-10-10", "montant": 42424 },
+     { "id": "an-boissons-dorval-49", "jour": "2026-10-16", "montant": 42340 },
+     { "id": "an-boissons-dorval-50", "jour": "2026-11-08", "montant": 61863 },
+     { "id": "an-boissons-dorval-51", "jour": "2026-11-22", "montant": 86148 }
+    ],
+    "destinataire": "Boissons Dorval",
+    "mail": "factures@exemple.fr",
+    "objet": "Factures 2026",
+    "corps": "Pouvez-vous m’envoyer le double de mes factures de janvier à novembre 2026 ? Il m’en manque 51.\n\nVoici les paiements :\n13 janvier, 864,14 €\n13 janvier, 462,37 €\n18 janvier, 439,85 €\n1er février, 459,19 €\n2 février, 822,30 €\n13 février, 465,96 €\n27 février, 785,12 €\n3 mars, 492,32 €\n7 mars, 658,72 €\n28 mars, 740,32 €\n4 avril, 727,10 €\n4 avril, 420,33 €\n11 avril, 760,87 €\n13 avril, 504,91 €\n17 avril, 794,37 €\n17 avril, 646,90 €\n1er mai, 851,21 €\n13 mai, 441,49 €\n18 mai, 514,51 €\n22 mai, 535,27 €\n24 mai, 860,32 €\n2 juin, 539,54 €\n14 juin, 597,17 €\n28 juin, 698,05 €\n4 juillet, 569,82 €\n5 juillet, 436,62 €\n10 juillet, 722,73 €\n20 juillet, 771,98 €\n25 juillet, 627,91 €\n26 juillet, 618,91 €\net 21 autres"
+   },
+   {
+    "id": "2026-des-lilas",
+    "nom": "SCI des Lilas",
+    "en_phrase": "le loyer",
+    "genre": "mail",
+    "piece": "releve",
+    "nombre": 11,
+    "montant": 2035000,
+    "par_mois": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0],
+    "paiements": [
+     { "id": "an-des-lilas-1", "jour": "2026-01-01", "montant": 185000, "moyen": "par virement" },
+     { "id": "an-des-lilas-2", "jour": "2026-02-01", "montant": 185000, "moyen": "par virement" },
+     { "id": "an-des-lilas-3", "jour": "2026-03-01", "montant": 185000, "moyen": "par virement" },
+     { "id": "an-des-lilas-4", "jour": "2026-04-01", "montant": 185000, "moyen": "par virement" },
+     { "id": "an-des-lilas-5", "jour": "2026-05-01", "montant": 185000, "moyen": "par virement" },
+     { "id": "an-des-lilas-6", "jour": "2026-06-01", "montant": 185000, "moyen": "par virement" },
+     { "id": "an-des-lilas-7", "jour": "2026-07-01", "montant": 185000, "moyen": "par virement" },
+     { "id": "an-des-lilas-8", "jour": "2026-08-01", "montant": 185000, "moyen": "par virement" },
+     { "id": "an-des-lilas-9", "jour": "2026-09-01", "montant": 185000, "moyen": "par virement" },
+     { "id": "an-des-lilas-10", "jour": "2026-10-01", "montant": 185000, "moyen": "par virement" },
+     { "id": "an-des-lilas-11", "jour": "2026-11-01", "montant": 185000, "moyen": "par virement" }
+    ],
+    "destinataire": "SCI des Lilas",
+    "objet": "Loyers 2026",
+    "corps": "Pouvez-vous m’envoyer le relevé de mes loyers de janvier à novembre 2026 ? Avec la TVA, s’il y en a.\n\nVoici les paiements :\n1er janvier, 1 850 €\n1er février, 1 850 €\n1er mars, 1 850 €\n1er avril, 1 850 €\n1er mai, 1 850 €\n1er juin, 1 850 €\n1er juillet, 1 850 €\n1er août, 1 850 €\n1er septembre, 1 850 €\n1er octobre, 1 850 €\n1er novembre, 1 850 €"
+   },
+   {
+    "id": "2026-boucherie-vernet",
+    "nom": "Boucherie Vernet",
+    "genre": "mail",
+    "piece": "factures",
+    "nombre": 24,
+    "montant": 2002761,
+    "par_mois": [1, 1, 1, 4, 5, 1, 1, 3, 2, 2, 3, 0],
+    "paiements": [
+     { "id": "an-boucherie-vernet-1", "jour": "2026-01-24", "montant": 74159 },
+     { "id": "an-boucherie-vernet-2", "jour": "2026-02-01", "montant": 75862 },
+     { "id": "an-boucherie-vernet-3", "jour": "2026-03-01", "montant": 90103 },
+     { "id": "an-boucherie-vernet-4", "jour": "2026-04-02", "montant": 58724 },
+     { "id": "an-boucherie-vernet-5", "jour": "2026-04-07", "montant": 97702 },
+     { "id": "an-boucherie-vernet-6", "jour": "2026-04-20", "montant": 99088 },
+     { "id": "an-boucherie-vernet-7", "jour": "2026-04-22", "montant": 68795 },
+     { "id": "an-boucherie-vernet-8", "jour": "2026-05-06", "montant": 83010 },
+     { "id": "an-boucherie-vernet-9", "jour": "2026-05-18", "montant": 79614 },
+     { "id": "an-boucherie-vernet-10", "jour": "2026-05-18", "montant": 52017 },
+     { "id": "an-boucherie-vernet-11", "jour": "2026-05-19", "montant": 85439 },
+     { "id": "an-boucherie-vernet-12", "jour": "2026-05-25", "montant": 79240 },
+     { "id": "an-boucherie-vernet-13", "jour": "2026-06-27", "montant": 66025 },
+     { "id": "an-boucherie-vernet-14", "jour": "2026-07-20", "montant": 107691 },
+     { "id": "an-boucherie-vernet-16", "jour": "2026-08-07", "montant": 83120 },
+     { "id": "an-boucherie-vernet-15", "jour": "2026-08-07", "montant": 63756 },
+     { "id": "an-boucherie-vernet-17", "jour": "2026-08-23", "montant": 94032 },
+     { "id": "an-boucherie-vernet-18", "jour": "2026-09-02", "montant": 81430 },
+     { "id": "an-boucherie-vernet-19", "jour": "2026-09-18", "montant": 81000 },
+     { "id": "an-boucherie-vernet-20", "jour": "2026-10-17", "montant": 91107 },
+     { "id": "an-boucherie-vernet-21", "jour": "2026-10-24", "montant": 79951 },
+     { "id": "an-boucherie-vernet-22", "jour": "2026-11-07", "montant": 104822 },
+     { "id": "an-boucherie-vernet-23", "jour": "2026-11-17", "montant": 102553 },
+     { "id": "an-boucherie-vernet-24", "jour": "2026-11-27", "montant": 103521 }
+    ],
+    "destinataire": "Boucherie Vernet",
+    "objet": "Factures 2026",
+    "corps": "Pouvez-vous m’envoyer le double de mes factures de janvier à novembre 2026 ? Il m’en manque 24.\n\nVoici les paiements :\n24 janvier, 741,59 €\n1er février, 758,62 €\n1er mars, 901,03 €\n2 avril, 587,24 €\n7 avril, 977,02 €\n20 avril, 990,88 €\n22 avril, 687,95 €\n6 mai, 830,10 €\n18 mai, 796,14 €\n18 mai, 520,17 €\n19 mai, 854,39 €\n25 mai, 792,40 €\n27 juin, 660,25 €\n20 juillet, 1 076,91 €\n7 août, 831,20 €\n7 août, 637,56 €\n23 août, 940,32 €\n2 septembre, 814,30 €\n18 septembre, 810 €\n17 octobre, 911,07 €\n24 octobre, 799,51 €\n7 novembre, 1 048,22 €\n17 novembre, 1 025,53 €\n27 novembre, 1 035,21 €"
+   },
+   {
+    "id": "2026-primeurs-lacroix",
+    "nom": "Primeurs Lacroix",
+    "genre": "mail",
+    "piece": "factures",
+    "nombre": 39,
+    "montant": 1045711,
+    "par_mois": [2, 1, 3, 5, 4, 1, 9, 4, 4, 2, 4, 0],
+    "paiements": [
+     { "id": "an-primeurs-lacroix-1", "jour": "2026-01-10", "montant": 30266, "moyen": "par carte" },
+     { "id": "an-primeurs-lacroix-2", "jour": "2026-01-25", "montant": 24302, "moyen": "par carte" },
+     { "id": "an-primeurs-lacroix-3", "jour": "2026-02-15", "montant": 33224, "moyen": "par carte" },
+     { "id": "an-primeurs-lacroix-4", "jour": "2026-03-04", "montant": 16958, "moyen": "par carte" },
+     { "id": "an-primeurs-lacroix-5", "jour": "2026-03-08", "montant": 19383, "moyen": "par carte" },
+     { "id": "an-primeurs-lacroix-6", "jour": "2026-03-21", "montant": 18353, "moyen": "par carte" },
+     { "id": "an-primeurs-lacroix-7", "jour": "2026-04-09", "montant": 31290, "moyen": "par carte" },
+     { "id": "an-primeurs-lacroix-8", "jour": "2026-04-12", "montant": 30788, "moyen": "par carte" },
+     { "id": "an-primeurs-lacroix-9", "jour": "2026-04-21", "montant": 17878, "moyen": "par carte" },
+     { "id": "an-primeurs-lacroix-10", "jour": "2026-04-24", "montant": 16443, "moyen": "par carte" },
+     { "id": "an-primeurs-lacroix-11", "jour": "2026-04-26", "montant": 29888, "moyen": "par carte" },
+     { "id": "an-primeurs-lacroix-12", "jour": "2026-05-08", "montant": 27551, "moyen": "par carte" },
+     { "id": "an-primeurs-lacroix-13", "jour": "2026-05-16", "montant": 27687, "moyen": "par carte" },
+     { "id": "an-primeurs-lacroix-14", "jour": "2026-05-22", "montant": 18240, "moyen": "par carte" },
+     { "id": "an-primeurs-lacroix-15", "jour": "2026-05-26", "montant": 32617, "moyen": "par carte" },
+     { "id": "an-primeurs-lacroix-16", "jour": "2026-06-03", "montant": 29862, "moyen": "par carte" },
+     { "id": "an-primeurs-lacroix-17", "jour": "2026-07-01", "montant": 34078, "moyen": "par carte" },
+     { "id": "an-primeurs-lacroix-19", "jour": "2026-07-04", "montant": 34522, "moyen": "par carte" },
+     { "id": "an-primeurs-lacroix-18", "jour": "2026-07-04", "montant": 19243, "moyen": "par carte" },
+     { "id": "an-primeurs-lacroix-20", "jour": "2026-07-07", "montant": 26202, "moyen": "par carte" },
+     { "id": "an-primeurs-lacroix-21", "jour": "2026-07-12", "montant": 33708, "moyen": "par carte" },
+     { "id": "an-primeurs-lacroix-22", "jour": "2026-07-15", "montant": 17899, "moyen": "par carte" },
+     { "id": "an-primeurs-lacroix-23", "jour": "2026-07-17", "montant": 33314, "moyen": "par carte" },
+     { "id": "an-primeurs-lacroix-24", "jour": "2026-07-24", "montant": 18476, "moyen": "par carte" },
+     { "id": "an-primeurs-lacroix-25", "jour": "2026-07-26", "montant": 21776, "moyen": "par carte" },
+     { "id": "an-primeurs-lacroix-26", "jour": "2026-08-04", "montant": 20288, "moyen": "par carte" },
+     { "id": "an-primeurs-lacroix-28", "jour": "2026-08-16", "montant": 33364, "moyen": "par carte" },
+     { "id": "an-primeurs-lacroix-27", "jour": "2026-08-16", "montant": 33111, "moyen": "par carte" },
+     { "id": "an-primeurs-lacroix-29", "jour": "2026-08-18", "montant": 32997, "moyen": "par carte" },
+     { "id": "an-primeurs-lacroix-30", "jour": "2026-09-01", "montant": 27234, "moyen": "par carte" },
+     { "id": "an-primeurs-lacroix-31", "jour": "2026-09-02", "montant": 29990, "moyen": "par carte" },
+     { "id": "an-primeurs-lacroix-32", "jour": "2026-09-22", "montant": 33861, "moyen": "par carte" },
+     { "id": "an-primeurs-lacroix-33", "jour": "2026-09-28", "montant": 26912, "moyen": "par carte" },
+     { "id": "an-primeurs-lacroix-34", "jour": "2026-10-09", "montant": 21955, "moyen": "par carte" },
+     { "id": "an-primeurs-lacroix-35", "jour": "2026-10-14", "montant": 31233, "moyen": "par carte" },
+     { "id": "an-primeurs-lacroix-36", "jour": "2026-11-07", "montant": 27226, "moyen": "par carte" },
+     { "id": "an-primeurs-lacroix-37", "jour": "2026-11-08", "montant": 17312, "moyen": "par carte" },
+     { "id": "an-primeurs-lacroix-38", "jour": "2026-11-19", "montant": 36024, "moyen": "par carte" },
+     { "id": "an-primeurs-lacroix-39", "jour": "2026-11-22", "montant": 30256, "moyen": "par carte" }
+    ],
+    "destinataire": "Primeurs Lacroix",
+    "objet": "Factures 2026",
+    "corps": "Pouvez-vous m’envoyer le double de mes factures de janvier à novembre 2026 ? Il m’en manque 39.\n\nVoici les paiements :\n10 janvier, 302,66 €\n25 janvier, 243,02 €\n15 février, 332,24 €\n4 mars, 169,58 €\n8 mars, 193,83 €\n21 mars, 183,53 €\n9 avril, 312,90 €\n12 avril, 307,88 €\n21 avril, 178,78 €\n24 avril, 164,43 €\n26 avril, 298,88 €\n8 mai, 275,51 €\n16 mai, 276,87 €\n22 mai, 182,40 €\n26 mai, 326,17 €\n3 juin, 298,62 €\n1er juillet, 340,78 €\n4 juillet, 345,22 €\n4 juillet, 192,43 €\n7 juillet, 262,02 €\n12 juillet, 337,08 €\n15 juillet, 178,99 €\n17 juillet, 333,14 €\n24 juillet, 184,76 €\n26 juillet, 217,76 €\n4 août, 202,88 €\n16 août, 333,64 €\n16 août, 331,11 €\n18 août, 329,97 €\n1er septembre, 272,34 €\net 9 autres"
+   },
+   {
+    "id": "2026-moulin-perrault",
+    "nom": "Moulin Perrault",
+    "genre": "mail",
+    "piece": "factures",
+    "nombre": 11,
+    "montant": 461937,
+    "par_mois": [0, 0, 4, 0, 0, 1, 0, 2, 3, 0, 1, 0],
+    "paiements": [
+     { "id": "an-moulin-perrault-1", "jour": "2026-03-03", "montant": 57926 },
+     { "id": "an-moulin-perrault-2", "jour": "2026-03-13", "montant": 28526 },
+     { "id": "an-moulin-perrault-3", "jour": "2026-03-16", "montant": 30723 },
+     { "id": "an-moulin-perrault-4", "jour": "2026-03-17", "montant": 47609 },
+     { "id": "an-moulin-perrault-5", "jour": "2026-06-24", "montant": 34530 },
+     { "id": "an-moulin-perrault-6", "jour": "2026-08-17", "montant": 54322 },
+     { "id": "an-moulin-perrault-7", "jour": "2026-08-28", "montant": 57780 },
+     { "id": "an-moulin-perrault-8", "jour": "2026-09-06", "montant": 27800 },
+     { "id": "an-moulin-perrault-9", "jour": "2026-09-13", "montant": 36822 },
+     { "id": "an-moulin-perrault-10", "jour": "2026-09-15", "montant": 32090 },
+     { "id": "an-moulin-perrault-11", "jour": "2026-11-28", "montant": 53809 }
+    ],
+    "destinataire": "Moulin Perrault",
+    "objet": "Factures 2026",
+    "corps": "Pouvez-vous m’envoyer le double de mes factures de mars à novembre 2026 ? Il m’en manque 11.\n\nVoici les paiements :\n3 mars, 579,26 €\n13 mars, 285,26 €\n16 mars, 307,23 €\n17 mars, 476,09 €\n24 juin, 345,30 €\n17 août, 543,22 €\n28 août, 577,80 €\n6 septembre, 278 €\n13 septembre, 368,22 €\n15 septembre, 320,90 €\n28 novembre, 538,09 €"
+   },
+   {
+    "id": "2026-cremerie-blanchet",
+    "nom": "Crémerie Blanchet",
+    "genre": "mail",
+    "piece": "factures",
+    "nombre": 12,
+    "montant": 370630,
+    "par_mois": [1, 1, 0, 1, 1, 1, 1, 2, 2, 2, 0, 0],
+    "paiements": [
+     { "id": "an-cremerie-blanchet-1", "jour": "2026-01-18", "montant": 33532 },
+     { "id": "an-cremerie-blanchet-2", "jour": "2026-02-04", "montant": 35430 },
+     { "id": "an-cremerie-blanchet-3", "jour": "2026-04-04", "montant": 24053 },
+     { "id": "an-cremerie-blanchet-4", "jour": "2026-05-16", "montant": 26792 },
+     { "id": "an-cremerie-blanchet-5", "jour": "2026-06-10", "montant": 41311 },
+     { "id": "an-cremerie-blanchet-6", "jour": "2026-07-21", "montant": 24881 },
+     { "id": "an-cremerie-blanchet-7", "jour": "2026-08-02", "montant": 39314 },
+     { "id": "an-cremerie-blanchet-8", "jour": "2026-08-04", "montant": 29682 },
+     { "id": "an-cremerie-blanchet-9", "jour": "2026-09-02", "montant": 34109 },
+     { "id": "an-cremerie-blanchet-10", "jour": "2026-09-21", "montant": 22609 },
+     { "id": "an-cremerie-blanchet-11", "jour": "2026-10-12", "montant": 20055 },
+     { "id": "an-cremerie-blanchet-12", "jour": "2026-10-28", "montant": 38862 }
+    ],
+    "destinataire": "Crémerie Blanchet",
+    "objet": "Factures 2026",
+    "corps": "Pouvez-vous m’envoyer le double de mes factures de janvier à octobre 2026 ? Il m’en manque 12.\n\nVoici les paiements :\n18 janvier, 335,32 €\n4 février, 354,30 €\n4 avril, 240,53 €\n16 mai, 267,92 €\n10 juin, 413,11 €\n21 juillet, 248,81 €\n2 août, 393,14 €\n4 août, 296,82 €\n2 septembre, 341,09 €\n21 septembre, 226,09 €\n12 octobre, 200,55 €\n28 octobre, 388,62 €"
+   },
+   {
+    "id": "2026-emballages-rivet",
+    "nom": "Emballages Rivet",
+    "genre": "mail",
+    "piece": "factures",
+    "nombre": 12,
+    "montant": 270851,
+    "par_mois": [0, 0, 0, 2, 2, 1, 2, 5, 0, 0, 0, 0],
+    "paiements": [
+     { "id": "an-emballages-rivet-1", "jour": "2026-04-13", "montant": 19628, "moyen": "par carte" },
+     { "id": "an-emballages-rivet-2", "jour": "2026-04-19", "montant": 16807, "moyen": "par carte" },
+     { "id": "an-emballages-rivet-3", "jour": "2026-05-10", "montant": 24289, "moyen": "par carte" },
+     { "id": "an-emballages-rivet-4", "jour": "2026-05-15", "montant": 25861, "moyen": "par carte" },
+     { "id": "an-emballages-rivet-5", "jour": "2026-06-11", "montant": 24203, "moyen": "par carte" },
+     { "id": "an-emballages-rivet-6", "jour": "2026-07-10", "montant": 24499, "moyen": "par carte" },
+     { "id": "an-emballages-rivet-7", "jour": "2026-07-17", "montant": 20625, "moyen": "par carte" },
+     { "id": "an-emballages-rivet-8", "jour": "2026-08-08", "montant": 26336, "moyen": "par carte" },
+     { "id": "an-emballages-rivet-9", "jour": "2026-08-08", "montant": 16032, "moyen": "par carte" },
+     { "id": "an-emballages-rivet-10", "jour": "2026-08-09", "montant": 27991, "moyen": "par carte" },
+     { "id": "an-emballages-rivet-11", "jour": "2026-08-15", "montant": 28087, "moyen": "par carte" },
+     { "id": "an-emballages-rivet-12", "jour": "2026-08-20", "montant": 16493, "moyen": "par carte" }
+    ],
+    "destinataire": "Emballages Rivet",
+    "objet": "Factures 2026",
+    "corps": "Pouvez-vous m’envoyer le double de mes factures d’avril à août 2026 ? Il m’en manque 12.\n\nVoici les paiements :\n13 avril, 196,28 €\n19 avril, 168,07 €\n10 mai, 242,89 €\n15 mai, 258,61 €\n11 juin, 242,03 €\n10 juillet, 244,99 €\n17 juillet, 206,25 €\n8 août, 263,36 €\n8 août, 160,32 €\n9 août, 279,91 €\n15 août, 280,87 €\n20 août, 164,93 €"
+   },
+   {
+    "id": "2026-station-bellevue",
+    "nom": "Station Bellevue",
+    "genre": "mail",
+    "piece": "factures",
+    "nombre": 33,
+    "montant": 220656,
+    "par_mois": [2, 3, 5, 2, 0, 7, 3, 7, 0, 1, 3, 0],
+    "paiements": [
+     { "id": "an-station-bellevue-1", "jour": "2026-01-27", "montant": 5600, "moyen": "par carte" },
+     { "id": "an-station-bellevue-2", "jour": "2026-01-28", "montant": 5000, "moyen": "par carte" },
+     { "id": "an-station-bellevue-3", "jour": "2026-02-05", "montant": 5901, "moyen": "par carte" },
+     { "id": "an-station-bellevue-4", "jour": "2026-02-11", "montant": 5702, "moyen": "par carte" },
+     { "id": "an-station-bellevue-5", "jour": "2026-02-17", "montant": 5000, "moyen": "par carte" },
+     { "id": "an-station-bellevue-6", "jour": "2026-03-09", "montant": 8352, "moyen": "par carte" },
+     { "id": "an-station-bellevue-7", "jour": "2026-03-19", "montant": 8392, "moyen": "par carte" },
+     { "id": "an-station-bellevue-8", "jour": "2026-03-21", "montant": 7118, "moyen": "par carte" },
+     { "id": "an-station-bellevue-9", "jour": "2026-03-23", "montant": 5000, "moyen": "par carte" },
+     { "id": "an-station-bellevue-10", "jour": "2026-03-25", "montant": 6617, "moyen": "par carte" },
+     { "id": "an-station-bellevue-11", "jour": "2026-04-12", "montant": 7322, "moyen": "par carte" },
+     { "id": "an-station-bellevue-12", "jour": "2026-04-23", "montant": 7955, "moyen": "par carte" },
+     { "id": "an-station-bellevue-13", "jour": "2026-06-03", "montant": 6550, "moyen": "par carte" },
+     { "id": "an-station-bellevue-14", "jour": "2026-06-04", "montant": 7691, "moyen": "par carte" },
+     { "id": "an-station-bellevue-15", "jour": "2026-06-07", "montant": 5180, "moyen": "par carte" },
+     { "id": "an-station-bellevue-16", "jour": "2026-06-07", "montant": 5000, "moyen": "par carte" },
+     { "id": "an-station-bellevue-17", "jour": "2026-06-19", "montant": 7751, "moyen": "par carte" },
+     { "id": "an-station-bellevue-18", "jour": "2026-06-24", "montant": 7724, "moyen": "par carte" },
+     { "id": "an-station-bellevue-19", "jour": "2026-06-28", "montant": 8151, "moyen": "par carte" },
+     { "id": "an-station-bellevue-20", "jour": "2026-07-01", "montant": 5000, "moyen": "par carte" },
+     { "id": "an-station-bellevue-21", "jour": "2026-07-14", "montant": 8710, "moyen": "par carte" },
+     { "id": "an-station-bellevue-22", "jour": "2026-07-21", "montant": 7569, "moyen": "par carte" },
+     { "id": "an-station-bellevue-23", "jour": "2026-08-03", "montant": 5429, "moyen": "par carte" },
+     { "id": "an-station-bellevue-25", "jour": "2026-08-10", "montant": 8503, "moyen": "par carte" },
+     { "id": "an-station-bellevue-26", "jour": "2026-08-10", "montant": 8222, "moyen": "par carte" },
+     { "id": "an-station-bellevue-24", "jour": "2026-08-10", "montant": 5000, "moyen": "par carte" },
+     { "id": "an-station-bellevue-27", "jour": "2026-08-13", "montant": 5000, "moyen": "par carte" },
+     { "id": "an-station-bellevue-28", "jour": "2026-08-24", "montant": 5000, "moyen": "par carte" },
+     { "id": "an-station-bellevue-29", "jour": "2026-08-27", "montant": 8711, "moyen": "par carte" },
+     { "id": "an-station-bellevue-30", "jour": "2026-10-10", "montant": 5670, "moyen": "par carte" },
+     { "id": "an-station-bellevue-31", "jour": "2026-11-06", "montant": 5000, "moyen": "par carte" },
+     { "id": "an-station-bellevue-32", "jour": "2026-11-08", "montant": 8327, "moyen": "par carte" },
+     { "id": "an-station-bellevue-33", "jour": "2026-11-26", "montant": 8509, "moyen": "par carte" }
+    ],
+    "destinataire": "Station Bellevue",
+    "objet": "Factures 2026",
+    "corps": "Pouvez-vous m’envoyer le double de mes factures de janvier à novembre 2026 ? Il m’en manque 33.\n\nVoici les paiements :\n27 janvier, 56 €\n28 janvier, 50 €\n5 février, 59,01 €\n11 février, 57,02 €\n17 février, 50 €\n9 mars, 83,52 €\n19 mars, 83,92 €\n21 mars, 71,18 €\n23 mars, 50 €\n25 mars, 66,17 €\n12 avril, 73,22 €\n23 avril, 79,55 €\n3 juin, 65,50 €\n4 juin, 76,91 €\n7 juin, 51,80 €\n7 juin, 50 €\n19 juin, 77,51 €\n24 juin, 77,24 €\n28 juin, 81,51 €\n1er juillet, 50 €\n14 juillet, 87,10 €\n21 juillet, 75,69 €\n3 août, 54,29 €\n10 août, 85,03 €\n10 août, 82,22 €\n10 août, 50 €\n13 août, 50 €\n24 août, 50 €\n27 août, 87,11 €\n10 octobre, 56,70 €\net 3 autres"
+   },
+   {
+    "id": "2026-cave-aubrac",
+    "nom": "Cave Aubrac",
+    "genre": "mail",
+    "piece": "factures",
+    "nombre": 4,
+    "montant": 215762,
+    "par_mois": [0, 0, 0, 0, 0, 1, 1, 0, 1, 1, 0, 0],
+    "paiements": [
+     { "id": "an-cave-aubrac-1", "jour": "2026-06-28", "montant": 52945 },
+     { "id": "an-cave-aubrac-2", "jour": "2026-07-01", "montant": 46955 },
+     { "id": "an-cave-aubrac-3", "jour": "2026-09-09", "montant": 62985 },
+     { "id": "an-cave-aubrac-4", "jour": "2026-10-15", "montant": 52877 }
+    ],
+    "destinataire": "Cave Aubrac",
+    "objet": "Factures 2026",
+    "corps": "Pouvez-vous m’envoyer le double de mes factures de juin à octobre 2026 ? Il m’en manque 4.\n\nVoici les paiements :\n28 juin, 529,45 €\n1er juillet, 469,55 €\n9 septembre, 629,85 €\n15 octobre, 528,77 €"
+   },
+   {
+    "id": "2026-menuiserie-tilleul",
+    "nom": "Menuiserie Tilleul",
+    "genre": "mail",
+    "piece": "facture",
+    "nombre": 1,
+    "montant": 203768,
+    "par_mois": [0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0],
+    "paiements": [
+     { "id": "an-menuiserie-tilleul-1", "jour": "2026-06-28", "montant": 203768, "moyen": "par carte" }
+    ],
+    "jour": "2026-06-28",
+    "destinataire": "Menuiserie Tilleul",
+    "objet": "Facture payée le 28 juin 2026",
+    "corps": "Pouvez-vous m’envoyer un double de la facture payée le 28 juin 2026, d’un montant de 2 037,68 € ?"
+   },
+   {
+    "id": "2026-mobilier-tandem",
+    "nom": "Mobilier Tandem",
+    "genre": "mail",
+    "piece": "facture",
+    "nombre": 1,
+    "montant": 189923,
+    "par_mois": [0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0],
+    "paiements": [
+     { "id": "an-mobilier-tandem-1", "jour": "2026-06-27", "montant": 189923, "moyen": "par carte" }
+    ],
+    "jour": "2026-06-27",
+    "destinataire": "Mobilier Tandem",
+    "objet": "Facture payée le 27 juin 2026",
+    "corps": "Pouvez-vous m’envoyer un double de la facture payée le 27 juin 2026, d’un montant de 1 899,23 € ?"
+   },
+   {
+    "id": "2026-poissonnerie-kerval",
+    "nom": "Poissonnerie Kerval",
+    "genre": "mail",
+    "piece": "factures",
+    "nombre": 6,
+    "montant": 187853,
+    "par_mois": [1, 1, 1, 1, 1, 0, 1, 0, 0, 0, 0, 0],
+    "paiements": [
+     { "id": "an-poissonnerie-kerval-1", "jour": "2026-01-08", "montant": 32077, "moyen": "par carte" },
+     { "id": "an-poissonnerie-kerval-2", "jour": "2026-02-18", "montant": 29480, "moyen": "par carte" },
+     { "id": "an-poissonnerie-kerval-3", "jour": "2026-03-09", "montant": 29889, "moyen": "par carte" },
+     { "id": "an-poissonnerie-kerval-4", "jour": "2026-04-01", "montant": 39043, "moyen": "par carte" },
+     { "id": "an-poissonnerie-kerval-5", "jour": "2026-05-18", "montant": 30715, "moyen": "par carte" },
+     { "id": "an-poissonnerie-kerval-6", "jour": "2026-07-08", "montant": 26649, "moyen": "par carte" }
+    ],
+    "destinataire": "Poissonnerie Kerval",
+    "objet": "Factures 2026",
+    "corps": "Pouvez-vous m’envoyer le double de mes factures de janvier à juillet 2026 ? Il m’en manque 6.\n\nVoici les paiements :\n8 janvier, 320,77 €\n18 février, 294,80 €\n9 mars, 298,89 €\n1er avril, 390,43 €\n18 mai, 307,15 €\n8 juillet, 266,49 €"
+   },
+   {
+    "id": "2026-gaz-rivage",
+    "nom": "Gaz Rivage",
+    "genre": "mail",
+    "piece": "factures",
+    "nombre": 3,
+    "montant": 186436,
+    "par_mois": [0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0],
+    "paiements": [
+     { "id": "an-gaz-rivage-1", "jour": "2026-02-23", "montant": 62639, "moyen": "par prélèvement" },
+     { "id": "an-gaz-rivage-2", "jour": "2026-09-17", "montant": 60788, "moyen": "par prélèvement" },
+     { "id": "an-gaz-rivage-3", "jour": "2026-11-08", "montant": 63009, "moyen": "par prélèvement" }
+    ],
+    "destinataire": "Gaz Rivage",
+    "objet": "Factures 2026",
+    "corps": "Pouvez-vous m’envoyer le double de mes factures de février à novembre 2026 ? Il m’en manque 3.\n\nVoici les paiements :\n23 février, 626,39 €\n17 septembre, 607,88 €\n8 novembre, 630,09 €"
+   },
+   {
+    "id": "2026-cafe-montclair",
+    "nom": "Café Montclair",
+    "genre": "mail",
+    "piece": "factures",
+    "nombre": 10,
+    "montant": 176157,
+    "par_mois": [0, 0, 1, 2, 1, 0, 3, 1, 1, 1, 0, 0],
+    "paiements": [
+     { "id": "an-cafe-montclair-1", "jour": "2026-03-24", "montant": 12900, "moyen": "par carte" },
+     { "id": "an-cafe-montclair-2", "jour": "2026-04-11", "montant": 15944, "moyen": "par carte" },
+     { "id": "an-cafe-montclair-3", "jour": "2026-04-24", "montant": 14873, "moyen": "par carte" },
+     { "id": "an-cafe-montclair-4", "jour": "2026-05-15", "montant": 16481, "moyen": "par carte" },
+     { "id": "an-cafe-montclair-5", "jour": "2026-07-13", "montant": 20082, "moyen": "par carte" },
+     { "id": "an-cafe-montclair-6", "jour": "2026-07-14", "montant": 24438, "moyen": "par carte" },
+     { "id": "an-cafe-montclair-7", "jour": "2026-07-16", "montant": 24937, "moyen": "par carte" },
+     { "id": "an-cafe-montclair-8", "jour": "2026-08-11", "montant": 12757, "moyen": "par carte" },
+     { "id": "an-cafe-montclair-9", "jour": "2026-09-22", "montant": 13018, "moyen": "par carte" },
+     { "id": "an-cafe-montclair-10", "jour": "2026-10-05", "montant": 20727, "moyen": "par carte" }
+    ],
+    "destinataire": "Café Montclair",
+    "objet": "Factures 2026",
+    "corps": "Pouvez-vous m’envoyer le double de mes factures de mars à octobre 2026 ? Il m’en manque 10.\n\nVoici les paiements :\n24 mars, 129 €\n11 avril, 159,44 €\n24 avril, 148,73 €\n15 mai, 164,81 €\n13 juillet, 200,82 €\n14 juillet, 244,38 €\n16 juillet, 249,37 €\n11 août, 127,57 €\n22 septembre, 130,18 €\n5 octobre, 207,27 €"
+   },
+   {
+    "id": "2026-assurance-belrive",
+    "nom": "Assurance Belrive",
+    "genre": "mail",
+    "piece": "factures",
+    "nombre": 8,
+    "montant": 169600,
+    "par_mois": [0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 0],
+    "paiements": [
+     { "id": "an-assurance-belrive-1", "jour": "2026-04-08", "montant": 21200, "moyen": "par prélèvement" },
+     { "id": "an-assurance-belrive-2", "jour": "2026-05-08", "montant": 21200, "moyen": "par prélèvement" },
+     { "id": "an-assurance-belrive-3", "jour": "2026-06-08", "montant": 21200, "moyen": "par prélèvement" },
+     { "id": "an-assurance-belrive-4", "jour": "2026-07-08", "montant": 21200, "moyen": "par prélèvement" },
+     { "id": "an-assurance-belrive-5", "jour": "2026-08-08", "montant": 21200, "moyen": "par prélèvement" },
+     { "id": "an-assurance-belrive-6", "jour": "2026-09-08", "montant": 21200, "moyen": "par prélèvement" },
+     { "id": "an-assurance-belrive-7", "jour": "2026-10-08", "montant": 21200, "moyen": "par prélèvement" },
+     { "id": "an-assurance-belrive-8", "jour": "2026-11-08", "montant": 21200, "moyen": "par prélèvement" }
+    ],
+    "destinataire": "Assurance Belrive",
+    "objet": "Avis d’échéance 2026",
+    "corps": "Pouvez-vous m’envoyer mon avis d’échéance pour 2026 ?\n\nVoici les paiements :\n8 avril, 212 €\n8 mai, 212 €\n8 juin, 212 €\n8 juillet, 212 €\n8 août, 212 €\n8 septembre, 212 €\n8 octobre, 212 €\n8 novembre, 212 €"
+   },
+   {
+    "id": "2026-froid-express",
+    "nom": "Froid Express",
+    "genre": "mail",
+    "piece": "factures",
+    "nombre": 4,
+    "montant": 166300,
+    "par_mois": [0, 0, 0, 0, 1, 0, 1, 1, 1, 0, 0, 0],
+    "paiements": [
+     { "id": "an-froid-express-1", "jour": "2026-05-07", "montant": 53501, "moyen": "par carte" },
+     { "id": "an-froid-express-2", "jour": "2026-07-03", "montant": 32143, "moyen": "par carte" },
+     { "id": "an-froid-express-3", "jour": "2026-08-08", "montant": 30253, "moyen": "par carte" },
+     { "id": "an-froid-express-4", "jour": "2026-09-05", "montant": 50403, "moyen": "par carte" }
+    ],
+    "destinataire": "Froid Express",
+    "objet": "Factures 2026",
+    "corps": "Pouvez-vous m’envoyer le double de mes factures de mai à septembre 2026 ? Il m’en manque 4.\n\nVoici les paiements :\n7 mai, 535,01 €\n3 juillet, 321,43 €\n8 août, 302,53 €\n5 septembre, 504,03 €"
+   },
+   {
+    "id": "2026-comptoir-general-des-fournitures-hotelieres",
+    "nom": "COMPTOIR GENERAL DES FOURNITURES HOTELIERES",
+    "genre": "mail",
+    "piece": "factures",
+    "nombre": 2,
+    "montant": 165998,
+    "par_mois": [1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0],
+    "paiements": [
+     { "id": "an-comptoir-general-des-fournitures-hotelieres-1", "jour": "2026-01-27", "montant": 86765 },
+     { "id": "an-comptoir-general-des-fournitures-hotelieres-2", "jour": "2026-09-15", "montant": 79233 }
+    ],
+    "destinataire": "COMPTOIR GENERAL DES FOURNITURES HOTELIERES",
+    "objet": "Factures 2026",
+    "corps": "Pouvez-vous m’envoyer le double de mes factures de janvier à septembre 2026 ? Il m’en manque 2.\n\nVoici les paiements :\n27 janvier, 867,65 €\n15 septembre, 792,33 €"
+   },
+   {
+    "id": "2026-garage-du-canal",
+    "nom": "Garage du Canal",
+    "genre": "mail",
+    "piece": "factures",
+    "nombre": 4,
+    "montant": 165214,
+    "par_mois": [0, 0, 1, 0, 0, 1, 1, 1, 0, 0, 0, 0],
+    "paiements": [
+     { "id": "an-garage-du-canal-1", "jour": "2026-03-02", "montant": 43336, "moyen": "par carte" },
+     { "id": "an-garage-du-canal-2", "jour": "2026-06-08", "montant": 41002, "moyen": "par carte" },
+     { "id": "an-garage-du-canal-3", "jour": "2026-07-25", "montant": 49322, "moyen": "par carte" },
+     { "id": "an-garage-du-canal-4", "jour": "2026-08-13", "montant": 31554, "moyen": "par carte" }
+    ],
+    "destinataire": "Garage du Canal",
+    "objet": "Factures 2026",
+    "corps": "Pouvez-vous m’envoyer le double de mes factures de mars à août 2026 ? Il m’en manque 4.\n\nVoici les paiements :\n2 mars, 433,36 €\n8 juin, 410,02 €\n25 juillet, 493,22 €\n13 août, 315,54 €"
+   },
+   {
+    "id": "2026-nettoyage-clairval",
+    "nom": "Nettoyage Clairval",
+    "genre": "mail",
+    "piece": "factures",
+    "nombre": 5,
+    "montant": 143301,
+    "par_mois": [0, 0, 2, 0, 2, 0, 0, 0, 1, 0, 0, 0],
+    "paiements": [
+     { "id": "an-nettoyage-clairval-1", "jour": "2026-03-04", "montant": 24809 },
+     { "id": "an-nettoyage-clairval-2", "jour": "2026-03-05", "montant": 24642 },
+     { "id": "an-nettoyage-clairval-3", "jour": "2026-05-09", "montant": 31212 },
+     { "id": "an-nettoyage-clairval-4", "jour": "2026-05-11", "montant": 31124 },
+     { "id": "an-nettoyage-clairval-5", "jour": "2026-09-08", "montant": 31514 }
+    ],
+    "destinataire": "Nettoyage Clairval",
+    "objet": "Factures 2026",
+    "corps": "Pouvez-vous m’envoyer le double de mes factures de mars à septembre 2026 ? Il m’en manque 5.\n\nVoici les paiements :\n4 mars, 248,09 €\n5 mars, 246,42 €\n9 mai, 312,12 €\n11 mai, 311,24 €\n8 septembre, 315,14 €"
+   },
+   {
+    "id": "2026-linge-du-canal",
+    "nom": "Linge du Canal",
+    "genre": "mail",
+    "piece": "factures",
+    "nombre": 10,
+    "montant": 140000,
+    "par_mois": [0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0],
+    "paiements": [
+     { "id": "an-linge-du-canal-1", "jour": "2026-02-10", "montant": 14000, "moyen": "par prélèvement" },
+     { "id": "an-linge-du-canal-2", "jour": "2026-03-10", "montant": 14000, "moyen": "par prélèvement" },
+     { "id": "an-linge-du-canal-3", "jour": "2026-04-10", "montant": 14000, "moyen": "par prélèvement" },
+     { "id": "an-linge-du-canal-4", "jour": "2026-05-10", "montant": 14000, "moyen": "par prélèvement" },
+     { "id": "an-linge-du-canal-5", "jour": "2026-06-10", "montant": 14000, "moyen": "par prélèvement" },
+     { "id": "an-linge-du-canal-6", "jour": "2026-07-10", "montant": 14000, "moyen": "par prélèvement" },
+     { "id": "an-linge-du-canal-7", "jour": "2026-08-10", "montant": 14000, "moyen": "par prélèvement" },
+     { "id": "an-linge-du-canal-8", "jour": "2026-09-10", "montant": 14000, "moyen": "par prélèvement" },
+     { "id": "an-linge-du-canal-9", "jour": "2026-10-10", "montant": 14000, "moyen": "par prélèvement" },
+     { "id": "an-linge-du-canal-10", "jour": "2026-11-10", "montant": 14000, "moyen": "par prélèvement" }
+    ],
+    "destinataire": "Linge du Canal",
+    "objet": "Factures 2026",
+    "corps": "Pouvez-vous m’envoyer le double de mes factures de février à novembre 2026 ? Il m’en manque 10.\n\nVoici les paiements :\n10 février, 140 €\n10 mars, 140 €\n10 avril, 140 €\n10 mai, 140 €\n10 juin, 140 €\n10 juillet, 140 €\n10 août, 140 €\n10 septembre, 140 €\n10 octobre, 140 €\n10 novembre, 140 €"
+   },
+   {
+    "id": "2026-carrelage-saint-roch",
+    "nom": "Carrelage Saint-Roch",
+    "genre": "mail",
+    "piece": "facture",
+    "nombre": 1,
+    "montant": 135746,
+    "par_mois": [0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0],
+    "paiements": [
+     { "id": "an-carrelage-saint-roch-1", "jour": "2026-07-26", "montant": 135746, "moyen": "par carte" }
+    ],
+    "jour": "2026-07-26",
+    "destinataire": "Carrelage Saint-Roch",
+    "objet": "Facture payée le 26 juillet 2026",
+    "corps": "Pouvez-vous m’envoyer un double de la facture payée le 26 juillet 2026, d’un montant de 1 357,46 € ?"
+   },
+   {
+    "id": "2026-electricite-vasseur",
+    "nom": "Électricité Vasseur",
+    "genre": "mail",
+    "piece": "facture",
+    "nombre": 1,
+    "montant": 119100,
+    "par_mois": [0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0],
+    "paiements": [
+     { "id": "an-electricite-vasseur-1", "jour": "2026-04-21", "montant": 119100 }
+    ],
+    "jour": "2026-04-21",
+    "destinataire": "Électricité Vasseur",
+    "objet": "Facture payée le 21 avril 2026",
+    "corps": "Pouvez-vous m’envoyer un double de la facture payée le 21 avril 2026, d’un montant de 1 191 € ?"
+   },
+   {
+    "id": "2026-vaisselle-dumont",
+    "nom": "Vaisselle Dumont",
+    "genre": "mail",
+    "piece": "factures",
+    "nombre": 3,
+    "montant": 92354,
+    "par_mois": [1, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0],
+    "paiements": [
+     { "id": "an-vaisselle-dumont-1", "jour": "2026-01-14", "montant": 22717 },
+     { "id": "an-vaisselle-dumont-2", "jour": "2026-02-09", "montant": 37224 },
+     { "id": "an-vaisselle-dumont-3", "jour": "2026-09-24", "montant": 32413 }
+    ],
+    "destinataire": "Vaisselle Dumont",
+    "objet": "Factures 2026",
+    "corps": "Pouvez-vous m’envoyer le double de mes factures de janvier à septembre 2026 ? Il m’en manque 3.\n\nVoici les paiements :\n14 janvier, 227,17 €\n9 février, 372,24 €\n24 septembre, 324,13 €"
+   },
+   {
+    "id": "2026-loc-cuisine-pro",
+    "nom": "Loc Cuisine Pro",
+    "genre": "mail",
+    "piece": "factures",
+    "nombre": 10,
+    "montant": 89000,
+    "par_mois": [0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0],
+    "paiements": [
+     { "id": "an-loc-cuisine-pro-1", "jour": "2026-02-02", "montant": 8900, "moyen": "par prélèvement" },
+     { "id": "an-loc-cuisine-pro-2", "jour": "2026-03-02", "montant": 8900, "moyen": "par prélèvement" },
+     { "id": "an-loc-cuisine-pro-3", "jour": "2026-04-02", "montant": 8900, "moyen": "par prélèvement" },
+     { "id": "an-loc-cuisine-pro-4", "jour": "2026-05-02", "montant": 8900, "moyen": "par prélèvement" },
+     { "id": "an-loc-cuisine-pro-5", "jour": "2026-06-02", "montant": 8900, "moyen": "par prélèvement" },
+     { "id": "an-loc-cuisine-pro-6", "jour": "2026-07-02", "montant": 8900, "moyen": "par prélèvement" },
+     { "id": "an-loc-cuisine-pro-7", "jour": "2026-08-02", "montant": 8900, "moyen": "par prélèvement" },
+     { "id": "an-loc-cuisine-pro-8", "jour": "2026-09-02", "montant": 8900, "moyen": "par prélèvement" },
+     { "id": "an-loc-cuisine-pro-9", "jour": "2026-10-02", "montant": 8900, "moyen": "par prélèvement" },
+     { "id": "an-loc-cuisine-pro-10", "jour": "2026-11-02", "montant": 8900, "moyen": "par prélèvement" }
+    ],
+    "destinataire": "Loc Cuisine Pro",
+    "objet": "Factures 2026",
+    "corps": "Pouvez-vous m’envoyer le double de mes factures de février à novembre 2026 ? Il m’en manque 10.\n\nVoici les paiements :\n2 février, 89 €\n2 mars, 89 €\n2 avril, 89 €\n2 mai, 89 €\n2 juin, 89 €\n2 juillet, 89 €\n2 août, 89 €\n2 septembre, 89 €\n2 octobre, 89 €\n2 novembre, 89 €"
+   },
+   {
+    "id": "2026-ateliers-reunis-du-froid-et-de-la-climatisation",
+    "nom": "ATELIERS REUNIS DU FROID ET DE LA CLIMATISATION",
+    "genre": "mail",
+    "piece": "facture",
+    "nombre": 1,
+    "montant": 88825,
+    "par_mois": [0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0],
+    "paiements": [
+     { "id": "an-ateliers-reunis-du-froid-et-de-la-climatisation-1", "jour": "2026-08-15", "montant": 88825 }
+    ],
+    "jour": "2026-08-15",
+    "destinataire": "ATELIERS REUNIS DU FROID ET DE LA CLIMATISATION",
+    "objet": "Facture payée le 15 août 2026",
+    "corps": "Pouvez-vous m’envoyer un double de la facture payée le 15 août 2026, d’un montant de 888,25 € ?"
+   },
+   {
+    "id": "2026-graphisme-olive",
+    "nom": "Graphisme Olive",
+    "genre": "mail",
+    "piece": "factures",
+    "nombre": 2,
+    "montant": 83466,
+    "par_mois": [0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0],
+    "paiements": [
+     { "id": "an-graphisme-olive-1", "jour": "2026-02-20", "montant": 46860, "moyen": "par virement" },
+     { "id": "an-graphisme-olive-2", "jour": "2026-04-11", "montant": 36606, "moyen": "par virement" }
+    ],
+    "destinataire": "Graphisme Olive",
+    "objet": "Factures 2026",
+    "corps": "Pouvez-vous m’envoyer le double de mes factures de février à avril 2026 ? Il m’en manque 2.\n\nVoici les paiements :\n20 février, 468,60 €\n11 avril, 366,06 €"
+   },
+   {
+    "id": "2026-imprimerie-des-halles",
+    "nom": "Imprimerie des Halles",
+    "genre": "mail",
+    "piece": "factures",
+    "nombre": 4,
+    "montant": 78480,
+    "par_mois": [0, 0, 0, 0, 2, 0, 0, 1, 0, 0, 1, 0],
+    "paiements": [
+     { "id": "an-imprimerie-des-halles-1", "jour": "2026-05-20", "montant": 21251 },
+     { "id": "an-imprimerie-des-halles-2", "jour": "2026-05-27", "montant": 18991 },
+     { "id": "an-imprimerie-des-halles-3", "jour": "2026-08-07", "montant": 18789 },
+     { "id": "an-imprimerie-des-halles-4", "jour": "2026-11-05", "montant": 19449 }
+    ],
+    "destinataire": "Imprimerie des Halles",
+    "objet": "Factures 2026",
+    "corps": "Pouvez-vous m’envoyer le double de mes factures de mai à novembre 2026 ? Il m’en manque 4.\n\nVoici les paiements :\n20 mai, 212,51 €\n27 mai, 189,91 €\n7 août, 187,89 €\n5 novembre, 194,49 €"
+   },
+   {
+    "id": "2026-peinture-arlequin",
+    "nom": "Peinture Arlequin",
+    "genre": "mail",
+    "piece": "facture",
+    "nombre": 1,
+    "montant": 67129,
+    "par_mois": [0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    "paiements": [
+     { "id": "an-peinture-arlequin-1", "jour": "2026-03-27", "montant": 67129 }
+    ],
+    "jour": "2026-03-27",
+    "destinataire": "Peinture Arlequin",
+    "objet": "Facture payée le 27 mars 2026",
+    "corps": "Pouvez-vous m’envoyer un double de la facture payée le 27 mars 2026, d’un montant de 671,29 € ?"
+   },
+   {
+    "id": "2026-epices-samarine",
+    "nom": "Épices Samarine",
+    "genre": "mail",
+    "piece": "factures",
+    "nombre": 5,
+    "montant": 48161,
+    "par_mois": [0, 0, 0, 1, 1, 2, 0, 0, 1, 0, 0, 0],
+    "paiements": [
+     { "id": "an-epices-samarine-1", "jour": "2026-04-01", "montant": 7811, "moyen": "par carte" },
+     { "id": "an-epices-samarine-2", "jour": "2026-05-06", "montant": 11050, "moyen": "par carte" },
+     { "id": "an-epices-samarine-3", "jour": "2026-06-04", "montant": 8843, "moyen": "par carte" },
+     { "id": "an-epices-samarine-4", "jour": "2026-06-19", "montant": 8810, "moyen": "par carte" },
+     { "id": "an-epices-samarine-5", "jour": "2026-09-16", "montant": 11647, "moyen": "par carte" }
+    ],
+    "destinataire": "Épices Samarine",
+    "objet": "Factures 2026",
+    "corps": "Pouvez-vous m’envoyer le double de mes factures d’avril à septembre 2026 ? Il m’en manque 5.\n\nVoici les paiements :\n1er avril, 78,11 €\n6 mai, 110,50 €\n4 juin, 88,43 €\n19 juin, 88,10 €\n16 septembre, 116,47 €"
+   },
+   {
+    "id": "2026-telephone-azur",
+    "nom": "Téléphone Azur",
+    "genre": "mail",
+    "piece": "factures",
+    "nombre": 6,
+    "montant": 45230,
+    "par_mois": [1, 0, 1, 0, 0, 0, 1, 2, 0, 1, 0, 0],
+    "paiements": [
+     { "id": "an-telephone-azur-1", "jour": "2026-01-01", "montant": 6920, "moyen": "par prélèvement" },
+     { "id": "an-telephone-azur-2", "jour": "2026-03-15", "montant": 7660, "moyen": "par prélèvement" },
+     { "id": "an-telephone-azur-3", "jour": "2026-07-13", "montant": 6836, "moyen": "par prélèvement" },
+     { "id": "an-telephone-azur-4", "jour": "2026-08-21", "montant": 8778, "moyen": "par prélèvement" },
+     { "id": "an-telephone-azur-5", "jour": "2026-08-24", "montant": 6750, "moyen": "par prélèvement" },
+     { "id": "an-telephone-azur-6", "jour": "2026-10-14", "montant": 8286, "moyen": "par prélèvement" }
+    ],
+    "destinataire": "Téléphone Azur",
+    "objet": "Factures 2026",
+    "corps": "Pouvez-vous m’envoyer le double de mes factures de janvier à octobre 2026 ? Il m’en manque 6.\n\nVoici les paiements :\n1er janvier, 69,20 €\n15 mars, 76,60 €\n13 juillet, 68,36 €\n21 août, 87,78 €\n24 août, 67,50 €\n14 octobre, 82,86 €"
+   },
+   {
+    "id": "2026-quincaillerie-sorel",
+    "nom": "Quincaillerie Sorel",
+    "genre": "mail",
+    "piece": "factures",
+    "nombre": 5,
+    "montant": 44765,
+    "par_mois": [0, 0, 0, 1, 0, 0, 0, 2, 2, 0, 0, 0],
+    "paiements": [
+     { "id": "an-quincaillerie-sorel-1", "jour": "2026-04-06", "montant": 12888, "moyen": "par carte" },
+     { "id": "an-quincaillerie-sorel-2", "jour": "2026-08-22", "montant": 7143, "moyen": "par carte" },
+     { "id": "an-quincaillerie-sorel-3", "jour": "2026-08-23", "montant": 7336, "moyen": "par carte" },
+     { "id": "an-quincaillerie-sorel-4", "jour": "2026-09-10", "montant": 8602, "moyen": "par carte" },
+     { "id": "an-quincaillerie-sorel-5", "jour": "2026-09-20", "montant": 8796, "moyen": "par carte" }
+    ],
+    "destinataire": "Quincaillerie Sorel",
+    "objet": "Factures 2026",
+    "corps": "Pouvez-vous m’envoyer le double de mes factures d’avril à septembre 2026 ? Il m’en manque 5.\n\nVoici les paiements :\n6 avril, 128,88 €\n22 août, 71,43 €\n23 août, 73,36 €\n10 septembre, 86,02 €\n20 septembre, 87,96 €"
+   },
+   {
+    "id": "2026-societe-nouvelle-de-maintenance-des-cuisines-pro",
+    "nom": "SOCIETE NOUVELLE DE MAINTENANCE DES CUISINES PRO",
+    "genre": "mail",
+    "piece": "facture",
+    "nombre": 1,
+    "montant": 43923,
+    "par_mois": [0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0],
+    "paiements": [
+     { "id": "an-societe-nouvelle-de-maintenance-des-cuisines-pro-1", "jour": "2026-07-25", "montant": 43923, "moyen": "par carte" }
+    ],
+    "jour": "2026-07-25",
+    "destinataire": "SOCIETE NOUVELLE DE MAINTENANCE DES CUISINES PRO",
+    "objet": "Facture payée le 25 juillet 2026",
+    "corps": "Pouvez-vous m’envoyer un double de la facture payée le 25 juillet 2026, d’un montant de 439,23 € ?"
+   },
+   {
+    "id": "2026-vitrerie-cristal",
+    "nom": "Vitrerie Cristal",
+    "genre": "mail",
+    "piece": "facture",
+    "nombre": 1,
+    "montant": 42724,
+    "par_mois": [0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0],
+    "paiements": [
+     { "id": "an-vitrerie-cristal-1", "jour": "2026-06-12", "montant": 42724 }
+    ],
+    "jour": "2026-06-12",
+    "destinataire": "Vitrerie Cristal",
+    "objet": "Facture payée le 12 juin 2026",
+    "corps": "Pouvez-vous m’envoyer un double de la facture payée le 12 juin 2026, d’un montant de 427,24 € ?"
+   },
+   {
+    "id": "2026-plomberie-garance",
+    "nom": "Plomberie Garance",
+    "genre": "mail",
+    "piece": "factures",
+    "nombre": 2,
+    "montant": 38912,
+    "par_mois": [0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0],
+    "paiements": [
+     { "id": "an-plomberie-garance-1", "jour": "2026-08-28", "montant": 20603 },
+     { "id": "an-plomberie-garance-2", "jour": "2026-09-01", "montant": 18309 }
+    ],
+    "destinataire": "Plomberie Garance",
+    "objet": "Factures 2026",
+    "corps": "Pouvez-vous m’envoyer le double de mes factures d’août à septembre 2026 ? Il m’en manque 2.\n\nVoici les paiements :\n28 août, 206,03 €\n1er septembre, 183,09 €"
+   },
+   {
+    "id": "2026-tapisserie-hortense",
+    "nom": "Tapisserie Hortense",
+    "genre": "mail",
+    "piece": "facture",
+    "nombre": 1,
+    "montant": 36849,
+    "par_mois": [0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0],
+    "paiements": [
+     { "id": "an-tapisserie-hortense-1", "jour": "2026-07-24", "montant": 36849 }
+    ],
+    "jour": "2026-07-24",
+    "destinataire": "Tapisserie Hortense",
+    "objet": "Facture payée le 24 juillet 2026",
+    "corps": "Pouvez-vous m’envoyer un double de la facture payée le 24 juillet 2026, d’un montant de 368,49 € ?"
+   },
+   {
+    "id": "2026-serrurerie-faure",
+    "nom": "Serrurerie Faure",
+    "genre": "mail",
+    "piece": "factures",
+    "nombre": 2,
+    "montant": 36735,
+    "par_mois": [0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0],
+    "paiements": [
+     { "id": "an-serrurerie-faure-1", "jour": "2026-03-18", "montant": 18958, "moyen": "par carte" },
+     { "id": "an-serrurerie-faure-2", "jour": "2026-09-08", "montant": 17777, "moyen": "par carte" }
+    ],
+    "destinataire": "Serrurerie Faure",
+    "objet": "Factures 2026",
+    "corps": "Pouvez-vous m’envoyer le double de mes factures de mars à septembre 2026 ? Il m’en manque 2.\n\nVoici les paiements :\n18 mars, 189,58 €\n8 septembre, 177,77 €"
+   },
+   {
+    "id": "2026-demenagement-colvert",
+    "nom": "Déménagement Colvert",
+    "genre": "mail",
+    "piece": "facture",
+    "nombre": 1,
+    "montant": 34859,
+    "par_mois": [0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0],
+    "paiements": [
+     { "id": "an-demenagement-colvert-1", "jour": "2026-09-03", "montant": 34859 }
+    ],
+    "jour": "2026-09-03",
+    "destinataire": "Déménagement Colvert",
+    "objet": "Facture payée le 3 septembre 2026",
+    "corps": "Pouvez-vous m’envoyer un double de la facture payée le 3 septembre 2026, d’un montant de 348,59 € ?"
+   },
+   {
+    "id": "2026-papeterie-lambert",
+    "nom": "Papeterie Lambert",
+    "genre": "mail",
+    "piece": "factures",
+    "nombre": 4,
+    "montant": 34281,
+    "par_mois": [1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 0, 0],
+    "paiements": [
+     { "id": "an-papeterie-lambert-1", "jour": "2026-01-03", "montant": 8077, "moyen": "par carte" },
+     { "id": "an-papeterie-lambert-2", "jour": "2026-05-03", "montant": 8740, "moyen": "par carte" },
+     { "id": "an-papeterie-lambert-3", "jour": "2026-09-28", "montant": 9551, "moyen": "par carte" },
+     { "id": "an-papeterie-lambert-4", "jour": "2026-10-16", "montant": 7913, "moyen": "par carte" }
+    ],
+    "destinataire": "Papeterie Lambert",
+    "objet": "Factures 2026",
+    "corps": "Pouvez-vous m’envoyer le double de mes factures de janvier à octobre 2026 ? Il m’en manque 4.\n\nVoici les paiements :\n3 janvier, 80,77 €\n3 mai, 87,40 €\n28 septembre, 95,51 €\n16 octobre, 79,13 €"
+   },
+   {
+    "id": "2026-formation-hygiene-plus",
+    "nom": "Formation Hygiène Plus",
+    "genre": "mail",
+    "piece": "facture",
+    "nombre": 1,
+    "montant": 34127,
+    "par_mois": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0],
+    "paiements": [
+     { "id": "an-formation-hygiene-plus-1", "jour": "2026-11-23", "montant": 34127, "moyen": "par carte" }
+    ],
+    "jour": "2026-11-23",
+    "destinataire": "Formation Hygiène Plus",
+    "objet": "Facture payée le 23 novembre 2026",
+    "corps": "Pouvez-vous m’envoyer un double de la facture payée le 23 novembre 2026, d’un montant de 341,27 € ?"
+   },
+   {
+    "id": "2026-extincteurs-roussel",
+    "nom": "Extincteurs Roussel",
+    "genre": "mail",
+    "piece": "factures",
+    "nombre": 2,
+    "montant": 30073,
+    "par_mois": [0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0],
+    "paiements": [
+     { "id": "an-extincteurs-roussel-1", "jour": "2026-09-09", "montant": 13005 },
+     { "id": "an-extincteurs-roussel-2", "jour": "2026-09-24", "montant": 17068 }
+    ],
+    "destinataire": "Extincteurs Roussel",
+    "objet": "Factures 2026",
+    "corps": "Pouvez-vous m’envoyer le double de mes factures de septembre 2026 ? Il m’en manque 2.\n\nVoici les paiements :\n9 septembre, 130,05 €\n24 septembre, 170,68 €"
+   },
+   {
+    "id": "2026-affichage-boreal",
+    "nom": "Affichage Boréal",
+    "genre": "mail",
+    "piece": "facture",
+    "nombre": 1,
+    "montant": 27154,
+    "par_mois": [0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0],
+    "paiements": [
+     { "id": "an-affichage-boreal-1", "jour": "2026-06-08", "montant": 27154, "moyen": "par carte" }
+    ],
+    "jour": "2026-06-08",
+    "destinataire": "Affichage Boréal",
+    "objet": "Facture payée le 8 juin 2026",
+    "corps": "Pouvez-vous m’envoyer un double de la facture payée le 8 juin 2026, d’un montant de 271,54 € ?"
+   },
+   {
+    "id": "2026-brocante-vermeil",
+    "nom": "Brocante Vermeil",
+    "genre": "mail",
+    "piece": "facture",
+    "nombre": 1,
+    "montant": 24394,
+    "par_mois": [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0],
+    "paiements": [
+     { "id": "an-brocante-vermeil-1", "jour": "2026-05-02", "montant": 24394, "moyen": "par carte" }
+    ],
+    "jour": "2026-05-02",
+    "destinataire": "Brocante Vermeil",
+    "objet": "Facture payée le 2 mai 2026",
+    "corps": "Pouvez-vous m’envoyer un double de la facture payée le 2 mai 2026, d’un montant de 243,94 € ?"
+   },
+   {
+    "id": "2026-hotel-du-parc",
+    "nom": "Hôtel du Parc",
+    "genre": "mail",
+    "piece": "factures",
+    "nombre": 2,
+    "montant": 23618,
+    "par_mois": [0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0],
+    "paiements": [
+     { "id": "an-hotel-du-parc-1", "jour": "2026-07-18", "montant": 10144, "moyen": "par carte" },
+     { "id": "an-hotel-du-parc-2", "jour": "2026-07-19", "montant": 13474, "moyen": "par carte" }
+    ],
+    "destinataire": "Hôtel du Parc",
+    "objet": "Factures 2026",
+    "corps": "Pouvez-vous m’envoyer le double de mes factures de juillet 2026 ? Il m’en manque 2.\n\nVoici les paiements :\n18 juillet, 101,44 €\n19 juillet, 134,74 €"
+   },
+   {
+    "id": "2026-balances-lemoine",
+    "nom": "Balances Lemoine",
+    "genre": "mail",
+    "piece": "facture",
+    "nombre": 1,
+    "montant": 22814,
+    "par_mois": [0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    "paiements": [
+     { "id": "an-balances-lemoine-1", "jour": "2026-02-06", "montant": 22814 }
+    ],
+    "jour": "2026-02-06",
+    "destinataire": "Balances Lemoine",
+    "objet": "Facture payée le 6 février 2026",
+    "corps": "Pouvez-vous m’envoyer un double de la facture payée le 6 février 2026, d’un montant de 228,14 € ?"
+   },
+   {
+    "id": "2026-luminaires-opale",
+    "nom": "Luminaires Opale",
+    "genre": "mail",
+    "piece": "facture",
+    "nombre": 1,
+    "montant": 22715,
+    "par_mois": [0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    "paiements": [
+     { "id": "an-luminaires-opale-1", "jour": "2026-03-01", "montant": 22715 }
+    ],
+    "jour": "2026-03-01",
+    "destinataire": "Luminaires Opale",
+    "objet": "Facture payée le 1er mars 2026",
+    "corps": "Pouvez-vous m’envoyer un double de la facture payée le 1er mars 2026, d’un montant de 227,15 € ?"
+   },
+   {
+    "id": "2026-fleurs-marjolaine",
+    "nom": "Fleurs Marjolaine",
+    "genre": "mail",
+    "piece": "factures",
+    "nombre": 3,
+    "montant": 22686,
+    "par_mois": [0, 0, 0, 1, 0, 1, 1, 0, 0, 0, 0, 0],
+    "paiements": [
+     { "id": "an-fleurs-marjolaine-1", "jour": "2026-04-13", "montant": 8129, "moyen": "par carte" },
+     { "id": "an-fleurs-marjolaine-2", "jour": "2026-06-10", "montant": 8368, "moyen": "par carte" },
+     { "id": "an-fleurs-marjolaine-3", "jour": "2026-07-01", "montant": 6189, "moyen": "par carte" }
+    ],
+    "destinataire": "Fleurs Marjolaine",
+    "objet": "Factures 2026",
+    "corps": "Pouvez-vous m’envoyer le double de mes factures d’avril à juillet 2026 ? Il m’en manque 3.\n\nVoici les paiements :\n13 avril, 81,29 €\n10 juin, 83,68 €\n1er juillet, 61,89 €"
+   },
+   {
+    "id": "2026-musique-bemol",
+    "nom": "Musique Bémol",
+    "genre": "mail",
+    "piece": "facture",
+    "nombre": 1,
+    "montant": 21482,
+    "par_mois": [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    "paiements": [
+     { "id": "an-musique-bemol-1", "jour": "2026-01-16", "montant": 21482, "moyen": "par carte" }
+    ],
+    "jour": "2026-01-16",
+    "destinataire": "Musique Bémol",
+    "objet": "Facture payée le 16 janvier 2026",
+    "corps": "Pouvez-vous m’envoyer un double de la facture payée le 16 janvier 2026, d’un montant de 214,82 € ?"
+   },
+   {
+    "id": "2026-ramonage-sirocco",
+    "nom": "Ramonage Sirocco",
+    "genre": "mail",
+    "piece": "facture",
+    "nombre": 1,
+    "montant": 20288,
+    "par_mois": [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    "paiements": [
+     { "id": "an-ramonage-sirocco-1", "jour": "2026-01-12", "montant": 20288 }
+    ],
+    "jour": "2026-01-12",
+    "destinataire": "Ramonage Sirocco",
+    "objet": "Facture payée le 12 janvier 2026",
+    "corps": "Pouvez-vous m’envoyer un double de la facture payée le 12 janvier 2026, d’un montant de 202,88 € ?"
+   },
+   {
+    "id": "2026-traiteur-mirabelle",
+    "nom": "Traiteur Mirabelle",
+    "genre": "mail",
+    "piece": "facture",
+    "nombre": 1,
+    "montant": 19561,
+    "par_mois": [0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    "paiements": [
+     { "id": "an-traiteur-mirabelle-1", "jour": "2026-03-06", "montant": 19561 }
+    ],
+    "jour": "2026-03-06",
+    "destinataire": "Traiteur Mirabelle",
+    "objet": "Facture payée le 6 mars 2026",
+    "corps": "Pouvez-vous m’envoyer un double de la facture payée le 6 mars 2026, d’un montant de 195,61 € ?"
+   },
+   {
+    "id": "2026-surveillance-ouest",
+    "nom": "Surveillance Ouest",
+    "genre": "mail",
+    "piece": "facture",
+    "nombre": 1,
+    "montant": 19505,
+    "par_mois": [0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    "paiements": [
+     { "id": "an-surveillance-ouest-1", "jour": "2026-03-03", "montant": 19505 }
+    ],
+    "jour": "2026-03-03",
+    "destinataire": "Surveillance Ouest",
+    "objet": "Facture payée le 3 mars 2026",
+    "corps": "Pouvez-vous m’envoyer un double de la facture payée le 3 mars 2026, d’un montant de 195,05 € ?"
+   },
+   {
+    "id": "2026-taxi-lumiere",
+    "nom": "Taxi Lumière",
+    "genre": "mail",
+    "piece": "factures",
+    "nombre": 3,
+    "montant": 18704,
+    "par_mois": [1, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0],
+    "paiements": [
+     { "id": "an-taxi-lumiere-1", "jour": "2026-01-24", "montant": 6893, "moyen": "par carte" },
+     { "id": "an-taxi-lumiere-2", "jour": "2026-04-21", "montant": 5516, "moyen": "par carte" },
+     { "id": "an-taxi-lumiere-3", "jour": "2026-10-28", "montant": 6295, "moyen": "par carte" }
+    ],
+    "destinataire": "Taxi Lumière",
+    "objet": "Factures 2026",
+    "corps": "Pouvez-vous m’envoyer le double de mes factures de janvier à octobre 2026 ? Il m’en manque 3.\n\nVoici les paiements :\n24 janvier, 68,93 €\n21 avril, 55,16 €\n28 octobre, 62,95 €"
+   },
+   {
+    "id": "2026-location-estafette",
+    "nom": "Location Estafette",
+    "genre": "mail",
+    "piece": "facture",
+    "nombre": 1,
+    "montant": 16856,
+    "par_mois": [0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0],
+    "paiements": [
+     { "id": "an-location-estafette-1", "jour": "2026-06-21", "montant": 16856 }
+    ],
+    "jour": "2026-06-21",
+    "destinataire": "Location Estafette",
+    "objet": "Facture payée le 21 juin 2026",
+    "corps": "Pouvez-vous m’envoyer un double de la facture payée le 21 juin 2026, d’un montant de 168,56 € ?"
+   },
+   {
+    "id": "2026-coutellerie-basalte",
+    "nom": "Coutellerie Basalte",
+    "genre": "mail",
+    "piece": "facture",
+    "nombre": 1,
+    "montant": 16142,
+    "par_mois": [0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    "paiements": [
+     { "id": "an-coutellerie-basalte-1", "jour": "2026-03-02", "montant": 16142 }
+    ],
+    "jour": "2026-03-02",
+    "destinataire": "Coutellerie Basalte",
+    "objet": "Facture payée le 2 mars 2026",
+    "corps": "Pouvez-vous m’envoyer un double de la facture payée le 2 mars 2026, d’un montant de 161,42 € ?"
+   },
+   {
+    "id": "2026-outillage-martel",
+    "nom": "Outillage Martel",
+    "genre": "mail",
+    "piece": "facture",
+    "nombre": 1,
+    "montant": 15118,
+    "par_mois": [0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    "paiements": [
+     { "id": "an-outillage-martel-1", "jour": "2026-03-17", "montant": 15118, "moyen": "par carte" }
+    ],
+    "jour": "2026-03-17",
+    "destinataire": "Outillage Martel",
+    "objet": "Facture payée le 17 mars 2026",
+    "corps": "Pouvez-vous m’envoyer un double de la facture payée le 17 mars 2026, d’un montant de 151,18 € ?"
+   },
+   {
+    "id": "2026-pressing-orlane",
+    "nom": "Pressing Orlane",
+    "genre": "mail",
+    "piece": "factures",
+    "nombre": 2,
+    "montant": 12655,
+    "par_mois": [0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0],
+    "paiements": [
+     { "id": "an-pressing-orlane-1", "jour": "2026-04-25", "montant": 7614, "moyen": "par carte" },
+     { "id": "an-pressing-orlane-2", "jour": "2026-08-16", "montant": 5041, "moyen": "par carte" }
+    ],
+    "destinataire": "Pressing Orlane",
+    "objet": "Factures 2026",
+    "corps": "Pouvez-vous m’envoyer le double de mes factures d’avril à août 2026 ? Il m’en manque 2.\n\nVoici les paiements :\n25 avril, 76,14 €\n16 août, 50,41 €"
+   },
+   {
+    "id": "2026-menus-et-cartes",
+    "nom": "Menus et Cartes",
+    "genre": "mail",
+    "piece": "facture",
+    "nombre": 1,
+    "montant": 9871,
+    "par_mois": [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    "paiements": [
+     { "id": "an-menus-et-cartes-1", "jour": "2026-01-05", "montant": 9871 }
+    ],
+    "jour": "2026-01-05",
+    "destinataire": "Menus et Cartes",
+    "objet": "Facture payée le 5 janvier 2026",
+    "corps": "Pouvez-vous m’envoyer un double de la facture payée le 5 janvier 2026, d’un montant de 98,71 € ?"
+   },
+   {
+    "id": "2026-agrumes-soledad",
+    "nom": "Agrumes Soledad",
+    "genre": "mail",
+    "piece": "facture",
+    "nombre": 1,
+    "montant": 8172,
+    "par_mois": [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0],
+    "paiements": [
+     { "id": "an-agrumes-soledad-1", "jour": "2026-05-02", "montant": 8172, "moyen": "par carte" }
+    ],
+    "jour": "2026-05-02",
+    "destinataire": "Agrumes Soledad",
+    "objet": "Facture payée le 2 mai 2026",
+    "corps": "Pouvez-vous m’envoyer un double de la facture payée le 2 mai 2026, d’un montant de 81,72 € ?"
+   },
+   {
+    "id": "2026-jardinerie-capucine",
+    "nom": "Jardinerie Capucine",
+    "genre": "mail",
+    "piece": "facture",
+    "nombre": 1,
+    "montant": 6865,
+    "par_mois": [0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0],
+    "paiements": [
+     { "id": "an-jardinerie-capucine-1", "jour": "2026-06-07", "montant": 6865, "moyen": "par carte" }
+    ],
+    "jour": "2026-06-07",
+    "destinataire": "Jardinerie Capucine",
+    "objet": "Facture payée le 7 juin 2026",
+    "corps": "Pouvez-vous m’envoyer un double de la facture payée le 7 juin 2026, d’un montant de 68,65 € ?"
+   },
+   {
+    "id": "2026-librairie-pivoine",
+    "nom": "Librairie Pivoine",
+    "genre": "mail",
+    "piece": "facture",
+    "nombre": 1,
+    "montant": 5000,
+    "par_mois": [0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0],
+    "paiements": [
+     { "id": "an-librairie-pivoine-1", "jour": "2026-08-28", "montant": 5000 }
+    ],
+    "jour": "2026-08-28",
+    "destinataire": "Librairie Pivoine",
+    "objet": "Facture payée le 28 août 2026",
+    "corps": "Pouvez-vous m’envoyer un double de la facture payée le 28 août 2026, d’un montant de 50 € ?"
+   },
+   {
+    "id": "2026-parking-republique",
+    "nom": "Parking République",
+    "genre": "mail",
+    "piece": "facture",
+    "nombre": 1,
+    "montant": 5000,
+    "par_mois": [0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    "paiements": [
+     { "id": "an-parking-republique-1", "jour": "2026-03-23", "montant": 5000 }
+    ],
+    "jour": "2026-03-23",
+    "destinataire": "Parking République",
+    "objet": "Facture payée le 23 mars 2026",
+    "corps": "Pouvez-vous m’envoyer un double de la facture payée le 23 mars 2026, d’un montant de 50 € ?"
+   },
+   {
+    "id": "2026-chiffres",
+    "nom": "Stock et caisse",
+    "en_phrase": "le stock et la caisse",
+    "genre": "chiffres",
+    "piece": "chiffres",
+    "nombre": 0,
+    "montant": 0,
+    "par_mois": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+   }
+  ],
+  "petits": {
+   "nombre": 163,
+   "montant": 318400
+  },
+  "stock_precedent": 412000,
+  "caisse_precedente": 38500
+ }
+}

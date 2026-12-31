@@ -58,12 +58,15 @@ extension Espace {
         return cartes.filter { !remis.contains($0.id) } + tard
     }
 
-    /// Les paiements dont il montre le papier, tant qu'il manque : la ligne touchée, ou ceux qu'il a promis.
+    /// Les paiements dont il montre le papier, tant qu'il manque : la ligne touchée, tout un fournisseur, ou ceux qu'il a promis.
     var vises: [Paiement.ID] {
-        var touches = promis
-        if case .papier(let p?) = prise.but { touches = [p] }
-        return touches.filter(manque)
+        if case .papier(let p?) = prise.but { return [p].filter(manque) }
+        if let clef = prise.chez { return manquants(chez: clef).map(\.id) }
+        return promis.filter(manque)
     }
+
+    /// Ce qui manque chez un fournisseur, le mois demandé d'abord.
+    func manquants(chez clef: String) -> [Paiement] { dus.filter { $0.nature.estAchat && $0.clef == clef }.flatMap(\.manquants) }
 
     func manque(_ p: Paiement.ID) -> Bool { fournisseur(de: p).map { $0.1.etat == nil } ?? false }
 
@@ -72,6 +75,11 @@ extension Espace {
         guard let vise = vises.first, let (f, p) = fournisseur(de: vise) else { return jeu.first }
         var seule = f
         seule.paiements = [p]
+        // Tout un fournisseur : c'est la même carte jusqu'à sa dernière facture.
+        if let clef = prise.chez {
+            seule.id = "chez-" + clef
+            seule.paiements = manquants(chez: clef)
+        }
         return AFaire(quoi: .papiers(seule))
     }
 
@@ -137,71 +145,41 @@ extension Espace {
 
     /// « Je ne l'ai pas », depuis la petite carte.
     func refuser(_ c: AFaire) {
-        aller(.cartes)
-        jeNeLaiPas(c)
-    }
-
-    // MARK: Les traits de la pochette Achats
-
-    /// Un paiement du mois et son papier, ou un papier arrivé sans paiement en face.
-    struct Achat: Hashable, Identifiable {
-        var id: String
-        var nom: String
-        var nature: Nature
-        var jour: Jour?
-        var montant: Montant?
-        var moyen: String?
-        var etat: EtatPaiement?
-        var papier: Papier?
-        var ou = ""
-        var mot: String?
-
-        /// Il faut encore le montrer.
-        var aEnvoyer: Bool { etat == nil && papier == nil }
-    }
-
-    /// Ses propres factures, quand il en a envoyé. Ce ne sont pas des achats : elles se retrouvent au bout de la liste.
-    var ventes: [Achat] {
-        papiers.filter { Pochette($0.nature) == .achats && $0.sens == .vente }.sorted { $0.jour > $1.jour }.map { Achat($0) }
-    }
-
-    /// Tous les achats, du plus ancien au plus récent : ceux du mois demandé, et ce qui est arrivé en plus.
-    var achats: [Achat] {
-        var lignes: [Achat] = [], ranges: Set<Papier.ID> = []
-        for f in mois?.fournisseurs ?? [] where f.nature.estAchat {
-            for p in f.paiements {
-                var a = Achat(id: p.id, nom: f.nom, nature: f.nature, jour: p.jour, montant: p.montant, moyen: p.moyen, etat: p.etat, ou: f.ou, mot: f.mot)
-                if case .recu(let id)? = p.etat {
-                    ranges.insert(id)
-                    a.papier = papier(id)
-                }
-                lignes.append(a)
-            }
+        guard let clef = plusAncien(c) else {
+            aller(.cartes)
+            return jeNeLaiPas(c)
         }
-        for p in papiers where Pochette(p.nature) == .achats && p.sens == .achat && !ranges.contains(p.id) { lignes.append(Achat(p)) }
-        return lignes.sorted { ($0.jour ?? aujourdhui) < ($1.jour ?? aujourdhui) }
+        // Une seule : il dit pourquoi sur place. Plusieurs : il les a toutes sous les yeux, chez leur fournisseur.
+        if let p = c.paiement, c.chez?.paiements.count == 1 { montrer(.sansPapier(p.id)) } else { ouvrir(chez: clef) }
     }
 
-    /// Ce qui a été payé et dont la facture n'est pas arrivée.
-    var sansFacture: Montant {
-        (mois?.fournisseurs ?? []).filter { $0.nature.estAchat }.compactMap(\.montantManquant).reduce(.zero, +)
+    /// Touchée, la petite carte s'ouvre en grand.
+    func agrandir(_ c: AFaire) {
+        if let clef = plusAncien(c) { ouvrir(chez: clef) } else { aller(.cartes) }
     }
 
-    /// Ce qui manque dans une pochette : le nombre de sa pastille.
+    /// Les cartes sont celles du mois. Un papier d'avant n'en a pas : c'est la page de son fournisseur qui répond.
+    private func plusAncien(_ c: AFaire) -> String? {
+        guard let f = c.chez, let p = c.paiement else { return nil }
+        if let clef = prise.chez { return clef }
+        return mois?.fournisseurs.contains { $0.paiements.contains { $0.id == p.id } } == true ? nil : f.clef
+    }
+
+    /// La page d'un fournisseur. S'il en vient, il la retrouve.
+    func ouvrir(chez clef: String) {
+        if chemins[.achats]?.last == .fournisseur(clef) { aller(.pochette(.achats)) } else { ouvrir(.fournisseur(clef), dans: .achats) }
+    }
+
+    // MARK: Les pastilles
+
+    /// Ce qui manque dans une pochette : le nombre de sa pastille. Achats compte aussi le reste de l'année.
     func manquent(_ p: Pochette) -> Int {
-        let dus = mois?.fournisseurs ?? []
+        let duMois = mois?.fournisseurs ?? []
         return switch p {
-        case .releves: dus.filter { $0.nature.duMois }.reduce(0) { $0 + $1.manquants.count }
-        case .achats: dus.filter { $0.nature.estAchat }.reduce(0) { $0 + $1.manquants.count }
-        case .documents: dus.filter { $0.nature == .document }.reduce(0) { $0 + $1.manquants.count } + (voitTout ? aSigner.count : 0)
+        case .releves: duMois.filter { $0.nature.duMois }.reduce(0) { $0 + $1.manquants.count }
+        case .achats: duMois.filter { $0.nature.estAchat }.reduce(0) { $0 + $1.manquants.count } + (bilan?.aEnvoyer ?? 0)
+        case .documents: duMois.filter { $0.nature == .document }.reduce(0) { $0 + $1.manquants.count } + (voitTout ? aSigner.count : 0)
         case .cabinet: nonLus + (mois?.questionOuverte == true ? 1 : 0)
         }
-    }
-}
-
-extension Espace.Achat {
-    /// Un papier arrivé sans paiement en face.
-    init(_ p: Papier) {
-        self.init(id: "papier-" + p.id, nom: p.fournisseur, nature: p.nature, jour: p.jour, montant: p.montant, etat: .recu(papier: p.id), papier: p)
     }
 }
