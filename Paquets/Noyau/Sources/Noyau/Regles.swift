@@ -18,6 +18,8 @@ extension Paiement {
     public var enRoute: Bool { if case .attend = etat { true } else { false } }
     public var estRecu: Bool { if case .recu = etat { true } else { false } }
     public var estExplique: Bool { if case .explique = etat { true } else { false } }
+    /// Le cabinet n'a pas encore son papier, et le client n'a pas dit qu'il ne l'aurait pas.
+    public var manque: Bool { !estRecu && !estExplique }
 }
 
 public enum Regroupement {
@@ -55,11 +57,22 @@ public enum Regroupement {
         }
     }
 
-    /// « SARL Halles Moreau » et « HALLES MOREAU » sont le même fournisseur.
-    static func clef(_ nom: String) -> String {
-        let formes: Set<String> = ["sarl", "sas", "sasu", "eurl", "sa", "sci", "snc", "ets", "etablissements", "societe", "ste"]
-        return nom.mots.filter { !formes.contains($0) }.joined(separator: " ")
+    private static let formes: Set<String> = ["sarl", "sas", "sasu", "eurl", "sa", "sci", "snc", "ets", "etablissements", "societe", "ste"]
+
+    /// « SARL Halles Moreau » et « HALLES MOREAU » sont le même fournisseur. Un nom qui n'est fait que de ces mots les garde.
+    public static func clef(_ nom: String) -> String {
+        let tous = nom.mots, siens = tous.filter { !formes.contains($0) }
+        return (siens.isEmpty ? tous : siens).joined(separator: " ")
     }
+}
+
+extension Fournisseur {
+    /// Le mois et le reste de l'année se rejoignent par elle.
+    public var clef: String { Regroupement.clef(nom) }
+}
+
+extension Geste {
+    public var clef: String { Regroupement.clef(nom) }
 }
 
 extension String {
@@ -189,8 +202,12 @@ extension Geste {
     /// Celles que le client doit encore trouver : les autres sont prises, et attendent le réseau.
     public var aTrouver: Int { max(0, manquent - (enRoute ?? 0)) }
 
-    /// Ce que pèse ce qui manque : la part des factures qui ne sont pas arrivées.
-    public var montantManquant: Montant { recus == nil || nombre < 1 ? montant : Montant(centimes: montant.centimes * manquent / nombre) }
+    /// Ce que pèse ce qui manque : la somme de ces paiements, sinon la part des factures qui ne sont pas arrivées.
+    public var montantManquant: Montant {
+        let cherches = (paiements ?? []).filter(\.manque), sommes = cherches.compactMap(\.montant)
+        if !sommes.isEmpty, sommes.count == cherches.count { return sommes.reduce(.zero, +) }
+        return recus == nil || nombre < 1 ? montant : Montant(centimes: montant.centimes * manquent / nombre)
+    }
 }
 
 // L'exercice ne commence pas toujours en janvier.
@@ -268,8 +285,13 @@ extension BilanEnCours {
 
     public mutating func noter(_ etat: Geste.Etat?, pour geste: Geste.ID, a moment: Moment? = nil) {
         guard let i = gestes.firstIndex(where: { $0.id == geste }) else { return }
+        switch etat {
+        case .demande: gestes[i].demandeLe = moment
+        case .recu: compter(i) { for j in $0.indices where $0[j].manque { $0[j].etat = .recu(papier: "") } }
+        case .force: compter(i, sans: true) { for j in $0.indices where $0[j].etat == nil { $0[j].etat = .explique(.sansFacture) } }
+        default: break
+        }
         gestes[i].etat = etat
-        if etat == .demande { gestes[i].demandeLe = moment }
     }
 
     /// Ce que le client en dit. Un papier déjà là l'emporte toujours, et un mail ne fait pas oublier un fichier arrivé.
@@ -279,11 +301,15 @@ extension BilanEnCours {
         case .demande:
             if gestes[i].etat != .lecture { noter(.demande, pour: geste, a: moment) }
         case .force:
-            gestes[i].etat = .force
+            noter(.force, pour: geste)
         case .reprend:
             guard gestes[i].etat == .demande || gestes[i].etat == .force else { return }
-            gestes[i].etat = nil
             gestes[i].demandeLe = nil
+            let sans = gestes[i].etat == .force ? (gestes[i].paiements ?? []).filter(\.estExplique) : []
+            gestes[i].etat = nil
+            // Ce qu'il avait dit un par un reste dit, sauf s'il n'avait dit que ça.
+            let dUnCoup = sans.filter { $0.etat == .explique(.sansFacture) }, reviennent = Set((dUnCoup.isEmpty ? sans : dUnCoup).map(\.id))
+            compter(i) { for j in $0.indices where reviennent.contains($0[j].id) { $0[j].etat = nil } }
         }
     }
 
@@ -293,8 +319,12 @@ extension BilanEnCours {
     }
 
     /// Des papiers de plus pour ce geste. Il n'est réglé que quand le compte y est. `rang` : le mois de la facture dans l'exercice, s'il se lit.
-    public mutating func ajouter(_ n: Int = 1, pour geste: Geste.ID, rang: Int? = nil, _ etat: Geste.Etat = .recu) {
+    public mutating func ajouter(_ n: Int = 1, pour geste: Geste.ID, rang: Int? = nil, papier: Papier.ID = "", _ etat: Geste.Etat = .recu) {
         guard n > 0, let i = aSuivre(geste) else { return }
+        if gestes[i].paiements != nil {
+            let dit: EtatPaiement = etat == .force ? .explique(.sansFacture) : .recu(papier: papier)
+            return poser(dit, sur: gestes[i].suffitDUn ? nil : n, i, rang: rang)
+        }
         guard !gestes[i].suffitDUn else { return gestes[i].etat = etat }
         gestes[i].recus = min(gestes[i].nombre, (gestes[i].recus ?? 0) + n)
         if let rang, gestes[i].parMois.indices.contains(rang), gestes[i].parMois[rang] > 0 { gestes[i].parMois[rang] -= 1 }
@@ -302,14 +332,72 @@ extension BilanEnCours {
     }
 
     /// Des papiers pris pour ce geste, qui attendent le réseau. Vide : un fichier entier, il compte pour tout.
-    public mutating func retenir(_ n: Int?, pour geste: Geste.ID) {
+    public mutating func retenir(_ n: Int?, pour geste: Geste.ID, envoi: Envoi.ID = "") {
         guard let i = aSuivre(geste) else { return }
+        if gestes[i].paiements != nil { return poser(.attend(envoi: envoi), sur: gestes[i].suffitDUn ? nil : n, i) }
         gestes[i].enRoute = min(gestes[i].manquent, (gestes[i].enRoute ?? 0) + (n ?? gestes[i].manquent))
         if gestes[i].suffitDUn || gestes[i].aTrouver == 0 { gestes[i].etat = .attend }
     }
 
     private func aSuivre(_ geste: Geste.ID) -> Int? {
         gestes.firstIndex { $0.id == geste && $0.genre != .chiffres && $0.etat != .recu }
+    }
+}
+
+// Quand le cabinet dit chaque paiement, le geste se compte à partir d'eux : la liste et les nombres disent toujours la même chose.
+extension BilanEnCours {
+    /// Les paiements d'avant ce mois, fournisseur par fournisseur. Vide quand le cabinet n'en donne que le nombre.
+    public var fournisseurs: [Fournisseur] {
+        gestes.compactMap { g in g.paiements.map { Fournisseur(id: g.id, nom: g.nom, nature: .facture, ou: "", paiements: $0) } }
+    }
+
+    /// Un paiement de l'année avance, ou revient dans la liste.
+    public mutating func marquer(_ etat: EtatPaiement?, paiement: Paiement.ID) {
+        for i in gestes.indices {
+            guard let j = gestes[i].paiements?.firstIndex(where: { $0.id == paiement }) else { continue }
+            compter(i) { $0[j].etat = etat }
+        }
+    }
+
+    /// Des papiers sans paiement précis : ceux de ce mois d'abord, puis les plus anciens. `n` vide : un seul papier répond pour tous.
+    private mutating func poser(_ etat: EtatPaiement, sur n: Int?, _ i: Int, rang cherche: Int? = nil) {
+        let liste = gestes[i].paiements ?? [], libres = liste.indices.filter { liste[$0].etat == nil }
+        let duMois = libres.filter { j in cherche != nil && liste[j].jour.flatMap { rang($0) } == cherche }
+        let choisis = Set((duMois + libres.filter { !duMois.contains($0) }).prefix(n ?? libres.count))
+        compter(i) { for j in choisis { $0[j].etat = etat } }
+    }
+
+    /// Change ses paiements, puis refait ses comptes. `sans` : il continue sans tout ce qui manque.
+    private mutating func compter(_ i: Int, sans: Bool = false, _ changer: (inout [Paiement]) -> Void) {
+        var g = gestes[i]
+        guard let avant = g.paiements else { return }
+        var liste = avant
+        changer(&liste)
+        guard liste != avant else { return }
+        // Ce qui est arrivé autrement que par cette liste garde sa place dans les comptes.
+        let ailleurs = max(0, (g.recus ?? 0) - avant.count { $0.estRecu }), pesait = max(0, g.montant.centimes - Self.poids(avant, tous: g.etat == .force))
+        let manquent = liste.filter(\.manque), pris = manquent.count { $0.enRoute }, arrives = ailleurs + liste.count { $0.estRecu }
+        if manquent.count > pris {
+            if g.etat != .demande, g.etat != .lecture { g.etat = nil }
+        } else if sans || g.etat == .force, liste.contains(where: \.estExplique) {
+            g.etat = .force
+        } else {
+            g.etat = pris > 0 ? .attend : arrives > 0 ? .recu : .force
+        }
+        // « Continuer sans » les garde tous dans les comptes. Dit un par un, ce qu'il n'a pas en sort.
+        let tous = g.etat == .force, comptes = liste.filter { tous ? !$0.estRecu : $0.manque }
+        g.paiements = liste
+        g.recus = arrives > 0 ? arrives : nil
+        g.enRoute = pris > 0 ? pris : nil
+        g.nombre = arrives + comptes.count
+        g.montant = Montant(centimes: pesait + Self.poids(liste, tous: tous))
+        g.parMois = Array(repeating: 0, count: 12)
+        for p in comptes { g.parMois[p.jour.flatMap { rang($0) } ?? 0] += 1 }
+        gestes[i] = g
+    }
+
+    private static func poids(_ liste: [Paiement], tous: Bool) -> Int {
+        liste.reduce(0) { $0 + (tous || !$1.estExplique ? $1.montant?.centimes ?? 0 : 0) }
     }
 }
 
