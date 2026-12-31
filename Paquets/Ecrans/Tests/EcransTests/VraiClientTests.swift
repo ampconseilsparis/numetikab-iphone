@@ -47,6 +47,23 @@ struct VraiClientTests {
         UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: 200, height: 280)).pdfData { $0.beginPage() }
     }
 
+    /// Une rubrique illisible garde ce qu'elle montrait, et ses papiers peuvent toujours partir. Un accès fermé, lui, efface tout.
+    @Test func uneRubriqueIllisibleNArreteRien() async throws {
+        await source.brouiller(true)
+        let e = try await ouvrir()
+        #expect(e.etat == .pret && e.bilan != nil && e.documents == .aucun && e.rubriques == [.factures, .documents, .questions])
+        await source.brouiller(false)
+        await e.charger()
+        let lus = e.documents
+        #expect(e.rubriques.contains(.argent) && !lus.documents.isEmpty && !e.messages.isEmpty)
+        await source.brouiller(true)
+        await e.charger()
+        #expect(e.etat == .pret && e.documents == lus && e.argent != nil && !e.messages.isEmpty)
+        await source.fermer()
+        await e.charger()
+        #expect(e.porte == .fermee && e.documents == .aucun && e.argent == nil)
+    }
+
     // MARK: L'année
 
     /// Son fichier est arrivé, mais personne ne l'a lu : aucun compte ne s'annonce, et il n'a plus rien à faire.
@@ -172,6 +189,21 @@ struct VraiClientTests {
     }
 
     // MARK: L'argent
+
+    /// Le cabinet propose un taux ; celui qu'il choisit passe devant, le temps de sa facture.
+    @Test func leTauxPropose() async throws {
+        let e = try await ouvrir()
+        #expect(e.argent?.taux == 100 && e.tauxFacture == 100)
+        e.tauxFacture = 55
+        #expect(e.facture.taux == 55 && e.tauxFacture == 55)
+        e.facture = BrouillonFacture()
+        #expect(e.tauxFacture == 100)
+        // Rien de proposé, ou un taux qu'on ne sait pas montrer : le taux normal.
+        for inconnu in [nil, 21] as [Int?] {
+            e.gestion?.argent?.taux = inconnu
+            #expect(e.tauxFacture == 200)
+        }
+    }
 
     /// C'est lui qui envoie le mail. S'il y renonce, personne n'est relancé.
     @Test func relancerUnClient() async throws {

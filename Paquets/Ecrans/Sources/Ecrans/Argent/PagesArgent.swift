@@ -144,7 +144,7 @@ struct PageFacture: View {
                     ChampSomme(nom: Textes.Argent.montantTTC, montant: $espace.facture.montant)
                     VStack(alignment: .leading, spacing: 7) {
                         Text(Textes.Argent.tauxTVA).texte(15, .semibold, .encreDouce)
-                        Segments(valeurs: FactureFaite.lesTaux, choisi: $espace.facture.taux, nom: Textes.Argent.taux)
+                        Segments(valeurs: FactureFaite.lesTaux, choisi: $espace.tauxFacture, nom: Textes.Argent.taux)
                     }
                     ChoixJour(nom: Textes.Argent.aPayerAvant, jour: Binding { espace.facture.avant ?? espace.aujourdhui.plus(30) } set: { espace.facture.avant = $0 }, depuis: espace.aujourdhui)
                 }

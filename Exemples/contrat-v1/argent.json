@@ -41,6 +41,7 @@
     "avances": [
       { "id": "a1", "nom": "Trajets pour la société", "sous": "Le 6 janvier", "montant": 2417, "kilometres": 38, "remboursee": true }
     ],
+    "taux": 100,
     "bareme": 636
   },
   "lots": [

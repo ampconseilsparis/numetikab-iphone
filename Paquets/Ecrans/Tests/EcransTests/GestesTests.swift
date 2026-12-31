@@ -729,7 +729,7 @@ struct GestesTests {
     @Test func partagerNeDemandeRien() async throws {
         _ = await ouvrir()
         let c = await partager([("Releve decembre.pdf", "un"), ("Facture.pdf", "deux")])
-        #expect(c.etat == .parti && c.pris == 2 && c.laisses.isEmpty && notes.fermetures == 1)
+        #expect(c.etat == .parti && c.pris == 2 && c.laisses.isEmpty && !c.annulable && notes.fermetures == 1)
         #expect(gardes.map(\.depot.societe) == ["pizza-soleil", "pizza-soleil"])
         let e = await ouvrir()
         #expect(e.attendent == 0)

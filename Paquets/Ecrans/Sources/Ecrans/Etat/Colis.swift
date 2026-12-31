@@ -296,8 +296,8 @@ public final class Colis {
         if tout { quitter() } else { presse = true }
     }
 
-    /// Tant que rien n'est arrivé au cabinet.
-    var annulable: Bool { recus == 0 && !accesFerme && (etat != .explique || pris > 0) }
+    /// Tant que rien n'est arrivé au cabinet, et que la fenêtre n'a pas dit que c'était fait.
+    var annulable: Bool { recus == 0 && !accesFerme && etat != .parti && (etat != .explique || pris > 0) }
 
     /// Ce n'était pas pour le cabinet : rien ne part.
     func annuler() {

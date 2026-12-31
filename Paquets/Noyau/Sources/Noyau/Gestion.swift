@@ -40,6 +40,8 @@ public struct Argent: Codable, Hashable, Sendable {
     /// Les factures qu'il a demandées au cabinet.
     public var factures: [FactureDemandee]?
     public var avances: [Avance]
+    /// Le taux de TVA proposé sur sa prochaine facture : celui de la dernière, sinon celui de son métier.
+    public var taux: Int?
     /// Ce que rapporte un kilomètre avec sa voiture, en millièmes d'euro.
     public var bareme: Int
     /// Les kilomètres d'un aller-retour. Vide : le client les écrit.

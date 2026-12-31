@@ -11,8 +11,8 @@ struct BrouillonFacture: Hashable {
     var mail = ""
     var objet = ""
     var montant: Montant?
-    /// Dans un restaurant, 10 % est le plus courant.
-    var taux = 100
+    /// Vide tant qu'il n'en a pas choisi un lui-même.
+    var taux: Int?
     var avant: Jour?
 }
 
@@ -86,6 +86,12 @@ extension Espace {
     /// Ce qu'il a tapé ne peut pas être une adresse. Vide, elle l'est : le cabinet la demandera.
     var mailIncomplet: Bool { (clientNouveau || clientSansMail) && !facture.mail.allSatisfy(\.isWhitespace) && !Self.estAdresse(facture.mail) }
 
+    /// Celui qu'il a choisi, sinon celui que propose le cabinet. Sans rien savoir, le taux normal.
+    var tauxFacture: Int {
+        get { facture.taux ?? argent?.taux.flatMap { FactureFaite.lesTaux.contains($0) ? $0 : nil } ?? 200 }
+        set { facture.taux = newValue }
+    }
+
     /// La facture, dès qu'elle est complète.
     var facturePrete: FactureFaite? {
         let b = facture
@@ -93,7 +99,7 @@ extension Espace {
         let mail = propre(b.mail), dite = mail.isEmpty ? nil : mail
         let qui = clientNouveau ? Client(nom: propre(b.nom), mail: dite) : clientConnu.map { Client(nom: $0.nom, mail: $0.mail ?? dite) }
         guard let qui, !qui.nom.isEmpty, !mailIncomplet, !propre(b.objet).isEmpty, let m = b.montant, m > .zero else { return nil }
-        return FactureFaite(id: b.id, client: qui, objet: propre(b.objet), montant: m, taux: b.taux, avant: b.avant ?? aujourdhui.plus(30))
+        return FactureFaite(id: b.id, client: qui, objet: propre(b.objet), montant: m, taux: tauxFacture, avant: b.avant ?? aujourdhui.plus(30))
     }
 
     func envoyerFacture() {

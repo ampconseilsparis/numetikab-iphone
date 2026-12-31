@@ -265,6 +265,7 @@
         "montant": 2340
       }
     ],
+    "taux": 100,
     "bareme": 636,
     "trajet": 38
   },

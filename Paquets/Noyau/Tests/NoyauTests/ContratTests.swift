@@ -37,7 +37,7 @@ struct ContratTests {
         #expect(b.gestes.map(\.etat) == [.lecture, .demande, nil, nil] && b.gestes[1].mail == "factures@exemple.fr")
         let gestion: Gestion = try Exemples.lire("contrat-v1/argent.json"), a = try #require(gestion.argent)
         #expect(a.calculeLe == Jour(annee: 2027, mois: 1, jour: 12) && a.trajet == nil && a.rythme.isEmpty)
-        #expect(a.aEncaisser.map(\.relance) == [true, nil, nil] && a.aEncaisser[1].factures?.count == 2 && a.clients.last?.mail == nil && a.sansTva == nil)
+        #expect(a.aEncaisser.map(\.relance) == [true, nil, nil] && a.aEncaisser[1].factures?.count == 2 && a.clients.last?.mail == nil && a.sansTva == nil && a.taux == 100)
         #expect(a.factures?.map(\.etat) == [.demandee, .faite])
         #expect(gestion.lots.first?.pieces.map(\.etat) == [.prete, .aDemander, .photo] && gestion.signatures.first?.pages == 4)
         let documents: Documents = try Exemples.lire("contrat-v1/originaux.json"), recu: FichierLu = try Exemples.lire("contrat-v1/fichier-recu.json")

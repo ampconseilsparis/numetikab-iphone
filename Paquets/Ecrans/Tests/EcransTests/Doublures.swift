@@ -7,6 +7,9 @@ import SwiftUI
 /// Le cabinet de la démonstration. On peut le couper, et il note ce qu'il reçoit. Il a une deuxième société, toute vide.
 actor SourceDEssai: Source {
     private struct Coupee: Error {}
+    private struct Illisible: Error {}
+    /// Les rubriques qui ne servent pas à envoyer un papier ne se lisent plus.
+    private var brouillees = false
 
     private let cabinet: SourceExemple
     private var coupee = false
@@ -37,6 +40,7 @@ actor SourceDEssai: Source {
     func couper(_ oui: Bool) { coupee = oui }
     func refuser(_ r: Envoi.Refus?) { refus = r }
     func fermer() { ferme = true }
+    func brouiller(_ oui: Bool) { brouillees = oui }
     func oublier() { clesEffacees = true }
     func verrouiller() { verrouille = true }
     func reconnaitre() {
@@ -86,8 +90,11 @@ actor SourceDEssai: Source {
         return try await cabinet.papiers()
     }
 
+    private func lisible() throws { if brouillees { throw Illisible() } }
+
     func documents() async throws -> Documents {
         try joindre()
+        try lisible()
         var d = try await cabinet.documents()
         for i in d.documents.indices where originaux[.document(d.documents[i].id)] != nil { d.documents[i].fichier = true }
         return d
@@ -95,11 +102,13 @@ actor SourceDEssai: Source {
 
     func conversation() async throws -> Conversation {
         try joindre()
+        try lisible()
         return try await cabinet.conversation()
     }
 
     func gestion() async throws -> Gestion {
         try joindre()
+        try lisible()
         if ailleurs { return Gestion(societe: "snack-lune") }
         if let autreGestion { return autreGestion }
         return try await cabinet.gestion()

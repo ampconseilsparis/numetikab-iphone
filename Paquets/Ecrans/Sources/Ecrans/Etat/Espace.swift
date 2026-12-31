@@ -209,8 +209,11 @@ public final class Espace {
     public func charger() async {
         let demandee = societe?.id
         do {
-            async let a = source.accueil(), m = source.manque(), p = source.papiers(), d = source.documents(), c = source.conversation(), g = source.gestion()
-            let (accueil, manque, papiers, documents, conversation, gestion) = try await (a, m, p, d, c, g)
+            let source = source
+            async let a = source.accueil(), m = source.manque(), p = source.papiers()
+            async let d = Self.auMieux { try await source.documents() }, c = Self.auMieux { try await source.conversation() }, g = Self.auMieux { try await source.gestion() }
+            let (accueil, manque, papiers) = try await (a, m, p)
+            let (documents, conversation, gestion) = try await (d, c, g)
             // Une autre société a été choisie entre-temps : cette réponse ne la regarde pas.
             guard societe?.id == demandee, demandee == nil || ici(manque.societe) else { return }
             withAnimation(mouvement(.glisse)) {
@@ -220,10 +223,12 @@ public final class Espace {
             rappel = rappelDit ?? accueil.rappel
             base = manque
             self.papiers = papiers
-            self.documents = documents
-            baseGestion = gestion
-            montrer(gestion)
-            poser(conversation)
+            if let documents { self.documents = documents }
+            if let gestion {
+                baseGestion = gestion
+                montrer(gestion)
+            }
+            if let conversation { poser(conversation) }
             etat = .pret
             // « Partager » saura chez qui va un papier.
             if let societe { reserve?.retenir(Reserve.Ici(societe: societe.id, nom: societe.nom, cabinet: accueil.cabinet.nom)) }
@@ -234,6 +239,17 @@ public final class Espace {
             refermer()
         } catch {
             if societe?.id == demandee, etat != .pret { etat = .panne }
+        }
+    }
+
+    /// Une rubrique qui ne se lit pas garde ce qu'elle montrait : elle n'empêche jamais d'envoyer un papier. Un accès fermé, lui, ferme tout.
+    private static func auMieux<T: Sendable>(_ lire: @Sendable () async throws -> T) async throws -> T? {
+        do {
+            return try await lire()
+        } catch let ferme as AccesFerme {
+            throw ferme
+        } catch {
+            return nil
         }
     }
 
