@@ -138,8 +138,8 @@ private struct HautAchats: View {
 
     private func titre(_ n: Int) -> String {
         if n > 0 { return Textes.Accueil.ilEnManque(n) }
-        guard !achats.isEmpty, let mois = espace.mois else { return Textes.Accueil.rienAchete }
-        return achats.allSatisfy { $0.arrive } ? Textes.Accueil.toutesArrivees(mois.mois) : Textes.Pochettes.rienDePlus
+        guard !achats.isEmpty else { return Textes.Accueil.rienAchete }
+        return achats.allSatisfy { $0.arrive } ? Textes.Accueil.toutesArrivees(Jour.moisCommun(achats.compactMap(\.jour))) : Textes.Pochettes.rienDePlus
     }
 }
 

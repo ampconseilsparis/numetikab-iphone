@@ -30,9 +30,14 @@ extension Espace {
         }
     }
 
-    /// Les achats du mois demandé, ceux d'avant qui manquent encore compris : un trait chacun.
+    /// Un trait chacun : tout ce que le cabinet a demandé, et ce qui est arrivé en plus le même mois. Il demande parfois un mois plus ancien.
     var achatsDuMois: [Achat] {
         guard let m = mois else { return achats }
-        return achats.filter { a in a.aEnvoyer || a.jour.map { $0.annee == m.annee && $0.mois == m.mois } ?? true }
+        let demandes = m.fournisseurs.filter(\.nature.estAchat).flatMap(\.paiements), ids = Set(demandes.map(\.id))
+        let la = demandes.compactMap(\.jour).max() ?? Jour(annee: m.annee, mois: m.mois, jour: 1)
+        return achats.filter { a in
+            guard !ids.contains(a.id), let jour = a.jour, let la else { return true }
+            return jour.memeMois(la)
+        }
     }
 }
