@@ -47,6 +47,9 @@ public struct Jour: Hashable, Comparable, Sendable {
     /// Le même mois de la même année.
     public func memeMois(_ autre: Jour) -> Bool { mois == autre.mois && annee == autre.annee }
 
+    /// Leur mois, s'ils en ont tous le même.
+    public static func moisCommun(_ jours: [Jour]) -> Int? { jours.first.flatMap { un in jours.allSatisfy(un.memeMois) ? un.mois : nil } }
+
     /// Le dernier jour d'un mois : c'est la date d'un relevé.
     public static func fin(duMois mois: Int, _ annee: Int) -> Jour? { (1...12).contains(mois) ? Jour(annee: annee, mois: mois, jour: longueur(mois, annee)) : nil }
 

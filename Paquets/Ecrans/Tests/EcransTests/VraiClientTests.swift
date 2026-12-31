@@ -135,6 +135,38 @@ struct VraiClientTests {
         #expect(e.bilan == nil && e.jeu.isEmpty && e.manquent(.documents) == 0)
     }
 
+    // MARK: Le mois
+
+    /// Fin décembre, le cabinet demande encore ceux de novembre : on parle de novembre, et le compte garde ceux qui sont arrivés.
+    @Test func lesPapiersDUnMoisPlusAncien() async throws {
+        var m = try Self.lire("manque.json", Manque.self)
+        var mois = try #require(m.mois)
+        for f in mois.fournisseurs.indices {
+            for p in mois.fournisseurs[f].paiements.indices {
+                mois.fournisseurs[f].paiements[p].jour = mois.fournisseurs[f].paiements[p].jour.flatMap { Jour(annee: 2026, mois: 11, jour: min($0.jour, 30)) }
+            }
+        }
+        mois.noter(.recu(papier: "un"), pour: "primeurs-1")
+        mois.noter(.explique(.dejaEnvoyee), pour: "four-1")
+        m.mois = mois
+        let e = try await ouvrir(m), tous = e.achatsDuMois
+        #expect(e.mois?.moisDesPapiers == 11)
+        #expect(tous.map(\.id) == ["primeurs-1", "primeurs-2", "froid-1", "four-1", "primeurs-3"])
+        #expect(tous.count { $0.arrive } == 1 && e.manquent(.achats) == 3)
+        #expect(e.jeu.first.map { MotsDeCarte($0, e).titre } == Textes.Envoi.duMois(.releve, 11))
+    }
+
+    /// Quand le cabinet redemande un papier, la carte dit pourquoi. Un document dit d'abord ce qu'on en attend.
+    @Test func laCarteDitPourquoi() async throws {
+        var m = try Self.lire("manque.json", Manque.self)
+        let froid = try #require(m.mois?.fournisseurs.firstIndex { $0.id == "froid" })
+        m.mois?.fournisseurs[froid].mot = "Il manque la page 2. Reprenez les trois."
+        m.mois?.fournisseurs.append(Fournisseur(id: "kbis", nom: "Kbis", nature: .document, ou: "", paiements: [Paiement(id: "kbis")]))
+        let e = try await ouvrir(m), mots = { (id: String) in e.jeu.first { $0.id == "papiers-" + id }.map { MotsDeCarte($0, e) } }
+        #expect(mots("froid")?.mini == "Il manque la page 2" && mots("froid")?.sous.hasSuffix("\nIl manque la page 2. Reprenez les trois.") == true)
+        #expect(mots("kbis")?.mini == Textes.Factures.demande(par: e.collaborateur) && mots("kbis")?.sous == mots("kbis")?.mini)
+    }
+
     // MARK: Les vrais fichiers
 
     @Test func lOriginalSOuvre() async throws {
