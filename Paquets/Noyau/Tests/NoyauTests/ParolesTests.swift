@@ -105,6 +105,8 @@ struct ParolesTests {
     /// Une majuscule seule reste avec un mot : celui d'avant au milieu d'une phrase, celui d'après au début.
     @Test func laMajusculeSeule() {
         #expect(t("votre ticket Z de novembre") == "votre ticket\u{a0}Z de novembre" && t("2 tickets Z.") == "2\u{a0}tickets\u{a0}Z.")
+        // Son nom s'écrit pareil, seul ou dans une phrase : l'écran et les essais le cherchent l'un par l'autre.
+        #expect(Textes.Factures.nom(.ticketZ) == "Ticket\u{a0}Z" && Textes.Envoi.duMois(.ticketZ, 12).hasPrefix(Textes.Factures.nom(.ticketZ)))
         #expect(t("Bonjour ! À quelle adresse ?") == "Bonjour\u{a0}! À\u{a0}quelle adresse\u{a0}?" && t("chez La Lune et L’Est") == "chez La Lune et L’Est")
     }
 

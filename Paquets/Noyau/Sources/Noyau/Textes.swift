@@ -191,7 +191,7 @@ public enum Textes {
             return t(f.nature == .releve ? "\(f.nom), \(quand)" : quand.majuscule)
         }
 
-        private static func plusieurs(_ n: Nature) -> String { n == .ticketZ ? "Tickets Z" : "Relevés" }
+        private static func plusieurs(_ n: Nature) -> String { n == .ticketZ ? t("Tickets Z") : "Relevés" }
 
         /// « Début février, je vous demanderai votre relevé et votre ticket Z de janvier. »
         public static func prochaine(_ m: MoisEnCours) -> String? {
@@ -216,7 +216,7 @@ public enum Textes {
             case .devis: "Devis"
             case .courrier: "Courrier"
             case .ticketCarte: "Ticket de carte"
-            case .ticketZ: "Ticket Z"
+            case .ticketZ: t("Ticket Z")
             case .document: "Document"
             }
         }
