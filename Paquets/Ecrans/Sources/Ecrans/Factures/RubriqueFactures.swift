@@ -22,23 +22,29 @@ struct RubriqueFactures: View {
                         }
                     }
                     if !mois.achats.isEmpty { CarteAchats(espace: espace, achats: mois.achats, mois: mois.mois) }
-                } else if mois.fini, mois.attendus == 0 {
-                    CarteVide(titre: Textes.Factures.videTitre, texte: Textes.Factures.prochaine(mois) ?? Textes.Factures.vide(espace.collaborateur))
+                } else if mois.vide {
+                    if !resteLAnnee { CarteVide(titre: Textes.Factures.videTitre, texte: Textes.Factures.prochaine(mois) ?? Textes.Factures.vide(espace.collaborateur)) }
                 } else if mois.fini {
                     CarteSuite(mois: mois, espace: espace)
                 }
                 if let question = mois.question { CarteQuestion(question: question) { espace.repondre(question: $0) } }
                 if mois.fini { Recents(espace: espace) }
-            } else if espace.etat == .pret {
+            } else if espace.etat == .pret, !resteLAnnee {
                 CarteVide(titre: Textes.Factures.videTitre, texte: Textes.Factures.vide(espace.collaborateur))
             }
             aussi
+            if resteLAnnee, let mois = espace.mois, mois.vide, let suite = Textes.Factures.prochaine(mois) {
+                Text(suite).texte(13.5, .regular, .gris).padding(.leading, 4)
+            }
             if !espace.reseau, let verifie = espace.accueil?.verifie {
                 Text(Textes.Factures.listeDu(verifie, aujourdhui: espace.aujourdhui)).texte(13.5, .regular, .gris).padding(.leading, 4)
             }
         }
         .bas { BasPhoto(espace: espace) }
     }
+
+    /// L'année attend encore quelque chose de lui : on ne lui dit pas « Rien à envoyer ».
+    private var resteLAnnee: Bool { espace.bilan.map { !$0.fini } ?? false }
 
     /// Ce qui est déjà arrivé, et l'année.
     @ViewBuilder private var aussi: some View {

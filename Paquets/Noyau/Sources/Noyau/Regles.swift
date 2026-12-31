@@ -91,6 +91,9 @@ extension MoisEnCours {
     public var questionOuverte: Bool { question.map { $0.reponse == nil } ?? false }
     public var fini: Bool { reste == 0 && enRoute == 0 && !questionOuverte }
 
+    /// Rien n'est encore compté : on n'en sait que la prochaine demande.
+    public var vide: Bool { attendus == 0 && fini }
+
     public mutating func noter(_ etat: EtatPaiement?, pour paiement: Paiement.ID) {
         for i in fournisseurs.indices {
             for j in fournisseurs[i].paiements.indices where fournisseurs[i].paiements[j].id == paiement {

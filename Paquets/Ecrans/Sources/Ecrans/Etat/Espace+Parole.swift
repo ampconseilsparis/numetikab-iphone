@@ -39,7 +39,8 @@ extension Espace {
         switch onglet {
         case .factures:
             if !reseau { return Paroles.sansReseau(attendent) }
-            guard let mois else { return paroleDeLAnnee ?? Paroles.vide(prenom) }
+            // Rien ce mois-ci : c'est l'année à finir qu'il dit, s'il y en a une.
+            guard let mois, !mois.vide else { return paroleDeLAnnee ?? Paroles.vide(prenom) }
             return Paroles.mois(mois, prenom: prenom)
         case .argent:
             return argent.map { Paroles.aVous($0, aujourdhui) } ?? Paroles.argentVide

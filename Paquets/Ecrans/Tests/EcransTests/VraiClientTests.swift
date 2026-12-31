@@ -66,6 +66,22 @@ struct VraiClientTests {
 
     // MARK: L'année
 
+    /// Rien ce mois-ci, mais l'année attend encore : il parle de l'année, il ne dit pas que rien ne presse.
+    @Test func rienCeMoisCiMaisLAnnee() async throws {
+        var m = try Self.lire("annee.json", Manque.self)
+        var mois = try #require(try Self.lire("manque.json", Manque.self).mois)
+        (mois.fournisseurs, mois.question, mois.attendus, mois.prochainsReleves) = ([], nil, 0, 1)
+        m.mois = mois
+        let e = try await ouvrir(m)
+        let b = try #require(e.bilan)
+        #expect(e.mois?.vide == true && !b.fini)
+        #expect(e.parole == Paroles.bilan(b, collaborateur: e.collaborateur, aujourdhui: e.aujourdhui, seul: e.arriveSeul))
+        // Sans année à finir, rien ne presse.
+        e.base.bilan = nil
+        e.recalculer()
+        #expect(e.parole == Paroles.vide(e.prenom))
+    }
+
     /// Son fichier est arrivé, mais personne ne l'a lu : aucun compte ne s'annonce, et il n'a plus rien à faire.
     @Test func unFichierArriveSansEtreLu() async throws {
         var m = try Self.lire("annee.json", Manque.self)
