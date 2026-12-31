@@ -42,6 +42,9 @@ public struct Lecture: Codable, Hashable, Sendable {
 
     public var absentes: [Mention] { Mention.allCases.filter { !contient($0) } }
 
+    /// Il y a un montant, ou il dit lui-même ce qu'il est. Sinon, c'est peut-être un livre posé sur la table.
+    public var reconnue: Bool { nature != .ticket || montant != nil }
+
     public var couvreUnMois: Bool { Self.couvreUnMois(nature, debut, jour) }
     /// Le mois d'un relevé ou d'un ticket Z.
     public var mois: Jour? { jour.map { nature.duMois ? Jour.mois(de: debut, a: $0) : $0 } }
