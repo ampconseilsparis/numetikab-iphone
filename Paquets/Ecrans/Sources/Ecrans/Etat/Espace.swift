@@ -48,6 +48,8 @@ public final class Espace {
     var chemins: [Pochette: [Page]] = [:]
     /// Le paiement déplié dans la pochette Achats.
     var ligne: Paiement.ID?
+    /// Achats montre toutes les factures du mois, pas seulement celles qui manquent.
+    var toutes = false
     var panneau: Panneau?
     var lampe: Lampe?
     var prise = Prise(but: .papier(nil))
@@ -124,6 +126,10 @@ public final class Espace {
     var enMain: Cliche?
     /// Les photos de la pile qui se lisent encore.
     @ObservationIgnored var lectures: [UUID: Task<[Cliche], Never>] = [:]
+    /// Les dernières pages parties : le même papier, resté sur la table, ne part pas deux fois.
+    @ObservationIgnored var parties: [PageLue] = []
+    /// L'appareil photo est allumé, ou il s'allume.
+    @ObservationIgnored var allume = false
     /// Un papier de la pile est en train de se ranger.
     @ObservationIgnored var trie = false
     /// La photo se prend en ce moment : l'appareil ne s'éteint pas au milieu.
@@ -319,13 +325,14 @@ public final class Espace {
                 force = nil
                 champ = nil
                 ligne = nil
+                toutes = false
                 dos = nil
                 refermerGestes()
             }
             vue = v
             panneau = nil
             // Il n'a finalement rien montré : l'appareil prend de nouveau tout ce qui vient.
-            if v != .photo, prise.but != .papier(nil), prise.repose { prise = Prise(but: .papier(nil)) }
+            if prise.but != .papier(nil), prise.repose { prise = Prise(but: .papier(nil)) }
         }
         mot = nil
         veiller()
@@ -410,6 +417,8 @@ public final class Espace {
     /// Une autre société de la même personne : tout se recharge.
     func changerSociete(_ s: Societe) {
         guard s.id != societe?.id else { return }
+        // Ce qu'il venait de prendre part chez celle qu'il quitte.
+        laisser()
         withAnimation(mouvement(.glisse)) {
             vider()
             societe = s
@@ -425,6 +434,8 @@ public final class Espace {
     /// Plus rien de la société à l'écran. Ce qui attend de partir reste : chaque papier sait à qui il est.
     func vider() {
         appareil.fermer()
+        allume = false
+        parties = []
         for (nom, t) in taches where nom != .reprise && nom != .rappel { t.cancel() }
         taches = taches.filter { $0.key == .reprise || $0.key == .rappel }
         etat = .ouvre
@@ -447,6 +458,7 @@ public final class Espace {
         vue = .photo
         chemins = [:]
         ligne = nil
+        toutes = false
         panneau = nil
         lampe = nil
         partance = nil
@@ -506,6 +518,12 @@ public final class Espace {
 
 enum Selecteur: Hashable {
     case photos, fichiers
+}
+
+/// Ce qui est écrit sur une page déjà partie : de quoi la reconnaître, sans garder sa photo.
+struct PageLue: Hashable {
+    var lecture: Lecture
+    var lignes: [String]
 }
 
 /// Le chiffre que le client est en train d'écrire.

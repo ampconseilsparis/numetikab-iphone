@@ -20,12 +20,9 @@ nonisolated final class Messages: Essai {
         toucher(Textes.Acces.entrer(.visage))
 
         // Un premier papier part. Ensuite seulement, le robot demande quand rappeler les autres.
-        toucher("Primeurs Lacroix")
-        toucher(Textes.Factures.uneSeulePhoto)
+        manquent(5, Textes.Accueil.achats)
         attendre(2)
-        toucher(Textes.Envoi.prendreLong)
-        toucher(Textes.Envoi.envoyerLong(1, .facture))
-        toucher(Textes.Envoi.terminer)
+        toucher(Textes.Accueil.prendre)
         voir(Textes.Rappels.titre, application)
         attendre(1)
         photo("quand-le-rappeler")
@@ -36,7 +33,7 @@ nonisolated final class Messages: Essai {
         oui.tap()
         attendre(1.5)
 
-        // Sur l'écran d'accueil : il touche, et l'application s'ouvre sur la liste.
+        // Sur l'écran d'accueil : il touche, et l'application s'ouvre sur l'appareil photo, avec le relevé à donner.
         XCUIDevice.shared.press(.home)
         attendre(2)
         let mois = voir(try envoyer("mois"), ecran)
@@ -45,7 +42,7 @@ nonisolated final class Messages: Essai {
         mois.tap()
         XCTAssert(application.wait(for: .runningForeground, timeout: 10))
         voir("Lilas", application)
-        photo("la-liste")
+        photo("l-accueil")
 
         // Sur l'écran verrouillé.
         XCUIDevice.shared.perform(NSSelectorFromString("pressLockButton"))
@@ -60,7 +57,7 @@ nonisolated final class Messages: Essai {
         voir(Paroles.arrive(.reponse)?.texte ?? "", application)
         photo("dans-l-application")
 
-        // L'application est fermée : la porte d'abord, puis la ligne dont parle le message.
+        // L'application est fermée : la porte d'abord, puis la ligne dont parle le message, ouverte dans Achats.
         application.terminate()
         attendre(2)
         voir(try envoyer("reprendre"), ecran).tap()
@@ -70,7 +67,7 @@ nonisolated final class Messages: Essai {
         attendre(1.5)
         photo("la-ligne")
 
-        // « Prendre en photo », sans passer par la liste.
+        // « Prendre en photo », sans passer par Achats.
         application.terminate()
         attendre(2)
         let encore = voir(try envoyer("reprendre"), ecran)
@@ -83,7 +80,7 @@ nonisolated final class Messages: Essai {
         prendre.tap()
         XCTAssert(application.wait(for: .runningForeground, timeout: 15))
         toucher(Textes.Acces.entrer(.visage))
-        XCTAssert(application.buttons.matching(NSPredicate(format: "label CONTAINS %@", Textes.Envoi.prendreLong)).firstMatch.waitForExistence(timeout: 10), application.debugDescription)
+        XCTAssert(application.buttons.matching(NSPredicate(format: "label CONTAINS %@", Textes.Accueil.prendre)).firstMatch.waitForExistence(timeout: 10), application.debugDescription)
         attendre(1.5)
         photo("l-appareil-photo")
     }

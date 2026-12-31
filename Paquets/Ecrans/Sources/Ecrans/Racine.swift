@@ -5,7 +5,7 @@ import Robot
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// Toute l'application : la nuit et le robot en haut, la feuille blanche en dessous.
+/// Toute l'application : la porte, puis l'accueil. Ce qu'il lit se pose par-dessus, et les panneaux au-dessus de tout.
 public struct Racine: View {
     @Bindable private var espace: Espace
     @Environment(\.scenePhase) private var phase
@@ -14,29 +14,30 @@ public struct Racine: View {
 
     public init(_ espace: Espace) {
         self.espace = espace
-        Badge.peindre()
         assert(Icone.inconnues.isEmpty, "\(Icone.inconnues)")
     }
 
     public var body: some View {
+        ecran
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in tasser(true) }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in tasser(false) }
+            // De la porte du cabinet à la société d'exemple, tout glisse comme d'un écran à l'autre.
+            .animation(espace.mouvement(.glisse), value: ObjectIdentifier(espace))
+            .task(id: ObjectIdentifier(espace)) { await espace.vivre() }
+            .task(id: espace.etat) { await espace.reessayer() }
+            .onChange(of: phase) { changerPhase() }
+            // L'appareil photo s'allume et s'éteint avec l'écran, et une réponse du cabinet se lit en la voyant.
+            .onChange(of: espace.regarde, initial: true) { espace.veiller() }
+            .onChange(of: espace.decouvre, initial: true) { espace.voirReponses() }
+            .photosPicker(isPresented: ouvert(.photos), selection: $photos, maxSelectionCount: 20, matching: .images)
+            .onChange(of: photos) { recevoirPhotos() }
+            .fileImporter(isPresented: ouvert(.fichiers), allowedContentTypes: [.pdf, .image, .spreadsheet, .commaSeparatedText, .zip], allowsMultipleSelection: true) { recevoirFichiers($0) } onCancellation: { renoncer() }
+    }
+
+    private var ecran: some View {
         let ouverte = espace.porte == .ouverte
-        ZStack(alignment: .topLeading) {
-            FondNuit()
-            if faisceau { Faisceau().padding(.leading, 48).padding(.top, 128).transition(.opacity) }
-            VStack(spacing: 0) {
-                Bande(espace: espace, tassee: clavier).zIndex(1)
-                ZStack(alignment: .bottom) {
-                    if ouverte, let lampe = espace.lampe {
-                        SousLaLampe(espace: espace, lampe: lampe).geometryGroup().transition(.offset(y: 40).combined(with: .opacity))
-                    }
-                    if ouverte {
-                        FeuilleBlanche(espace: espace)
-                    } else {
-                        ScenePorte(espace: espace)
-                    }
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-            }
+        return ZStack(alignment: .topLeading) {
+            if ouverte { dedans.transition(.opacity) } else { porte.transition(.opacity) }
             if phase == .background, ouverte, !espace.fige { Rideau() }
         }
         .environment(\.pose, espace.fige)
@@ -45,17 +46,63 @@ public struct Racine: View {
         .sensoryFeedback(.impact(weight: .medium), trigger: espace.declics)
         .sensoryFeedback(.error, trigger: espace.ratees)
         .preferredColorScheme(.light)
-        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in tasser(true) }
-        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in tasser(false) }
-        // De la porte du cabinet à la société d'exemple, tout glisse comme d'un écran à l'autre.
-        .animation(espace.mouvement(.glisse), value: ObjectIdentifier(espace))
-        .task(id: ObjectIdentifier(espace)) { await espace.vivre() }
-        .task(id: espace.etat) { await espace.reessayer() }
-        .onChange(of: phase) { changerPhase() }
-        .photosPicker(isPresented: ouvert(.photos), selection: $photos, maxSelectionCount: 20, matching: .images)
-        .onChange(of: photos) { recevoirPhotos() }
-        .fileImporter(isPresented: ouvert(.fichiers), allowedContentTypes: [.pdf, .image, .spreadsheet, .commaSeparatedText, .zip], allowsMultipleSelection: true) { recevoirFichiers($0) }
     }
+
+    // MARK: La porte
+
+    private var porte: some View {
+        ZStack(alignment: .topLeading) {
+            FondNuit()
+            if faisceau { lumiere }
+            VStack(spacing: 0) {
+                Bande(espace: espace, tassee: clavier).zIndex(1)
+                ScenePorte(espace: espace).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+            }
+        }
+    }
+
+    // MARK: Une fois entré
+
+    private var dedans: some View {
+        ZStack(alignment: .bottom) {
+            EcranAccueil(espace: espace, clavier: clavier).accessibilityHidden(espace.lampe != nil || espace.panneau != nil)
+            if let lampe = espace.lampe {
+                lecture(lampe).geometryGroup().transition(.offset(y: 40).combined(with: .opacity)).accessibilityHidden(espace.panneau != nil)
+            }
+            if let panneau = espace.panneau {
+                Color(0x0A0C14).opacity(0.44).ignoresSafeArea()
+                    .onTapGesture { espace.montrer(nil) }
+                    .accessibilityHidden(true)
+                    .transition(.opacity)
+                contenu(panneau).id(panneau).transition(.move(edge: .bottom))
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+    }
+
+    /// Un papier, un courrier, la lettre à signer : le robot les éclaire, sur tout l'écran.
+    private func lecture(_ lampe: Lampe) -> some View {
+        ZStack(alignment: .topLeading) {
+            FondNuit()
+            if faisceau { lumiere }
+            VStack(spacing: 0) {
+                Bande(espace: espace, tassee: clavier).zIndex(1)
+                SousLaLampe(espace: espace, lampe: lampe).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+            }
+        }
+    }
+
+    @ViewBuilder private func contenu(_ p: Panneau) -> some View {
+        switch p {
+        case .sansPapier(let paiement): PanneauSansPapier(espace: espace, paiement: paiement)
+        case .autrement(let but): PanneauAutrement(espace: espace, but: but)
+        case .rappel: PanneauRappel(espace: espace)
+        case .espace: PanneauEspace(espace: espace)
+        case .fermerAcces: PanneauFermer(espace: espace)
+        }
+    }
+
+    private var lumiere: some View { Faisceau().padding(.leading, 48).padding(.top, 128).transition(.opacity) }
 
     /// La lumière du robot : sur un papier, ou sur la carte de la personne.
     private var faisceau: Bool {
@@ -65,8 +112,7 @@ public struct Racine: View {
         case .signature, .original: return false
         // Un vrai fichier se lit au grand jour : la lumière est pour les papiers dessinés de l'exemple.
         case .document(let id): return espace.exemple && espace.documents.documents.first { $0.id == id }?.fichier != true
-        case .prise: return espace.prise.etape != .coupe
-        case .papier, .courrier, .fichier, .facture: return true
+        case .papier, .courrier, .fichier: return true
         }
     }
 
@@ -83,13 +129,30 @@ public struct Racine: View {
     // MARK: Ses photos, ses fichiers
 
     private func ouvert(_ s: Selecteur) -> Binding<Bool> {
-        Binding { espace.selecteur == s } set: { if !$0, espace.selecteur == s { espace.selecteur = nil } }
+        Binding { espace.selecteur == s } set: {
+            guard !$0, espace.selecteur == s else { return }
+            espace.selecteur = nil
+            // Ses photos ne disent pas s'il a renoncé : elles arrivent aussitôt, ou pas du tout.
+            if s == .photos {
+                Task {
+                    try? await Task.sleep(for: .milliseconds(600))
+                    if photos.isEmpty { renoncer() }
+                }
+            }
+        }
+    }
+
+    private func renoncer() {
+        espace.selecteur = nil
+        espace.renoncerChoix()
     }
 
     private func recevoirPhotos() {
         guard !photos.isEmpty else { return }
         let choisies = photos
         photos = []
+        // Celles qui ne sont plus dans l'iPhone se téléchargent : il voit déjà que je m'en occupe.
+        espace.lire(choisies.count)
         Task {
             // Celle qui ne s'ouvre pas compte aussi : le client saura qu'elle est à reprendre.
             var lues: [Data] = []
@@ -109,91 +172,6 @@ public struct Racine: View {
     }
 }
 
-// MARK: La feuille
-
-/// Cinq rubriques au plus sur une feuille blanche. Quand la lampe s'allume, la feuille glisse et laisse voir le papier.
-private struct FeuilleBlanche: View {
-    @Bindable var espace: Espace
-
-    var body: some View {
-        let baissee = espace.lampe != nil
-        ZStack(alignment: .bottom) {
-            rubriques
-                .ignoresSafeArea(.keyboard, edges: .bottom)
-                .accessibilityHidden(espace.panneau != nil)
-            if let panneau = espace.panneau {
-                Rectangle().fill(Color.nuit.opacity(0.5)).ignoresSafeArea(edges: .bottom)
-                    .onTapGesture { espace.montrer(nil) }
-                    .accessibilityHidden(true)
-                    .transition(.opacity)
-                contenu(panneau).id(panneau).transition(.move(edge: .bottom))
-            }
-        }
-        .clipShape(FormeFeuille())
-        .offset(y: baissee ? 780 : 0)
-        .allowsHitTesting(!baissee)
-        .accessibilityHidden(baissee)
-    }
-
-    private var rubriques: some View {
-        TabView(selection: $espace.onglet) {
-            Tab(Textes.Factures.rubrique, systemImage: Icone.factures.rawValue, value: Onglet.factures) {
-                Pile(espace: espace, onglet: .factures) { RubriqueFactures(espace: espace) } dessus: { page($0) }
-            }
-            .badge(espace.pastille)
-            if espace.rubriques.contains(.argent) {
-                Tab(Textes.Argent.rubrique, systemImage: Icone.argent.rawValue, value: Onglet.argent) {
-                    Pile(espace: espace, onglet: .argent) { RubriqueArgent(espace: espace) } dessus: { page($0) }
-                }
-            }
-            Tab(Textes.Papiers.rubrique, systemImage: Icone.documents.rawValue, value: Onglet.documents) {
-                Pile(espace: espace, onglet: .documents) { RubriqueDocuments(espace: espace) } dessus: { page($0) }
-            }
-            if espace.rubriques.contains(.equipe) {
-                Tab(Textes.Equipe.rubrique, systemImage: Icone.equipe.rawValue, value: Onglet.equipe) {
-                    Pile(espace: espace, onglet: .equipe) { RubriqueEquipe(espace: espace) } dessus: { page($0) }
-                }
-            }
-            Tab(espace.collaborateur.isEmpty ? Textes.Questions.rubrique : espace.collaborateur, systemImage: Icone.questions.rawValue, value: Onglet.questions) {
-                Pile(espace: espace, onglet: .questions) { RubriqueQuestions(espace: espace) } dessus: { page($0) }
-            }
-            .badge(espace.nonLus)
-        }
-        .tint(Color.marine)
-        .onChange(of: espace.onglet) { espace.mot = nil }
-        .onChange(of: espace.decouvre, initial: true) { espace.voirReponses() }
-    }
-
-    @ViewBuilder private func page(_ p: Page) -> some View {
-        switch p {
-        case .fournisseur(let id): PageFournisseur(espace: espace, id: id)
-        case .dejaLa: PageDejaLa(espace: espace)
-        case .sansVous: PageSansVous(espace: espace)
-        case .annee: PageAnnee(espace: espace)
-        case .geste(let id): PageGeste(espace: espace, id: id)
-        case .rayon(let id): PageRayon(espace: espace, id: id)
-        case .etSi: PageEtSi(espace: espace)
-        case .votreMois: PageVotreMois(espace: espace)
-        case .facture: PageFacture(espace: espace)
-        case .avances: PageAvances(espace: espace)
-        case .salarie(let id): PageSalarie(espace: espace, id: id)
-        case .bulletins: PageBulletins(espace: espace)
-        case .embauche: PageEmbauche(espace: espace)
-        case .lot(let id): PageLot(espace: espace, id: id)
-        }
-    }
-
-    @ViewBuilder private func contenu(_ p: Panneau) -> some View {
-        switch p {
-        case .sansPapier(let paiement): PanneauSansPapier(espace: espace, paiement: paiement)
-        case .autrement(let but): PanneauAutrement(espace: espace, but: but)
-        case .rappel: PanneauRappel(espace: espace)
-        case .espace: PanneauEspace(espace: espace)
-        case .fermerAcces: PanneauFermer(espace: espace)
-        }
-    }
-}
-
 /// Les deux coins du haut, arrondis. Le bas déborde : la feuille touche toujours le bord de l'écran.
 nonisolated struct FormeFeuille: Shape {
     func path(in r: CGRect) -> Path {
@@ -209,20 +187,5 @@ private struct Rideau: View {
             FondNuit()
             Tete(.yeux(), antenne: .verte).frame(width: 190)
         }
-    }
-}
-
-/// Le nombre de papiers qui manquent, sur la rubrique.
-private enum Badge {
-    static func peindre() {
-        let barre = UITabBarAppearance()
-        for genre in [barre.stackedLayoutAppearance, barre.inlineLayoutAppearance, barre.compactInlineLayoutAppearance] {
-            for etat in [genre.normal, genre.selected] {
-                etat.badgeBackgroundColor = UIColor(Color.jaune)
-                etat.badgeTextAttributes = [.foregroundColor: UIColor(Color.encre)]
-            }
-        }
-        UITabBar.appearance().standardAppearance = barre
-        UITabBar.appearance().scrollEdgeAppearance = barre
     }
 }

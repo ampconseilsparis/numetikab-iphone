@@ -45,8 +45,9 @@ extension Espace {
 
     func poserAppareil() {
         // La photo se prend : il s'éteindra juste après.
-        guard !capte, let t = taches[.viseur] else { return }
-        t.cancel()
+        guard !capte, allume || taches[.viseur] != nil else { return }
+        allume = false
+        taches[.viseur]?.cancel()
         taches[.viseur] = nil
         compter(false)
         if prise.etape == .net { prise.etape = .vise }
@@ -63,6 +64,7 @@ extension Espace {
         // La réserve l'a : ses photos n'ont plus à attendre.
         prise.tenues = []
         garderPile()
+        if !garde.envois.isEmpty { retenirPages(photos) }
         if let raison = garde.refus.first {
             if garde.envois.isEmpty { return passer(.refus(raison)) }
             dire(Paroles.refuse(raison), pendant: 4.2)
@@ -80,6 +82,10 @@ extension Espace {
         if delai > 0 {
             programmer()
         } else if let raison = await porter(garde.envois).refus.first {
+            withAnimation(mouvement(.glisse)) {
+                partance = nil
+                envol = nil
+            }
             dire(Paroles.refuse(raison), pendant: 4.2)
         }
         guard estLa(id) else { return }
@@ -149,6 +155,7 @@ extension Espace {
             file.oublier(id)
             lacher(id)
         }
+        oublierPages(p.photos)
         withAnimation(mouvement(.glisse)) { recalculer() }
         return true
     }
@@ -162,7 +169,7 @@ extension Espace {
     /// Ce papier est rangé : l'appareil attend le suivant, ou l'écran d'où il venait revient.
     func suivante(vite: Bool = false) {
         // Plusieurs factures d'un même geste, ou un ticket Z par soir : la suite se prend dans la foulée.
-        let vise = gesteVise, encore = prise.parJour || vise.map { !$0.suffitDUn && $0.etat != .recu && $0.aTrouver > 0 } ?? false
+        let vise = gesteVise, encore = prise.parJour || vise.map { !$0.suffitDUn && $0.etat == nil && $0.aTrouver > 0 } ?? false
         enMain = nil
         withAnimation(mouvement(.glisse)) {
             // Il est peut-être déjà en train de prendre le suivant : on ne le dérange pas.

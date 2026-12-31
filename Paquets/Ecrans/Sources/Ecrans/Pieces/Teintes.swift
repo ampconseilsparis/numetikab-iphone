@@ -12,6 +12,8 @@ extension Color {
     static let table = Color(0x241408)
     /// La nuit derrière les cartes et le quai.
     static let nuitDuQuai = Color(0x0D1738)
+    /// Le papier est net : ses coins, et ce qui vient d'être rangé.
+    static let mentheVive = Color(0x7DFFE0)
 }
 
 extension Pochette {
@@ -105,26 +107,33 @@ extension View {
 /// Une pochette en carton : deux coins ronds en haut, et l'encoche où le pouce attrape les papiers.
 nonisolated struct FormePochette: Shape {
     var coins: CGFloat = 17
+    /// Le rayon de l'encoche, et de combien son centre passe au-dessus du bord : plus il monte, moins elle descend.
     var encoche: CGFloat = 12
+    var dessus: CGFloat = 5
     /// Les coins du bas. Zéro quand elle descend sous le bord de l'écran.
     var pied: CGFloat = 17
 
-    var animatableData: AnimatablePair<CGFloat, AnimatablePair<CGFloat, CGFloat>> {
-        get { AnimatablePair(coins, AnimatablePair(encoche, pied)) }
-        set { (coins, encoche, pied) = (newValue.first, newValue.second.first, newValue.second.second) }
+    var animatableData: AnimatablePair<AnimatablePair<CGFloat, CGFloat>, AnimatablePair<CGFloat, CGFloat>> {
+        get { AnimatablePair(AnimatablePair(coins, pied), AnimatablePair(encoche, dessus)) }
+        set {
+            coins = newValue.first.first
+            pied = newValue.first.second
+            encoche = newValue.second.first
+            dessus = newValue.second.second
+        }
     }
 
     func path(in r: CGRect) -> Path {
         let tour = min(r.width, r.height) / 2, haut = min(coins, tour), bas = min(pied, tour)
-        let e = min(encoche, r.width / 5), doux = e * 0.35, m = r.midX
+        let e = min(encoche, r.width / 5), d = min(max(0, dessus), e), m = r.midX
         return Path { p in
             p.move(to: CGPoint(x: r.minX, y: r.minY + haut))
             p.addArc(tangent1End: CGPoint(x: r.minX, y: r.minY), tangent2End: CGPoint(x: r.minX + haut, y: r.minY), radius: haut)
             if e > 0 {
-                p.addLine(to: CGPoint(x: m - e - doux, y: r.minY))
-                p.addQuadCurve(to: CGPoint(x: m - e, y: r.minY + doux), control: CGPoint(x: m - e, y: r.minY))
-                p.addArc(center: CGPoint(x: m, y: r.minY + doux), radius: e, startAngle: .degrees(180), endAngle: .degrees(0), clockwise: true)
-                p.addQuadCurve(to: CGPoint(x: m + e + doux, y: r.minY), control: CGPoint(x: m + e, y: r.minY))
+                // Le cercle coupe le bord un peu avant et un peu après le milieu.
+                let penche = asin(Double(d / e))
+                p.addLine(to: CGPoint(x: m - (e * e - d * d).squareRoot(), y: r.minY))
+                p.addArc(center: CGPoint(x: m, y: r.minY - d), radius: e, startAngle: .radians(.pi - penche), endAngle: .radians(penche), clockwise: true)
             }
             p.addLine(to: CGPoint(x: r.maxX - haut, y: r.minY))
             p.addArc(tangent1End: CGPoint(x: r.maxX, y: r.minY), tangent2End: CGPoint(x: r.maxX, y: r.minY + haut), radius: haut)

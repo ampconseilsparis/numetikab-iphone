@@ -10,7 +10,8 @@ nonisolated final class Partage: Essai {
         continueAfterFailure = false
         // Il est déjà entré une fois : « Partager » sait chez qui envoyer.
         entrer()
-        voir(Self.recus(29), application)
+        manquent(5, Textes.Accueil.achats)
+        manquent(2, Textes.Accueil.releves)
 
         let photos = ouvrir("com.apple.mobileslideshow")
         let images = photos.images.matching(NSPredicate(format: "label BEGINSWITH 'Photo'"))
@@ -22,7 +23,7 @@ nonisolated final class Partage: Essai {
         attendre(1.5)
         photo("photo-dans-photos")
         partager(photos, "photo")
-        retrouver("photo", 30)
+        retrouver("photo", 4, Textes.Accueil.achats)
 
         let fichiers = ouvrir("com.apple.DocumentsApp")
         let releve = fichiers.cells.matching(NSPredicate(format: "label CONTAINS[c] 'releve'")).firstMatch
@@ -36,12 +37,10 @@ nonisolated final class Partage: Essai {
         attendre(1)
         photo("fichier-dans-fichiers")
         partager(fichiers, "fichier")
-        retrouver("fichier", 31)
-        // C'était bien le relevé : la banque n'est plus dans la liste.
+        retrouver("fichier", 1, Textes.Accueil.releves)
+        // C'était bien le relevé : la carte de la banque n'est plus là.
         XCTAssertFalse(application.buttons.matching(NSPredicate(format: "label CONTAINS 'Lilas'")).firstMatch.exists, application.debugDescription)
     }
-
-    private static func recus(_ n: Int) -> String { Textes.Factures.avancee(recus: n, attendus: 36, sansVous: 22, expliques: 0) }
 
     /// Le cabinet se souvient d'une ouverture à l'autre : le deuxième document s'ajoute au premier.
     @MainActor private func entrer() {
@@ -103,9 +102,9 @@ nonisolated final class Partage: Essai {
     }
 
     /// NumetiKab rouverte : il est arrivé au cabinet, et il a trouvé sa place. Les phrases du robot passent trop vite pour l'essai, le film les montre.
-    @MainActor private func retrouver(_ nom: String, _ recus: Int) {
+    @MainActor private func retrouver(_ nom: String, _ reste: Int, _ pochette: String) {
         entrer()
-        voir(Self.recus(recus), application)
+        manquent(reste, pochette)
         photo(nom + "-a-sa-place")
     }
 }

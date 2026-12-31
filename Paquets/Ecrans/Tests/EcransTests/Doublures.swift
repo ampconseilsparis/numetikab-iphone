@@ -202,29 +202,33 @@ actor SourceDEssai: Source {
 
 /// L'appareil photo : l'essai choisit ce qu'il voit, et quand il a fini de lire.
 @MainActor final class AppareilDEssai: Appareil {
+    /// Ce qui est devant lui. Chaque photo en emporte un, dans l'ordre.
     var devant: [Cliche] = []
     var lent = false
     var seul = false
     /// Tout ce qui est devant tient sur une seule photo.
     var ensemble = false
-    private var retenu: CheckedContinuation<Void, Never>?
+    /// L'iPhone le refuse.
+    var coupe = false
+    private(set) var allume = false
+    private var retenus: [CheckedContinuation<Void, Never>] = []
 
-    var enLecture: Bool { retenu != nil }
+    /// Combien de photos se lisent encore.
+    var enLecture: Int { retenus.count }
 
-    func rendre() {
-        retenu?.resume()
-        retenu = nil
+    /// Les plus anciennes sont lues d'abord.
+    func rendre(_ n: Int = .max) {
+        let rendus = Array(retenus.prefix(n))
+        retenus.removeFirst(rendus.count)
+        for r in rendus { r.resume() }
     }
 
-    /// Garde cette lecture de côté, pour en retenir une autre.
-    func retenir() -> () -> Void {
-        let celle = retenu
-        retenu = nil
-        return { celle?.resume() }
+    func ouvrir() async -> Bool {
+        allume = !coupe
+        return allume
     }
 
-    func ouvrir() async -> Bool { true }
-    func fermer() {}
+    func fermer() { allume = false }
 
     func voir(_ sujet: Sujet) -> AsyncStream<Int> {
         let vus = devant.count
@@ -234,22 +238,19 @@ actor SourceDEssai: Source {
         }
     }
 
-    func prendre(_ sujet: Sujet) async -> [Cliche] {
-        if lent { await withCheckedContinuation { retenu = $0 } }
-        return devant
-    }
+    func prendre(_ sujet: Sujet) async -> [Cliche] { devant }
 
-    /// Une photo de `devant` à chaque fois, dans l'ordre.
     func enchainer(_ sujet: Sujet) async -> Instantane? {
-        guard !devant.isEmpty else { return nil }
-        let vus = ensemble ? devant : [devant.removeFirst()], attend = lent
-        return Instantane(apercu: vus[0], lecture: Task {
-            if attend { await withCheckedContinuation { retenu = $0 } }
+        guard let premier = devant.first else { return nil }
+        let vus = ensemble ? devant : [premier], attend = lent
+        devant.removeFirst(vus.count)
+        return Instantane(apercu: premier, lecture: Task {
+            if attend { await withCheckedContinuation { retenus.append($0) } }
             return vus
         })
     }
 
     func lire(_ fichiers: [Data], _ sujet: Sujet, origine: Papier.Origine) async -> [Cliche] { devant }
     func echantillon(_ sujet: Sujet, origine: Papier.Origine) -> [Cliche]? { nil }
-    func image(_ sujet: Sujet, _ lumiere: Lumiere, bas: CGFloat) -> AnyView { AnyView(EmptyView()) }
+    func image(_ sujet: Sujet, _ lumiere: Lumiere, cadre: CGRect) -> AnyView { AnyView(EmptyView()) }
 }

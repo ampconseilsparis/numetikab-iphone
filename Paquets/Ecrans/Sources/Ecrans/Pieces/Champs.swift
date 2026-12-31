@@ -2,7 +2,7 @@ import Foundation
 import Noyau
 import SwiftUI
 
-// Ce qu'il faut pour écrire, choisir et dater, dans Argent et dans Équipe.
+// Ce qu'il faut pour écrire, choisir et dater.
 
 /// Deux ou trois choix côte à côte. Celui qui est pris est foncé.
 struct Segments<Valeur: Hashable>: View {
@@ -50,38 +50,6 @@ struct ChampTexte: View {
                 .onTapGesture { ici = true }
         }
     }
-}
-
-/// Une somme, en euros.
-struct ChampSomme: View {
-    let nom: String
-    @Binding var montant: Montant?
-    @State private var texte = ""
-    @FocusState private var ici: Bool
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 7) {
-            Text(nom).texte(15, .semibold, .encreDouce).accessibilityHidden(true)
-            HStack(spacing: 8) {
-                TextField(nom, text: $texte, prompt: Text(verbatim: "")).font(.titre(20)).foregroundStyle(Color.encre)
-                    .keyboardType(.decimalPad)
-                    .focused($ici)
-                    .accessibilityLabel(Textes.Bilan.enEuros(nom))
-                Text(Textes.euros).font(.titre(18)).foregroundStyle(Color.gris).accessibilityHidden(true)
-            }
-            .cadre(ici)
-            .onTapGesture { ici = true }
-        }
-        .onAppear { if let montant { texte = Self.ecrire(montant) } }
-        // Ajouté ou effacé ailleurs : la case suit.
-        .onChange(of: montant) { if Montant(lu: texte) != montant { texte = montant.map(Self.ecrire) ?? "" } }
-        .onChange(of: texte) {
-            let lu = Montant(lu: texte)
-            if lu != montant { montant = lu }
-        }
-    }
-
-    private static func ecrire(_ m: Montant) -> String { m.centimes.isMultiple(of: 100) ? Montant.milliers(m.centimes / 100) : String(m.complet.dropLast(2)) }
 }
 
 private extension View {

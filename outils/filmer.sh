@@ -2,7 +2,7 @@
 # Joue un essai dans un iPhone simulé, et le filme. Sans rien préciser : le parcours d'un client.
 # Usage : filmer.sh PRODUITS DOSSIER [ESSAI]
 set -eu
-produits=$1 dossier=$2 lequel=${3:-Parcours/testDuPremierEcranAuxQuittances}
+produits=$1 dossier=$2 lequel=${3:-Parcours/testDeLAppareilPhotoALaQuestion}
 . outils/iphone.sh
 ouvrir_iphone iPhone-17 large
 mkdir -p "$dossier"

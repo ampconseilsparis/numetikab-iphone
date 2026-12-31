@@ -5,10 +5,7 @@ enum Icone: String, CaseIterable {
     case fermer = "xmark"
     case personne = "person.crop.circle"
     case photo = "viewfinder"
-    case factures = "tray.and.arrow.up"
     case documents = "folder"
-    case questions = "bubble"
-    case argent = "eurosign.circle"
     case equipe = "person.2"
     case retour = "chevron.left"
     case suite = "chevron.right"
@@ -34,6 +31,12 @@ enum Icone: String, CaseIterable {
     case sortie = "rectangle.portrait.and.arrow.right"
     case societe = "building.2"
     case courrier = "doc.text.viewfinder"
+    case bas = "chevron.down"
+    case banque = "building.columns"
+    case achats = "doc.text"
+    case parler = "bubble.left"
+    case camera = "camera"
+    case crayon = "pencil"
 
     /// Celles que cet iPhone ne connaît pas.
     static var inconnues: [String] { (allCases.map(\.rawValue) + Genre.allCases.compactMap(\.icone)).filter { UIImage(systemName: $0) == nil } }

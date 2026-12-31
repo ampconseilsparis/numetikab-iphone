@@ -2,8 +2,7 @@ import Noyau
 import Robot
 import SwiftUI
 
-/// Le haut de l'écran : le robot, ce qu'il dit, et sa rampe de diodes. Elle garde la même hauteur partout : la feuille ne
-/// bouge jamais quand on change de rubrique, qu'on ouvre une page ou un papier.
+/// Le haut de la porte et de ce qu'il lit : le robot, ce qu'il dit, et sa rampe de diodes. Elle garde la même hauteur partout.
 struct Bande: View {
     let espace: Espace
     /// Pendant qu'on écrit, la bande se tasse pour laisser la place au clavier.
@@ -39,26 +38,15 @@ struct Bande: View {
         .padding(.trailing, 16)
     }
 
+    /// La porte ouverte, la bande n'est là que pour ce qu'il lit : une croix le referme.
     @ViewBuilder private var coin: some View {
         if espace.porte == .ouverte, espace.lampe != nil {
-            Button { espace.quitter() } label: {
+            Button { espace.eteindre() } label: {
                 Image(systemName: Icone.fermer.rawValue).font(.system(size: 15, weight: .bold)).foregroundStyle(.white)
-                    .frame(width: 40, height: 40).background(Color.voute, in: .circle)
+                    .frame(width: 44, height: 44).background(Color.voute, in: .circle)
             }
             .buttonStyle(.plain)
             .accessibilityLabel(Textes.fermer)
-            .transition(.scale(scale: 0.6).combined(with: .opacity))
-        } else if espace.porte == .ouverte, let societe = espace.societe {
-            Button { espace.montrer(.espace) } label: {
-                HStack(spacing: 7) {
-                    Text(societe.nom).texte(14.5, .medium, .brume).lineLimit(1)
-                    Image(systemName: Icone.personne.rawValue).font(.system(size: 18)).foregroundStyle(Color.brume)
-                }
-                .frame(minHeight: 44)
-                .contentShape(.rect)
-            }
-            .buttonStyle(.plain)
-            .accessibilityHint(Textes.Compte.titre)
         }
     }
 }

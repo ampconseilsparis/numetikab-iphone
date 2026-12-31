@@ -53,11 +53,13 @@ public final class AppareilExemple: Appareil {
     public func voir(_ sujet: Sujet) -> AsyncStream<Int> {
         // Quand il enchaîne, le papier suivant est déjà dans sa main.
         let delai = vite ? 0 : sujet.papier > 0 || sujet.page > 1 ? 0.6 : 1.0
+        // Tout est arrivé : il n'y a plus de papier sur la table. S'il appuie quand même, c'est une facture en plus.
+        let fini = sujet.quoi == .papiers([])
         return AsyncStream { sortie in
             let tache = Task {
                 sortie.yield(0)
                 try? await Task.sleep(for: .seconds(delai))
-                if !Task.isCancelled { sortie.yield(1) }
+                if !Task.isCancelled, !fini { sortie.yield(1) }
                 sortie.finish()
             }
             sortie.onTermination = { _ in tache.cancel() }
@@ -89,16 +91,17 @@ public final class AppareilExemple: Appareil {
         return [Cliche(lecture: lecture, origine: origine, refus: flou ? .illisible : nil)]
     }
 
-    public func image(_ sujet: Sujet, _ lumiere: Lumiere, bas: CGFloat) -> AnyView {
+    public func image(_ sujet: Sujet, _ lumiere: Lumiere, cadre: CGRect) -> AnyView {
         AnyView(ZStack {
-            // Tant que la photo se lit, on ne sait pas encore ce qu'il montrera après.
-            if lumiere.prise || !sujet.enLecture {
-                PapierEnPlace(feuillet: (lumiere.prise ? pris : nil) ?? feuillet(sujet), lumiere: lumiere, bas: bas)
-                    // Pris, il s'envole vers la pile. Le suivant arrive d'en haut.
+            // Tant qu'il cherche, la table est vide. Tant que la photo se lit, on ne sait pas encore ce qu'il montrera après.
+            if lumiere != .vise, lumiere.prise || !sujet.enLecture {
+                PapierEnPlace(feuillet: (lumiere.prise ? pris : nil) ?? feuillet(sujet), lumiere: lumiere, cadre: cadre)
+                    // Pris, il s'envole vers sa pochette. Le suivant arrive d'en haut.
                     .id([sujet.papier, sujet.page])
                     .transition(.asymmetric(insertion: .offset(y: -80).combined(with: .opacity), removal: .identity))
             }
-        })
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity))
     }
 
     /// La page posée devant l'appareil.
@@ -164,20 +167,23 @@ public final class AppareilExemple: Appareil {
     }
 }
 
-/// Le papier dessiné, réduit s'il le faut pour laisser la place aux boutons.
+/// Le papier dessiné, posé sur la table à la place du cadre vide.
 struct PapierEnPlace: View {
     let feuillet: Feuillet
     let lumiere: Lumiere
-    let bas: CGFloat
+    let cadre: CGRect
 
     var body: some View {
-        GeometryReader { g in
-            PapierEclaire(feuillet: feuillet, lumiere: lumiere)
-                .scaleEffect(Self.echelle(g.size.height, lumiere, bas: bas), anchor: .top)
-                .padding(.top, 27)
-                .frame(maxWidth: .infinity)
-        }
+        FeuilletVue(feuillet: feuillet, lu: lumiere == .lu, zoom: FeuilletVue.zoom(cadre.size))
+            .overlay { Color.white.opacity(lumiere == .eclair ? 0.9 : 0).accessibilityHidden(true) }
+            .blur(radius: lumiere == .refus ? 2.2 : 0)
+            .overlay {
+                if lumiere != .lu {
+                    Coins(long: 38, rayon: 14)
+                        .stroke(lumiere == .refus ? Color.jaune : .mentheVive, style: StrokeStyle(lineWidth: 5, lineCap: .round))
+                        .padding(-15.5)
+                }
+            }
+            .position(x: cadre.midX, y: cadre.midY)
     }
-
-    static func echelle(_ haut: CGFloat, _ lumiere: Lumiere, bas: CGFloat) -> CGFloat { min(1, max(0.5, (haut - 27 - bas) / PapierEclaire.hauteur(lumiere))) }
 }

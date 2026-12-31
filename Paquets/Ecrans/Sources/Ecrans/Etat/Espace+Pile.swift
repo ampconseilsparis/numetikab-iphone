@@ -78,11 +78,19 @@ extension Espace {
             prise.dejaPris = true
         }
         declics += 1
+        // Elle n'est pas encore lue, mais elle est déjà gardée.
+        garderPile()
         apresDeclic()
-        lectures[photo.id] = Task {
-            let lus = await instantane.lecture.value
-            noter(lus, sur: photo.id)
-            lectures[photo.id] = nil
+        suivreLecture(photo.id, instantane.lecture)
+    }
+
+    /// Ce qui se lit pendant qu'il prend la suivante.
+    private func suivreLecture(_ photo: UUID, _ lecture: Task<[Cliche], Never>) {
+        let id = prise.id
+        lectures[photo] = Task {
+            let lus = await lecture.value
+            noter(lus, sur: photo)
+            lectures[photo] = nil
             if estLa(id) { Task { await avancer() } }
             return lus.filter { $0.refus == nil }
         }
@@ -137,9 +145,21 @@ extension Espace {
         return !lue.reconnue
     }
 
-    /// La même page, une seconde fois : il a appuyé deux fois, ou remis le même papier.
+    /// La même page, une seconde fois : il a appuyé deux fois, ou le papier est resté sur la table.
     private func dejaLa(_ c: Cliche, sauf photo: UUID) -> Bool {
-        prise.pile.contains { p in p.id != photo && p.cliches.contains { Lecture.memePage($0.lecture, $0.lignes, c.lecture, c.lignes) } }
+        let siennes = (prise.tenues + prise.pile).filter { $0.id != photo }.flatMap(\.cliches)
+        return siennes.contains { Lecture.memePage($0.lecture, $0.lignes, c.lecture, c.lignes) }
+            || parties.contains { Lecture.memePage($0.lecture, $0.lignes, c.lecture, c.lignes) }
+    }
+
+    /// Les pages d'un papier qui s'en va. Il change d'avis, ou le cabinet n'arrive pas à les lire : il pourra les reprendre.
+    func retenirPages(_ photos: [Prise.Photo]) {
+        let pages = photos.flatMap(\.cliches).map { PageLue(lecture: $0.lecture, lignes: $0.lignes) }
+        parties = Array((parties + pages).suffix(20))
+    }
+
+    func oublierPages(_ photos: [Prise.Photo]) {
+        for c in photos.flatMap(\.cliches) { parties.removeAll { $0.lecture == c.lecture && $0.lignes == c.lignes } }
     }
 
     /// Elle s'en va, et la prochaine reprend sa place. Si c'était la première page, les suivantes restent ensemble.
@@ -240,11 +260,12 @@ extension Espace {
     func laisser() {
         let restees = prise.tenues + prise.pile, but = prise.but, id = prise.id, chez = societe?.id
         guard !restees.isEmpty, !fige else { return }
+        // Les dernières se lisent encore.
+        let enCours = restees.map { lectures[$0.id] }
         Task {
             var photos = restees
-            // Les dernières se lisent encore.
             for i in photos.indices where photos[i].cliches.isEmpty {
-                if let lecture = lectures[photos[i].id] { photos[i].cliches = await lecture.value }
+                if let lecture = enCours[i] { photos[i].cliches = await lecture.value }
             }
             await confier(reunir(Self.separer(photos)), but, chez: chez)
             reserve?.lever(id)
@@ -281,6 +302,11 @@ extension Espace {
         let pile = prise.id
         var gardee = PileGardee(societe: societe?.id, but: prise.but, parJour: prise.parJour)
         for photo in prise.tenues + prise.pile {
+            if photo.cliches.isEmpty, !photo.apercu.fichier.isEmpty {
+                let nom = "\(photo.id)"
+                guard (try? reserve.poser(photo.apercu.fichier, nom, dans: pile)) != nil else { continue }
+                gardee.photos.append(PileGardee.Photo(nom: nom, lecture: photo.apercu.lecture, lignes: [], suite: photo.suite, aLire: true))
+            }
             for (i, c) in photo.cliches.enumerated() {
                 let nom = "\(photo.id)-\(i)"
                 guard (try? reserve.poser(c.fichier, nom, dans: pile)) != nil else { continue }
@@ -299,12 +325,17 @@ extension Espace {
         reprise.pile = gardee.photos.compactMap { p in
             guard let fichier = reserve.photo(p.nom, dans: id) else { return nil }
             let c = Cliche(fichier: fichier, lecture: p.lignes.isEmpty ? p.lecture : Lecture(lignes: p.lignes, connus: connus), lignes: p.lignes)
-            return Prise.Photo(apercu: c, cliches: [c], suite: p.suite, choisie: true)
+            return Prise.Photo(apercu: c, cliches: p.aLire == true ? [] : [c], suite: p.suite, choisie: true)
         }
         guard !reprise.pile.isEmpty else { return reserve.lever(id) }
         poserAppareil()
         prise = reprise
         enMain = nil
+        // Celles que l'iPhone n'avait pas fini de lire.
+        for photo in reprise.pile where photo.cliches.isEmpty {
+            let vu = sujet, fichier = photo.apercu.fichier
+            suivreLecture(photo.id, Task { await appareil.lire([fichier], vu, origine: .photo) })
+        }
         veiller()
         Task { await avancer() }
     }
@@ -317,6 +348,8 @@ private nonisolated struct PileGardee: Codable {
         var lecture: Lecture
         var lignes: [String]
         var suite: Bool
+        /// L'application s'est fermée avant de l'avoir lue.
+        var aLire: Bool?
     }
 
     var societe: Societe.ID?

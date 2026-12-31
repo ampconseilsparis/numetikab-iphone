@@ -148,6 +148,53 @@ struct PointVert: View {
     }
 }
 
+/// Une carte seule, quand il n'y a encore rien.
+struct CarteVide: View {
+    let titre: String
+    let texte: String
+
+    var body: some View {
+        Carte {
+            VStack(alignment: .leading, spacing: 5) {
+                Text(titre).font(.titre(18.5)).foregroundStyle(Color.encre)
+                Text(texte).texte(15.5, .regular, .encreDouce).lineSpacing(3)
+            }
+            .padding(18)
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Chercher un nom, un montant.
+struct ChampRecherche: View {
+    let invite: String
+    @Binding var texte: String
+    var fond = Color.white
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: Icone.chercher.rawValue).font(.system(size: 16, weight: .medium)).foregroundStyle(Color.gris).accessibilityHidden(true)
+            TextField(invite, text: $texte, prompt: Text(invite).foregroundStyle(Color.gris))
+                .texte(16, .regular, .encre)
+                .autocorrectionDisabled()
+                .submitLabel(.search)
+                .accessibilityLabel(invite)
+            if !texte.isEmpty {
+                Button { texte = "" } label: {
+                    Image(systemName: Icone.effacer.rawValue).foregroundStyle(Color.chevron).frame(width: 36, height: 44)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Textes.effacer)
+            }
+        }
+        .padding(.leading, 15)
+        .padding(.trailing, texte.isEmpty ? 15 : 4)
+        .frame(minHeight: 50)
+        .background(fond, in: .rect(cornerRadius: 16))
+        .overlay { RoundedRectangle(cornerRadius: 16).stroke(Color.marine.opacity(0.06), lineWidth: 1) }
+    }
+}
+
 // MARK: Le ticket
 
 /// Un ticket au bas dentelé, ou une feuille au coin coupé.
