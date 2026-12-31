@@ -8,15 +8,19 @@ struct PageFournisseur: View {
 
     var body: some View {
         if let f = espace.fournisseur(id), let mois = espace.mois {
-            let n = f.manquants.count, releve = f.nature == .releve
+            let n = f.manquants.count, releve = f.nature == .releve, document = f.nature == .document
             Feuille {
                 EnTetePage(titre: f.nature.duMois ? Textes.Factures.genre(f) : f.nom, genre: Genre(f.nature)) { espace.revenir() }
-                Lignes(f.paiements) { p in
-                    LignePaiement(espace: espace, fournisseur: f, paiement: p, mois: mois)
+                if document {
+                    DocumentDemande(espace: espace, document: f)
+                } else {
+                    Lignes(f.paiements) { p in
+                        LignePaiement(espace: espace, fournisseur: f, paiement: p, mois: mois)
+                    }
                 }
                 if releve {
                     if n > 0 { DepuisLaBanque(ou: f.ou) { Task { await espace.montrerOu(f.manquants.first?.jour, f) } } }
-                } else {
+                } else if !document {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(f.nature.estFeminin ? Textes.Factures.ouTrouver : Textes.Factures.ouTrouverLe).texte(15.5, .semibold, .encre)
                         Text(Typo.afficher(f.ou)).texte(15, .regular, .encreDouce).lineSpacing(3)
@@ -87,6 +91,29 @@ private struct DepuisLaBanque: View {
     }
 }
 
+/// Un Kbis, une attestation : pourquoi le cabinet le demande, puis ce qu'il en est.
+private struct DocumentDemande: View {
+    let espace: Espace
+    let document: Fournisseur
+
+    var body: some View {
+        Carte {
+            VStack(alignment: .leading, spacing: 10) {
+                if !document.manquants.isEmpty {
+                    Text(Typo.afficher(document.ou.isEmpty ? Textes.Factures.sansExplication : document.ou)).texte(16, .regular, .encre).lineSpacing(3)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                ForEach(document.paiements) { p in
+                    OuEnEst(espace: espace, fournisseur: document, paiement: p, sous: Textes.Factures.demande(par: espace.collaborateur))
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.top, 15)
+            .padding(.bottom, document.manquants.isEmpty ? 14 : 5)
+        }
+    }
+}
+
 /// Un paiement : quand, comment, combien. Une seule chose à toucher, s'il n'a pas le papier ; la photo est en bas, pour tous.
 private struct LignePaiement: View {
     let espace: Espace
@@ -102,26 +129,7 @@ private struct LignePaiement: View {
                 if let m = paiement.montant { Somme(montant: m) }
             }
             .accessibilityElement(children: .combine)
-            switch paiement.etat {
-            case nil:
-                HStack {
-                    Text(sous).texte(14.5, .regular, .gris)
-                    Spacer(minLength: 8)
-                    // Le relevé de la banque est obligatoire : il n'y a rien à répondre à sa place.
-                    // Et s'en passer se décide par la personne qui dirige, pas par celle qui envoie les factures.
-                    if espace.voitTout, !Motif.proposes(pour: fournisseur.nature).isEmpty {
-                        Button(Textes.Factures.pasLa) { espace.montrer(.sansPapier(paiement.id)) }.buttonStyle(BoutonLien())
-                    }
-                }
-            case .recu(let papier): fait(.coche, recu(papier), .vertFonce).padding(.top, 4)
-            case .attend: fait(.nuage, Textes.Factures.partira(fournisseur.nature), .ambreFonce).padding(.top, 4)
-            case .explique(let motif):
-                HStack {
-                    Text(Textes.SansPapier.etat(motif, collaborateur: espace.collaborateur)).texte(15, .medium, .encreDouce)
-                    Spacer(minLength: 8)
-                    if espace.voitTout { Button(Textes.changer) { espace.changer(paiement.id) }.buttonStyle(BoutonLien()) }
-                }
-            }
+            OuEnEst(espace: espace, fournisseur: fournisseur, paiement: paiement, sous: sous)
         }
         .padding(.horizontal, 16)
         .padding(.top, 13)
@@ -139,6 +147,37 @@ private struct LignePaiement: View {
     private var titre: String {
         if fournisseur.nature.duMois { return Textes.Envoi.duMois(fournisseur.nature, paiement.jour?.mois ?? mois.mois) }
         return paiement.jour?.long ?? Textes.Factures.nom(fournisseur.nature)
+    }
+}
+
+/// Il manque, il est là, il attend le réseau, ou le client a dit pourquoi il ne l'a pas.
+private struct OuEnEst: View {
+    let espace: Espace
+    let fournisseur: Fournisseur
+    let paiement: Paiement
+    let sous: String
+
+    var body: some View {
+        switch paiement.etat {
+        case nil:
+            HStack {
+                Text(sous).texte(14.5, .regular, .gris)
+                Spacer(minLength: 8)
+                // Le relevé de la banque est obligatoire : il n'y a rien à répondre à sa place.
+                // Et s'en passer se décide par la personne qui dirige, pas par celle qui envoie les factures.
+                if espace.voitTout, !Motif.proposes(pour: fournisseur.nature).isEmpty {
+                    Button(Textes.Factures.pasLa) { espace.montrer(.sansPapier(paiement.id)) }.buttonStyle(BoutonLien())
+                }
+            }
+        case .recu(let papier): fait(.coche, recu(papier), .vertFonce).padding(.top, 4)
+        case .attend: fait(.nuage, Textes.Factures.partira(fournisseur.nature), .ambreFonce).padding(.top, 4)
+        case .explique(let motif):
+            HStack {
+                Text(Textes.SansPapier.etat(motif, fournisseur.nature, collaborateur: espace.collaborateur)).texte(15, .medium, .encreDouce)
+                Spacer(minLength: 8)
+                if espace.voitTout { Button(Textes.changer) { espace.changer(paiement.id) }.buttonStyle(BoutonLien()) }
+            }
+        }
     }
 
     private func fait(_ icone: Icone, _ texte: String, _ couleur: Color) -> some View {

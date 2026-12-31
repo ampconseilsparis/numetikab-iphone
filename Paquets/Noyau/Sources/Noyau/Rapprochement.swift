@@ -20,7 +20,8 @@ extension Rapprochement {
 
     public static func chercher(_ papier: Lecture, dans liste: [Fournisseur]) -> Rapprochement {
         if papier.nature.duMois { return duMois(papier, liste.filter { $0.nature == papier.nature }) }
-        let achats = liste.filter { !$0.nature.duMois }
+        // Un document demandé n'a pas de paiement : une facture ne se range pas dessus.
+        let achats = liste.filter(\.nature.estAchat)
         let trouve = achat(papier, achats.flatMap { f in f.manquants.map { (f, $0) } })
         guard trouve == .inconnu else { return trouve }
         // Perdue hier, retrouvée aujourd'hui : il l'avait expliquée, et la voilà.

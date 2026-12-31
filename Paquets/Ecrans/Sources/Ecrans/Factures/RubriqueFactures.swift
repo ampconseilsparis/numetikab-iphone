@@ -10,6 +10,12 @@ struct RubriqueFactures: View {
             if espace.attendent > 0 { AttendReseau(combien: espace.attendent) }
             if let mois = espace.mois {
                 if mois.reste > 0 {
+                    // Quelqu'un l'attend : il passe devant.
+                    if !mois.documents.isEmpty {
+                        Lignes(mois.documents) { f in
+                            LigneGenre(genre: .document, nom: f.nom, sous: Textes.Factures.pourquoi(f, espace.collaborateur)) { espace.ouvrir(.fournisseur(f.id)) }
+                        }
+                    }
                     if !mois.duMois.isEmpty {
                         Lignes(mois.duMois) { f in
                             LigneGenre(genre: Genre(f.nature), nom: Textes.Factures.genre(f), sous: Textes.Factures.resume(f, mois: mois.mois)) { espace.ouvrir(.fournisseur(f.id)) }

@@ -12,7 +12,7 @@ enum Exemple {
         let pile = AppareilExemple.Pile(
             papiers: Dictionary(uniqueKeysWithValues: scenario.papiers.map { ($0.paiement, $0.lecture) }),
             ticketCarte: scenario.ticketCarte, factureRetrouvee: scenario.factureRetrouvee, courrier: courrier, stock: Montant(euros: 2340),
-            pages: Dictionary(uniqueKeysWithValues: scenario.papiers.compactMap { p in p.pages.map { (p.paiement, $0) } })
+            pages: Dictionary(uniqueKeysWithValues: scenario.papiers.compactMap { p in p.pages.map { (p.paiement, $0) } }), demandes: scenario.demandes
         )
         let appareil = AppareilExemple(pile, vite: fige)
         return (espace(appareil, dossier, scenario, porte: porte, services: services, fige: fige, memoire: memoire), appareil)

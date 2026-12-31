@@ -30,7 +30,7 @@ nonisolated final class Parcours: Essai {
         attendre(1.6)
         toucher(Textes.Factures.pasLa)
         attendre(1.8)
-        toucher(Textes.SansPapier.bouton(.dejaEnvoyee, collaborateur: "Claire"))
+        toucher(Textes.SansPapier.bouton(.dejaEnvoyee, .facture, collaborateur: "Claire"))
         attendre(3.2)
 
         // Chaque mois : le relevé de la banque, dans un fichier, et le ticket Z de la caisse, en photo.

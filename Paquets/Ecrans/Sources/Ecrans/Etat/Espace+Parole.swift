@@ -166,7 +166,8 @@ extension Espace {
         }
         if tas.isEmpty, !floue { return Paroles.viseur(.vise, nature: nature) }
         if let suite = prise.suite, !floue { return Paroles.montrez(page: suite ? pageSuivante : nil) }
-        if floue ? laSuite : (pages > 1 || reste.attend) { return Paroles.pages(reste, prises: pages, lit: enLecture, floue: floue) }
+        // Un document se prend page après page, jusqu'à ce qu'il dise « Envoyer ».
+        if floue ? laSuite : (pages > 1 || reste.attend || nature == .document) { return Paroles.pages(reste, prises: pages, lit: enLecture, floue: floue) }
         return Paroles.rafale(prise.pile.last?.cliches.last?.lecture, nature: nature, floue: floue)
     }
 

@@ -555,6 +555,46 @@ struct GestesTests {
         #expect(PDFDocument(data: deposes[1].fichier)?.pageCount == 3)
     }
 
+    /// Le cabinet demande une carte grise : ses photos sont ses pages, et rien de ce qu'elles portent ne la fait prendre pour autre chose.
+    @Test(arguments: [false, true]) func unDocumentDemande(ferme: Bool) async throws {
+        let e = await ouvrir()
+        let f = try Contrat.lire(Fournisseur.self, Data(#"{"id": "document-carte-grise", "nom": "Carte grise", "nature": "document", "ou": "", "paiements": [{"id": "carte-grise"}]}"#.utf8))
+        e.base.mois?.fournisseurs.append(f)
+        e.base.mois?.attendus += 1
+        e.recalculer()
+        #expect(e.mois?.reste == 8 && e.mois?.documents.map(\.id) == [f.id] && !e.sujet.connus.contains(f.nom))
+        e.ouvrir(.fournisseur(f.id))
+        e.photographier(.papier("carte-grise"))
+        // « À conserver » ressemble à un ticket de carte, et le montant à celui d'une facture.
+        var recto = try page(1, e), verso = try page(2, e)
+        (recto.lignes, recto.lecture) = (["À conserver"], Lecture(nature: .ticketCarte, fournisseur: "Froid Express", montant: Montant(centimes: 28_417)))
+        (verso.lignes, verso.lecture) = (["Froid Express", "Facture 12"], Lecture(nature: .facture, fournisseur: "Froid Express", montant: Montant(centimes: 28_417), numero: "12"))
+        await enchainer([recto], e)
+        #expect(e.prise.ouverte && !e.aChoisir && e.laSuite && e.reste == .rien && e.parole == Paroles.pages(.rien, prises: 1, lit: false, floue: false))
+        if ferme {
+            // Il referme pendant que la deuxième se lit encore.
+            appareil.lent = true
+            appareil.devant = [verso]
+            await e.declencher()
+            let fin = Task { await e.terminer() }
+            await attendre { appareil.enLecture && e.prise.etape == .lit }
+            e.eteindre()
+            appareil.rendre()
+            await fin.value
+            await attendre { e.file.enAttente == 0 }
+        } else {
+            await enchainer([verso], e)
+            #expect(e.prise.papiers == 1 && e.prise.pile.count == 2)
+            await e.terminer()
+            guard case .lus(let ids) = e.prise.etape, ids.count == 1 else { throw Inattendu(e) }
+            #expect(e.parole == Paroles.documentRecu)
+        }
+        let deposes = await source.deposes, seul = try #require(deposes.first)
+        #expect(deposes.count == 1 && seul.paiement == "carte-grise" && PDFDocument(data: seul.fichier)?.pageCount == 2)
+        #expect(seul.lecture.nature == .document && seul.lecture.fournisseur == f.nom && seul.lecture.montant == nil && seul.lecture.jour == nil)
+        #expect(e.mois?.reste == 7 && e.mois?.documents.isEmpty == true && e.fournisseur(f.id)?.paiements.first?.estRecu == true)
+    }
+
     /// Rien n'est écrit sur la feuille : il touche « Page 2 », et le robot le suit.
     @Test func ilDitQueCEstLaPageDeux() async throws {
         let e = await ouvrir()

@@ -183,7 +183,7 @@ private struct PanneauEnMain: View {
 
     var body: some View {
         let photos = espace.prise.pile.count, papiers = espace.prise.papiers
-        let noms = Textes.Envoi.noms(espace.prise.pile.flatMap(\.cliches).compactMap(\.lecture.fournisseur))
+        let noms = Textes.Envoi.noms(espace.documentVise(espace.prise.but).map { [$0.0.nom] } ?? espace.prise.pile.flatMap(\.cliches).compactMap(\.lecture.fournisseur))
         PanneauBas {
             VStack(alignment: .leading, spacing: 4) {
                 TitrePanneau(Textes.Envoi.prises(papiers, photos: photos))

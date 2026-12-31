@@ -3,14 +3,15 @@ import SwiftUI
 
 /// Ce qu'est un papier, reconnu d'un coup d'œil : un dessin et une couleur, les mêmes partout. L'état, lui, se lit en toutes lettres.
 enum Genre: String, Hashable, CaseIterable {
-    case banque, caisse, achat, vente, echeance, equipe, deja, societe, courrier
+    case banque, caisse, achat, vente, echeance, equipe, deja, societe, document, courrier
 
     init(_ nature: Nature) {
         self = switch nature {
         case .releve: .banque
         case .ticketZ: .caisse
         case .facture, .ticket, .ticketCarte, .devis: .achat
-        case .courrier, .document: .courrier
+        case .document: .document
+        case .courrier: .courrier
         }
     }
 
@@ -26,7 +27,7 @@ enum Genre: String, Hashable, CaseIterable {
         case .equipe: Color(0xC2419A)
         case .deja: Color(0x0E877C)
         case .societe: .marine
-        case .courrier: Color(0x64748B)
+        case .document, .courrier: Color(0x64748B)
         }
     }
 
@@ -41,6 +42,7 @@ enum Genre: String, Hashable, CaseIterable {
         case .equipe: "person.2.fill"
         case .deja: "checkmark"
         case .societe: "building.2.fill"
+        case .document: "folder.fill"
         case .courrier: "envelope.fill"
         }
     }

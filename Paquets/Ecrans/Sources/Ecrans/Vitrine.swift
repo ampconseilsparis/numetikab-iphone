@@ -9,6 +9,7 @@ public enum Vitrine: String, CaseIterable, Sendable {
     case envoyer, dejaLa, sansVous, fini
     case fournisseur, sans, sansForce, retrouvee
     case releve, releveLu, mauvaisMois, caisse, caisseLue, unSoir, sansTicketZ, ouTrouver
+    case demandes, demande, demandeSans, demandePage, demandeLue, demandeRecue
     case photo, photoSeule, lue, pages, reunies, rafale, enMain, lus, trajet
     case doute, inconnu, garde, deja, coupe, refuse
     case autrement, rappel, rappelBloque
@@ -74,6 +75,24 @@ public enum Vitrine: String, CaseIterable, Sendable {
             e.montrer(.sansPapier(p.id))
             guard self == .sansForce else { break }
             // Le client voit d'abord les réponses, puis il en touche une.
+            try? await Task.sleep(for: .milliseconds(80))
+            e.motif = .sansFacture
+
+        case .demandes, .demande, .demandeSans, .demandePage, .demandeLue, .demandeRecue:
+            // Le cabinet demande deux documents, en plus des papiers du mois.
+            e.base.mois?.fournisseurs += a.pile.demandes
+            e.base.mois?.attendus += a.pile.demandes.count
+            e.recalculer()
+            guard self != .demandes, let f = e.mois?.documents.first, let p = f.manquants.first else { break }
+            e.ouvrir(.fournisseur(f.id))
+            if self == .demandePage {
+                await viser(e, .papier(p.id))
+                await declencher(e, 1)
+            }
+            if self == .demandeLue || self == .demandeRecue { await prendre(e, .papier(p.id)) }
+            if self == .demandeRecue { e.eteindre() }
+            guard self == .demandeSans else { break }
+            e.montrer(.sansPapier(p.id))
             try? await Task.sleep(for: .milliseconds(80))
             e.motif = .sansFacture
 

@@ -91,7 +91,7 @@ extension Espace {
         // Sans paiement précis, un relevé passe après les factures : il se choisit plutôt dans un fichier.
         let manquants = mois?.aEnvoyer.flatMap(\.manquants) ?? []
         let attendus = (manquants.filter { $0.montant != nil } + manquants.filter { $0.montant == nil }).map(\.id)
-        var connus = mois?.fournisseurs.map(\.nom) ?? []
+        var connus = nomsConnus
         let quoi: Sujet.Quoi
         switch prise.but {
         case .papier(let p?): quoi = .papiers([p] + attendus.filter { $0 != p })
@@ -104,6 +104,9 @@ extension Espace {
         }
         return devant(quoi, connus: connus)
     }
+
+    /// Les noms à reconnaître sur un papier. « Kbis » n'en est pas un : il s'écrit aussi en bas d'une facture.
+    var nomsConnus: [String] { mois?.fournisseurs.filter { $0.nature != .document }.map(\.nom) ?? [] }
 
     func declencher() async {
         guard prise.etape == .net || prise.etape == .vise else { return }
@@ -146,7 +149,10 @@ extension Espace {
         var cliches = await appareil.lire(fichiers, sujet, origine: origine)
         // Deux photos d'une même facture n'en font qu'une.
         if origine == .photo, cliches.count > 1 {
-            cliches = await reunir(Self.regrouper(cliches.filter { $0.refus == nil })) + cliches.filter { $0.refus != nil }
+            let nettes = cliches.filter { $0.refus == nil }
+            // Celles d'un document demandé sont ses pages, même si rien ne le dit dessus.
+            let papiers = documentVise(prise.but) == nil || nettes.isEmpty ? Self.regrouper(nettes) : [nettes]
+            cliches = await reunir(papiers) + cliches.filter { $0.refus != nil }
         }
         guard estLa(id) else { return }
         await recevoirChoix(cliches)
@@ -187,6 +193,10 @@ extension Espace {
         case .stock: return await lireStock(lisibles)
         case .papier, .geste: break
         }
+        if documentVise(prise.but) != nil {
+            prise.refaire += cliches.count - lisibles.count
+            return await deposer(places(lisibles, prise.but))
+        }
 
         // Un ticket de carte ne vaut pas facture. Seul, on le dit ; dans un lot, il est à reprendre.
         let bons = lisibles.filter { $0.lecture.nature != .ticketCarte }
@@ -202,11 +212,25 @@ extension Espace {
         let papiers = bons.filter { !lettres.contains($0) }
         if papiers.isEmpty { return await recevoirCourrier(lettres) }
         if papiers.count == 1, lettres.isEmpty { return await rapprocher(papiers[0]) }
-        await deposer(lettres.map { Piece($0, genre: .courrier) } + places(papiers))
+        await deposer(lettres.map { Piece($0, genre: .courrier) } + places(papiers, prise.but))
+    }
+
+    /// Le document que le cabinet demande, quand c'est lui qu'il a touché dans sa liste. Il n'y a rien à reconnaître dessus.
+    func documentVise(_ but: Prise.But) -> (Fournisseur, Paiement)? {
+        guard case .papier(let p?) = but, let vise = fournisseur(de: p), vise.0.nature == .document else { return nil }
+        return vise
     }
 
     /// Chacun trouve son paiement, sans rien demander.
-    func places(_ papiers: [Cliche]) -> [Piece] {
+    func places(_ papiers: [Cliche], _ but: Prise.But) -> [Piece] {
+        if let (f, p) = documentVise(but) {
+            return papiers.map { c in
+                var c = c
+                // Ni la date ni le montant : sur un Kbis, ce sont ceux d'une naissance et d'un capital.
+                c.lecture = Lecture(nature: .document, fournisseur: f.nom)
+                return Piece(c, paiement: p.id)
+            }
+        }
         var liste = mois?.fournisseurs ?? [], pieces: [Piece] = []
         for c in papiers {
             switch Rapprochement.chercher(c.lecture, dans: liste) {
@@ -382,7 +406,7 @@ extension Espace {
         let quel = jour?.mois ?? mois?.mois ?? aujourdhui.mois
         montrer(nil)
         withAnimation(mouvement(.glisse)) { onglet = .questions }
-        await demander(Textes.Questions.ouTrouver(f.nature, quel, chez: f.nature == .releve ? f.nom : nil))
+        await demander(Textes.Questions.ouTrouver(f.nature, quel, chez: f.nature == .releve || f.nature == .document ? f.nom : nil))
     }
 
     private func retrouver(_ paiement: Paiement.ID, _ f: Fournisseur) async {

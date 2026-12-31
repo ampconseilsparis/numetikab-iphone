@@ -12,18 +12,24 @@ public final class AppareilExemple: Appareil {
         public var stock: Montant
         /// Ceux qui tiennent sur plusieurs feuilles.
         public var pages: [Paiement.ID: Int]
+        /// Les documents que le cabinet peut demander.
+        public var demandes: [Fournisseur]
 
-        public init(papiers: [Paiement.ID: Lecture], ticketCarte: Lecture, factureRetrouvee: Lecture, courrier: Courrier, stock: Montant, pages: [Paiement.ID: Int] = [:]) {
+        public init(papiers: [Paiement.ID: Lecture], ticketCarte: Lecture, factureRetrouvee: Lecture, courrier: Courrier, stock: Montant, pages: [Paiement.ID: Int] = [:], demandes: [Fournisseur] = []) {
             self.papiers = papiers
+            for d in demandes {
+                for p in d.paiements { self.papiers[p.id] = Lecture(nature: d.nature, fournisseur: d.nom) }
+            }
             self.ticketCarte = ticketCarte
             self.factureRetrouvee = factureRetrouvee
             self.courrier = courrier
             self.stock = stock
             self.pages = pages
+            self.demandes = demandes
         }
     }
 
-    private let pile: Pile
+    let pile: Pile
     /// Tout de suite net : pour photographier un écran.
     private let vite: Bool
     /// Pour montrer ce que dit l'application quand l'appareil photo est coupé, ou qu'une photo ne se lit pas.

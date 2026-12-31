@@ -72,6 +72,7 @@ private struct Filtres: View {
         case .caisse: Textes.Factures.genreCaisse
         case .achat: Textes.Factures.genreAchats
         case .vente: Textes.Factures.genreVentes
+        case .document: Textes.Factures.genreDocuments
         case .echeance, .equipe, .deja, .societe, .courrier: Textes.Factures.genreAutres
         }
     }

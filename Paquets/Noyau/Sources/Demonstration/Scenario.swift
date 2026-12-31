@@ -18,6 +18,8 @@ public struct Scenario: Decodable, Sendable {
 
     public var maintenant: Moment
     public var papiers: [PapierAPrendre]
+    /// Ce que le cabinet demande parfois pour le dossier. Le mois de la démonstration n'en a pas : ils servent aux photos des écrans.
+    public var demandes: [Fournisseur]
     var comptes: [Paiement.ID: String]
     var recherches: [Paiement.ID: Recherche]
     public var ticketCarte: Lecture

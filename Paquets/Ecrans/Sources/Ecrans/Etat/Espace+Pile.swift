@@ -9,9 +9,9 @@ extension Espace {
     /// Un ticket Z n'a pas de deuxième page.
     private var peutSuivre: Bool { natureVisee != .ticketZ }
 
-    /// Un relevé est seul dans son mois, un courrier part seul.
+    /// Un relevé est seul dans son mois, un document demandé est seul sur sa ligne, un courrier part seul.
     private var peutChanger: Bool {
-        if case .papier = prise.but { return natureVisee != .releve }
+        if case .papier = prise.but { return natureVisee != .releve && natureVisee != .document }
         return aPrendreEncore > 1
     }
 
@@ -124,16 +124,20 @@ extension Espace {
     var reste: Reste {
         guard let tas = prise.tas.last else { return .rien }
         let pages = Array(tas[0].cliches.suffix(1)) + tas.dropFirst().flatMap(\.cliches)
-        guard let derniere = pages.last?.lecture, derniere.nature != .ticketCarte else { return .rien }
+        let document = natureVisee == .document
+        guard let derniere = pages.last?.lecture, document || derniere.nature != .ticketCarte else { return .rien }
         let reste = Reste(apres: pages.map(\.lecture.folio))
+        // Un Kbis n'a pas de total. S'il annonce ses pages, on les attend quand même.
+        if document, reste == .total { return .rien }
         // Il manque seulement le mot « Total » : si son paiement se trouve quand même, on ne demande rien.
         if reste == .total, case .sur = Rapprochement.chercher(derniere, dans: mois?.fournisseurs ?? []) { return .rien }
         return reste
     }
 
     /// Le ticket du terminal de carte, tout seul : on le dit tout de suite, pas après « Envoyer ».
+    /// Une attestation « à conserver » lui ressemble : celle qu'on attend n'en est jamais un.
     private func direSiTicketCarte() async {
-        guard prise.pile.count == 1, prise.pile[0].cliches.first?.lecture.nature == .ticketCarte, prise.etape == .vise || prise.etape == .net else { return }
+        guard natureVisee != .document, prise.pile.count == 1, prise.pile[0].cliches.first?.lecture.nature == .ticketCarte, prise.etape == .vise || prise.etape == .net else { return }
         await terminer()
     }
 
@@ -168,7 +172,7 @@ extension Espace {
         switch but {
         case .geste(let g): _ = await envoyer(papiers.map { Piece($0) }, geste: g)
         case .courrier: _ = await envoyer(papiers.map { Piece($0, genre: .courrier) })
-        case .papier, .stock: _ = await envoyer(places(papiers))
+        case .papier, .stock: _ = await envoyer(places(papiers, but))
         }
         reserve?.lever(id)
     }
@@ -265,7 +269,7 @@ extension Espace {
             return true
         }
         guard let reserve, let (id, gardee) = reserve.piles(PileGardee.self).first(where: { $0.contenu.societe == societe?.id }) else { return false }
-        let connus = mois?.fournisseurs.map(\.nom) ?? []
+        let connus = nomsConnus
         var reprise = Prise(id: id, but: gardee.but, parJour: gardee.parJour)
         reprise.pile = gardee.photos.compactMap { p in
             guard let fichier = reserve.photo(p.nom, dans: id) else { return nil }

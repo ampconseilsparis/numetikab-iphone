@@ -25,6 +25,34 @@ struct ParolesTests {
         #expect(net(Paroles.fournisseur(ticket)) == "Il n’en manque qu’un.")
     }
 
+    /// Un document que le cabinet demande n'est pas un papier de décembre.
+    @Test func unDocumentDemande() throws {
+        var m = try Exemples.mois(), f = Fournisseur(id: "kbis", nom: "Kbis", nature: .document, ou: "", paiements: [Paiement(id: "k")])
+        m.fournisseurs.append(f)
+        #expect(net(Paroles.mois(m, prenom: "Nadia")) == "Il me manque 8 papiers.")
+        for p in (m.duMois + m.achats).flatMap(\.manquants) { m.noter(.recu(papier: p.id), pour: p.id) }
+        #expect(net(Paroles.mois(m, prenom: "Nadia")) == "Il me manque un document.")
+        m.question?.reponse = "Un achat"
+        #expect(net(Paroles.mois(m, prenom: "Nadia")) == "Plus qu’un document, et tout y est !")
+        #expect(net(Paroles.fournisseur(f)) == "Il me manque ce document.")
+        f.paiements[0].etat = .explique(.sansFacture)
+        #expect(Paroles.fournisseur(f) == Paroles.merci)
+        f.paiements[0].etat = .recu(papier: "k")
+        #expect(Paroles.fournisseur(f) == Paroles.documentRecu)
+    }
+
+    /// Dessous, pourquoi il le demande. Sinon, qui le demande. Et le dire ne fait pas peur.
+    @Test func pourquoiCeDocument() {
+        let simple = { (s: String) in s.replacing("\u{a0}", with: " ") }
+        let sous = { (ou: String) in simple(Textes.Factures.pourquoi(Fournisseur(id: "a", nom: "Assurance", nature: .document, ou: ou, paiements: []), "Claire")) }
+        #expect(sous("Celle que nous avons s’arrête le 30 janvier 2027. La nouvelle est chez votre assureur.") == "Celle que nous avons s’arrête le 30 janvier 2027")
+        #expect(sous("Pour votre dossier de prêt.\nIl date de 2023.") == "Pour votre dossier de prêt" && sous("") == "Demandé par Claire")
+        #expect(Textes.SansPapier.nom(.sansFacture, .document) == "Je n’en ai pas" && Textes.SansPapier.nom(.sansFacture, .facture) == "Je n’ai rien d’autre")
+        #expect(simple(Textes.SansPapier.bouton(.sansFacture, .document, collaborateur: "Claire")) == "Prévenir Claire")
+        #expect(simple(Textes.SansPapier.etat(.sansFacture, .document, collaborateur: "Claire")) == "Claire est au courant")
+        #expect(simple(Textes.Questions.ouTrouver(.document, 12, chez: "Carte grise")) == "Où trouver « Carte grise » ?")
+    }
+
     // MARK: Chaque mois, le relevé et le ticket Z
 
     private func jour(_ texte: String) -> Jour { Jour(lu: texte)! }
@@ -62,7 +90,10 @@ struct ParolesTests {
         inconnu.suivi = [Suivi(lieu: "")]
         #expect(Textes.Envoi.ou(inconnu) == "Je le trie")
         inconnu.etat = Textes.Partage.regarde("Claire")
-        #expect(Textes.Envoi.ou(inconnu).replacing("\u{a0}", with: " ") == "Claire regarde")
+        #expect(Textes.Envoi.ou(inconnu).replacing("\u{a0}", with: " ") == "Claire regarde" && !Textes.Envoi.estReconnu(inconnu))
+        // C'était un Kbis : il est à sa place.
+        (inconnu.fournisseur, inconnu.etat) = ("Kbis", Textes.Envoi.etape(.recue, .document))
+        #expect(net(Paroles.trie(inconnu, "Claire")) == "Kbis. C’est bien reçu." && Textes.Envoi.ou(inconnu) == "Reçu")
     }
 
     @Test func ceuxQuiNePassentPas() {

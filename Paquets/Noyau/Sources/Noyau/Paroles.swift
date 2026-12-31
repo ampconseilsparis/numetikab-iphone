@@ -19,9 +19,12 @@ public enum Paroles {
 
     public static func mois(_ m: MoisEnCours, prenom: String) -> Parole {
         let mois = Jour.nom(duMois: m.mois)
+        if m.queDesDocuments { return Parole(t("Plus \(m.reste > 1 ? "que \(m.reste) documents" : "qu’un document"), et tout y est !")) }
+        // Un Kbis n'est pas un papier de décembre.
+        let duMois = m.documents.isEmpty
         return switch m.reste {
-        case 2...: Parole(t("Il me manque \(m.reste) papiers pour \(mois)."))
-        case 1: Parole(t("Plus qu’un papier pour \(mois) !"))
+        case 2...: Parole(t("Il me manque \(m.reste) papiers\(duMois ? " pour \(mois)" : "")."))
+        case 1: Parole(t(duMois ? "Plus qu’un papier pour \(mois) !" : "Il me manque un document."))
         default: m.enRoute > 0 ? toutPris : m.questionOuverte ? Parole(t("Plus qu’une question pour \(mois)."), .yeux(.bas)) : Parole(t("Tout y est. Merci \(prenom) !"), .content)
         }
     }
@@ -32,6 +35,7 @@ public enum Paroles {
     public static func fournisseur(_ f: Fournisseur) -> Parole {
         let n = f.manquants.count
         if n == 0, f.enRoute > 0 { return toutPris }
+        if f.nature == .document { return n > 0 ? Parole(t("Il me manque ce document.")) : f.paiements.contains(where: \.estRecu) ? documentRecu : merci }
         if f.nature.duMois {
             let z = f.nature == .ticketZ, nom = z ? "ticket Z" : "relevé"
             if n == 0 { return Parole(t("Votre \(nom) est là."), .content) }
@@ -44,6 +48,9 @@ public enum Paroles {
         default: Parole(t("\(f.nom), tout est là."), .content)
         }
     }
+
+    /// Un Kbis, une attestation : il n'y a pas de paiement à retrouver.
+    public static let documentRecu = Parole(t("C’est bien reçu, merci."), .content)
 
     public static let toutEstIci = Parole(t("Tout ce que j’ai reçu est ici."), .content)
     public static func sansVous(_ n: Int, mois: Int, encore: Int, aPrendre: Int) -> Parole {
@@ -139,6 +146,7 @@ public enum Paroles {
 
     public static func lus(_ papiers: [Papier]) -> Parole {
         guard let p = papiers.first else { return merci }
+        if p.nature == .document { return documentRecu }
         if papiers.count > 1 {
             let rapproches = papiers.allSatisfy { $0.etape == .rapprochee }
             return Parole(t(rapproches ? "\(papiers.count) papiers, \(papiers.count) paiements retrouvés." : "\(papiers.count) papiers lus d’un coup."), .content)
@@ -152,6 +160,7 @@ public enum Paroles {
 
     public static func papier(_ p: Papier) -> Parole {
         if let dit = p.dit { return dit }
+        if Textes.Envoi.estReconnu(p) { return documentRecu }
         guard p.etape == .rapprochee else { return Parole(t("Je m’en occupe. Vous n’avez rien à faire."), .content) }
         return Parole(t(p.nature.estFeminin ? "Elle est dans vos comptes." : "Il est dans vos comptes."), .content)
     }
@@ -319,6 +328,7 @@ public enum Paroles {
     public static let jeTrie = Parole(t("C’est arrivé. Je regarde ce que c’est."), .lire)
     /// Le tri est fait : on dit ce que c'était. Ce qui ne se reconnaît pas va chez la personne qui suit le dossier, jamais au client.
     public static func trie(_ p: Papier, _ collaborateur: String) -> Parole {
+        if Textes.Envoi.estReconnu(p) { return Parole(t("\(p.fournisseur). C’est bien reçu."), .content) }
         if p.nature == .document { return Parole(t("Je ne sais pas ce que c’est. \(collaborateur) regarde."), .yeux(.bas)) }
         if p.nature.duMois { return Parole(t("Votre \(Textes.Envoi.quoi(p.nature, p.debut, p.jour).minuscule). C’est bien reçu."), .content) }
         return Parole(t("\(p.fournisseur)\(p.montant.map { ", " + $0.complet } ?? ""). C’est bien reçu."), .content)

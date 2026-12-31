@@ -95,8 +95,14 @@ extension Trajet {
         let nature: Nature = papiers.contains { !$0.nature.estFeminin } ? .ticket : .facture, fini = n == Etape.rapprochee.rawValue
         let quand = { (s: Suivi?) -> String? in s.flatMap { $0.lieu ?? $0.quand.map { Textes.Envoi.quand($0, aujourdhui: aujourdhui) } } }
         let nom = { (e: Etape) in Textes.Envoi.etape(e, nature, plusieurs: papiers.count > 1) }
+        let recu = Pas(id: 0, nom: nom(.recue), sous: quand(dernier?.suivi.first) ?? "")
+        // Un document n'a pas de paiement en face : une fois reçu, il est arrivé.
+        guard papiers.contains(where: { $0.nature != .document }) else {
+            self.init(pas: [recu], faits: 1, avance: 0)
+            return
+        }
         self.init(pas: [
-            Pas(id: 0, nom: nom(.recue), sous: quand(dernier?.suivi.first) ?? ""),
+            recu,
             Pas(id: 1, nom: nom(.rapprochee), sous: fini ? quand(dernier?.suivi.last) ?? "" : dernier?.prevuLe.map(Textes.Envoi.prevu) ?? Textes.Envoi.enCours),
         ], faits: fini ? 2 : 1, avance: Double(n - 1) / Double(Etape.allCases.count - 1))
     }

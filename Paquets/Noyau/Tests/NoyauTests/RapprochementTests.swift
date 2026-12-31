@@ -41,6 +41,13 @@ struct RapprochementTests {
         #expect(Rapprochement.chercher(papier("Autre maison", nil), dans: l) == .inconnu)
     }
 
+    /// Une carte grise n'a pas de paiement en face : aucune facture ne se range dessus.
+    @Test func unDocumentNAttendPasDeFacture() throws {
+        let demande = Fournisseur(id: "document-kbis", nom: "Kbis", nature: .document, ou: "", paiements: [Paiement(id: "k")])
+        #expect(Rapprochement.chercher(papier("Kbis", 5_000, "11/12/2026"), dans: [demande]) == .inconnu)
+        #expect(Rapprochement.chercher(papier("Primeurs Lacroix", 38_620, "11/12/2026"), dans: [demande] + (try liste())) == .sur("primeurs-2"))
+    }
+
     /// Le total est froissé, mais le nom se lit : le client montre lequel.
     @Test func sansMontantOnDemandeLequel() throws {
         #expect(Rapprochement.chercher(papier("Primeurs Lacroix", nil), dans: try liste()) == .aConfirmer(["primeurs-1", "primeurs-2", "primeurs-3"]))

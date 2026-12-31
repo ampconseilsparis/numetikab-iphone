@@ -22,11 +22,12 @@ extension Paiement {
 
 public enum Regroupement {
     /// Une ligne par fournisseur, les plus gros montants d'abord. Le relevé puis le ticket Z passent devant : sans eux, rien ne se vérifie.
-    /// Une ligne par banque et par caisse, même si elles portent le même nom.
+    /// Un document que le cabinet demande passe avant tout le reste : quelqu'un l'attend.
+    /// Une ligne par document, par banque et par caisse, même s'ils portent le même nom.
     public static func ranger(_ liste: [Fournisseur]) -> [Fournisseur] {
         var groupes: [Fournisseur] = [], rang: [String: Int] = [:]
         for f in liste {
-            let cle = f.nature.duMois ? f.nature.rawValue + " " + f.id : clef(f.nom)
+            let cle = f.nature.estAchat ? clef(f.nom) : f.nature.rawValue + " " + f.id
             if let i = rang[cle] {
                 groupes[i].paiements += f.paiements
             } else {
@@ -45,7 +46,14 @@ public enum Regroupement {
         }.map { $0.element }
     }
 
-    private static func place(_ n: Nature) -> Int { n == .releve ? 0 : n == .ticketZ ? 1 : 2 }
+    private static func place(_ n: Nature) -> Int {
+        switch n {
+        case .document: 0
+        case .releve: 1
+        case .ticketZ: 2
+        default: 3
+        }
+    }
 
     /// « SARL Halles Moreau » et « HALLES MOREAU » sont le même fournisseur.
     static func clef(_ nom: String) -> String {
@@ -62,9 +70,15 @@ extension String {
 extension MoisEnCours {
     /// Les lignes de « À envoyer ».
     public var aEnvoyer: [Fournisseur] { Regroupement.ranger(fournisseurs).filter { !$0.manquants.isEmpty } }
+    /// Ce que le cabinet demande pour le dossier : le Kbis, une attestation d'assurance. Ce ne sont pas des achats.
+    public var documents: [Fournisseur] { aEnvoyer.filter { $0.nature == .document } }
+    /// Il ne reste qu'eux : les comptes du mois, eux, sont complets.
+    public var queDesDocuments: Bool {
+        reste > 0 && enRoute == 0 && !questionOuverte && aEnvoyer.allSatisfy { $0.nature == .document }
+    }
     /// Ce que l'application demande chaque mois : les relevés de banque, et le ticket Z de la caisse.
     public var duMois: [Fournisseur] { aEnvoyer.filter(\.nature.duMois) }
-    public var achats: [Fournisseur] { aEnvoyer.filter { !$0.nature.duMois } }
+    public var achats: [Fournisseur] { aEnvoyer.filter(\.nature.estAchat) }
     /// Combien de papiers manquent encore.
     public var reste: Int { fournisseurs.reduce(0) { $0 + $1.manquants.count } }
     /// Ceux qui ne viendront pas, mais dont le cabinet sait quoi faire.

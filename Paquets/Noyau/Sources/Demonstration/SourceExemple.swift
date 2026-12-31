@@ -152,6 +152,10 @@ public actor SourceExemple: Source {
     private func lu(_ depot: Depot, _ id: Papier.ID) -> Papier {
         let l = depot.lecture, jour = l.jour ?? scenario.maintenant.jour
         let ligne = m.etat.mois?.fournisseurs.first { f in f.paiements.contains { $0.id == depot.paiement } }
+        if l.nature == .document {
+            return Papier(id: id, fournisseur: l.fournisseur ?? Textes.Factures.nom(.document), nature: .document, jour: scenario.maintenant.jour, origine: depot.origine,
+                          suivi: [Suivi(quand: scenario.maintenant)], etat: Textes.Envoi.etape(.recue, .document))
+        }
         let moyen = ligne?.paiements.first { $0.id == depot.paiement }?.moyen
         let lieu = l.nature == .releve ? "Banque " : l.nature == .ticketZ ? "Ventes " : "Achats "
         return Papier(

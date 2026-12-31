@@ -28,6 +28,25 @@ struct MoisTests {
         #expect(rang[0].montantManquant == Montant(centimes: 300))
     }
 
+    /// Ce que le cabinet demande pour le dossier n'est pas un achat : tout en haut, une ligne chacun, même au nom d'un fournisseur.
+    @Test func lesDocumentsDemandes() throws {
+        var m = try Exemples.mois()
+        let demande = { (id: String, nom: String) in Fournisseur(id: id, nom: nom, nature: .document, ou: "", paiements: [Paiement(id: id)]) }
+        m.fournisseurs += [demande("kbis", "Kbis"), demande("bail", "Primeurs Lacroix"), demande("bail-2", "Primeurs Lacroix")]
+        m.attendus += 3
+        #expect(m.documents.map(\.id) == ["kbis", "bail", "bail-2"] && m.aEnvoyer.prefix(4).map(\.nature) == [.document, .document, .document, .releve])
+        #expect(m.achats.map(\.id) == ["primeurs", "froid", "four"] && m.duMois.map(\.id) == ["banque", "caisse"])
+        #expect(m.reste == 10 && m.recus == 29 && !m.queDesDocuments)
+        for p in (m.duMois + m.achats).flatMap(\.manquants) { m.noter(.recu(papier: p.id), pour: p.id) }
+        // La question du mois attend encore.
+        #expect(m.reste == 3 && !m.queDesDocuments)
+        m.question?.reponse = "Un achat"
+        #expect(m.queDesDocuments && !m.fini)
+        for d in m.documents { m.noter(.recu(papier: d.id), pour: d.id) }
+        #expect(m.fini && !m.queDesDocuments)
+        #expect(Motif.proposes(pour: .document) == [.dejaEnvoyee, .ouTrouver, .sansFacture])
+    }
+
     @Test func chaqueReponseCompte() throws {
         var m = try Exemples.mois()
         m.noter(.recu(papier: "x"), pour: "primeurs-1")

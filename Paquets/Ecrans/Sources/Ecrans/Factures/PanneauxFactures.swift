@@ -16,9 +16,9 @@ struct PanneauSansPapier: View {
                         withAnimation(espace.mouvement(.bref)) { espace.motif = m }
                     }
                 }
-                suite(motif, p).padding(.top, 8)
+                suite(motif, f.nature, p).padding(.top, 8)
             } boutons: {
-                Button(Textes.SansPapier.bouton(motif, collaborateur: espace.collaborateur)) {
+                Button(Textes.SansPapier.bouton(motif, f.nature, collaborateur: espace.collaborateur)) {
                     Task { await espace.expliquer(paiement, motif) }
                 }
                 .buttonStyle(BoutonPrincipal())
@@ -28,19 +28,18 @@ struct PanneauSansPapier: View {
         }
     }
 
-    @ViewBuilder private func suite(_ m: Motif, _ p: Paiement) -> some View {
-        if m == .sansFacture {
+    @ViewBuilder private func suite(_ m: Motif, _ nature: Nature, _ p: Paiement) -> some View {
+        let texte = Textes.SansPapier.suite(m, nature, collaborateur: espace.collaborateur)
+        // Un document qui manque ne coûte pas de TVA : il n'y a rien à craindre à le dire.
+        if nature == .document || !m.passeOutre {
+            Text(texte).texte(15, .regular, .encreDouce).lineSpacing(2)
+                .padding(14)
+                .frame(maxWidth: .infinity, minHeight: 68, alignment: .leading)
+                .background(Color.fond, in: .rect(cornerRadius: 14))
+        } else if m == .sansFacture {
             Avertissement(alertes: PasserOutre.sansFacture(p.montant, collaborateur: espace.collaborateur))
         } else {
-            let texte = Textes.SansPapier.suite(m, collaborateur: espace.collaborateur)
-            if m.passeOutre {
-                Avertissement(alertes: [PasserOutre.sansTicketZ(texte)])
-            } else {
-                Text(texte).texte(15, .regular, .encreDouce).lineSpacing(2)
-                    .padding(14)
-                    .frame(maxWidth: .infinity, minHeight: 68, alignment: .leading)
-                    .background(Color.fond, in: .rect(cornerRadius: 14))
-            }
+            Avertissement(alertes: [PasserOutre.sansTicketZ(texte)])
         }
     }
 }

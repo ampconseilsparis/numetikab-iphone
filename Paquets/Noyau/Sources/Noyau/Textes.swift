@@ -96,6 +96,7 @@ public enum Textes {
         public static let genreCaisse = "Caisse"
         public static let genreAchats = "Achats"
         public static let genreVentes = "Ventes"
+        public static let genreDocuments = "Documents"
         public static let genreAutres = "Autres"
         /// « Payée par carte »
         public static func payee(_ n: Nature, _ moyen: String) -> String { t("\(n.estFeminin ? "Payée" : "Payé") \(moyen)") }
@@ -125,6 +126,13 @@ public enum Textes {
             }
         }
         public static func achats(_ n: Int) -> String { Textes.nombre(n, "facture d’achat", "factures d’achat") }
+        /// Sous un document que le cabinet demande : pourquoi, en une phrase. Sinon, qui le demande.
+        public static func pourquoi(_ f: Fournisseur, _ collaborateur: String) -> String {
+            let ligne = f.ou.split(whereSeparator: \.isNewline).first ?? "", phrase = ligne.firstRange(of: ". ").map { ligne[..<$0.lowerBound] } ?? ligne
+            return phrase.isEmpty ? demande(par: collaborateur) : String(phrase.last == "." ? phrase.dropLast() : phrase)
+        }
+        public static func demande(par collaborateur: String) -> String { t("Demandé par \(collaborateur)") }
+        public static let sansExplication = t("Si vous ne savez pas où le trouver, posez-nous la question.")
         public static func voirAutres(_ n: Int) -> String { t(n > 1 ? "Voir les \(n) autres" : "Voir l’autre") }
 
         /// Ce qu'il faut chercher : « Banque des Lilas, tout décembre », « 3 factures, les 4, 11 et 18 décembre ».
@@ -269,7 +277,7 @@ public enum Textes {
 
     public enum SansPapier {
         public static func titre(_ f: Fournisseur, _ p: Paiement, mois: Int) -> String {
-            t("\(f.nom), \(p.montant?.complet ?? Jour.nom(duMois: p.jour?.mois ?? mois))")
+            f.nature == .document ? t(f.nom) : t("\(f.nom), \(p.montant?.complet ?? Jour.nom(duMois: p.jour?.mois ?? mois))")
         }
 
         public static func nom(_ m: Motif, _ nature: Nature) -> String {
@@ -280,7 +288,7 @@ public enum Textes {
             case .personnelle: "Ce n’est pas pour la société"
             case .remboursement: "C’est un remboursement"
             case .inconnue: "Je ne reconnais pas ce paiement"
-            case .sansFacture: "Je n’ai rien d’autre"
+            case .sansFacture: nature == .document ? "Je n’en ai pas" : "Je n’ai rien d’autre"
             case .ouTrouver: "Je ne sais pas où \(la) trouver"
             case .tousLesJours: "Je n’ai que ceux de chaque jour"
             case .sansCaisse: "Je n’ai plus cette caisse"
@@ -288,8 +296,9 @@ public enum Textes {
             }
         }
 
-        public static func suite(_ m: Motif, collaborateur c: String) -> String {
+        public static func suite(_ m: Motif, _ nature: Nature, collaborateur c: String) -> String {
             switch m {
+            case .sansFacture where nature == .document: t("Je préviens \(c), qui verra avec vous comment faire.")
             case .dejaEnvoyee: t("Je cherche dans tout ce que vous m’avez envoyé : photos, mails et fichiers.")
             case .perdue: t("Je prépare un mail pour demander un double. Vous n’aurez qu’à l’envoyer.")
             case .personnelle: t("Je la note en dépense personnelle. Rien d’autre à envoyer.")
@@ -303,8 +312,9 @@ public enum Textes {
             }
         }
 
-        public static func bouton(_ m: Motif, collaborateur c: String) -> String {
+        public static func bouton(_ m: Motif, _ nature: Nature, collaborateur c: String) -> String {
             switch m {
+            case .sansFacture where nature == .document: t("Prévenir \(c)")
             case .dejaEnvoyee: "Chercher"
             case .perdue: "Préparer le mail"
             case .personnelle, .remboursement, .sansCaisse: "C’est noté"
@@ -325,8 +335,9 @@ public enum Textes {
         }
 
         /// Ce qui reste écrit sur la ligne ensuite.
-        public static func etat(_ m: Motif, collaborateur c: String) -> String {
+        public static func etat(_ m: Motif, _ nature: Nature, collaborateur c: String) -> String {
             switch m {
+            case .sansFacture where nature == .document: t("\(c) est au courant")
             case .dejaEnvoyee: "Je cherche encore"
             case .perdue: "Double à demander"
             case .personnelle: "Dépense personnelle"
@@ -397,6 +408,8 @@ public enum Textes {
             let fin = (nature.estFeminin && !plusieurs ? "e" : "") + (plusieurs ? "s" : "")
             return (e == .rapprochee ? "Rapproché" : "Reçu") + fin
         }
+        /// Un document que le cabinet attendait, ou qu'il a reconnu. Il est à sa place : il n'y a rien à rapprocher.
+        public static func estReconnu(_ p: Papier) -> Bool { p.nature == .document && p.etat == etape(.recue, .document) }
         /// Où il en est, au bout de sa ligne.
         public static func ou(_ p: Papier) -> String { p.etat ?? (p.nature == .document ? "Je le trie" : etape(p.etape, p.nature)) }
         public static let enCours = "en cours"
@@ -419,7 +432,10 @@ public enum Textes {
 
         public static let comptee = "Comptée en"
         public static let payee = "Payée"
-        public static func description(_ p: Papier) -> String { t("\(quoi(p.nature, p.debut, p.jour)), \(origine(p.origine).minuscule)") }
+        /// Un document n'a pas de date à lui : celle de son arrivée se lit déjà sur sa route.
+        public static func description(_ p: Papier) -> String {
+            p.nature == .document ? origine(p.origine) : t("\(quoi(p.nature, p.debut, p.jour)), \(origine(p.origine).minuscule)")
+        }
         public static func origine(_ o: Papier.Origine) -> String {
             switch o {
             case .photo: "Votre photo"
@@ -744,9 +760,10 @@ public enum Textes {
         public static let prepare = t("Votre réponse se prépare")
         public static func parti(_ c: String) -> String { t("\(c) a votre question.") }
         public static let ici = t("La réponse arrivera ici.")
-        /// « Où trouver mon relevé de décembre ? »
+        /// « Où trouver mon relevé de décembre ? », « Où trouver « Kbis » ? »
         public static func ouTrouver(_ n: Nature, _ mois: Int, chez nom: String? = nil) -> String {
-            t("Où trouver mon \(Envoi.duMois(n, mois).minuscule)\(nom.map { " chez " + $0 } ?? "") ?")
+            if n == .document, let nom { return t("Où trouver « \(nom) » ?") }
+            return t("Où trouver mon \(Envoi.duMois(n, mois).minuscule)\(nom.map { " chez " + $0 } ?? "") ?")
         }
         /// Une question sur un papier : le client n'a plus qu'à la finir.
         public static func aPropos(_ nom: String) -> String { t("À propos de « \(nom) » : ") }

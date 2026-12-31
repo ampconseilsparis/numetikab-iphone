@@ -99,6 +99,17 @@ struct SourceExempleTests {
         #expect(vide == debut)
     }
 
+    /// Un document que le cabinet attendait est reçu, et c'est tout : il n'a pas de paiement à retrouver.
+    @Test func unDocumentDemandeEstRecu() async throws {
+        let scenario = try Scenario(dossier: Self.dossier), demande = try #require(scenario.demandes.first), source = try SourceExemple(dossier: Self.dossier, lenteur: 0)
+        let recu = try await source.deposer("a", Depot(lecture: Lecture(nature: .document, fournisseur: demande.nom), paiement: demande.paiements.first?.id))
+        guard case .papier(let p) = recu else { throw PasPris() }
+        #expect(p.fournisseur == "Assurance du véhicule" && p.etat == "Reçu" && p.etape == .recue && Textes.Envoi.estReconnu(p))
+        var suite = 0
+        for await _ in await source.suivre(p.id) { suite += 1 }
+        #expect(suite == 0)
+    }
+
     /// Ses papiers sont dessinés : ils n'ont pas d'original. Un papier demandé, lui, va dans la conversation, une seule fois.
     @Test func unPapierDemandeSansOriginal() async throws {
         let source = try SourceExemple(dossier: Self.dossier, lenteur: 0), le = try Scenario(dossier: Self.dossier).maintenant
