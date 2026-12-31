@@ -304,12 +304,12 @@ extension BilanEnCours {
             noter(.force, pour: geste)
         case .reprend:
             guard gestes[i].etat == .demande || gestes[i].etat == .force else { return }
-            gestes[i].demandeLe = nil
             let sans = gestes[i].etat == .force ? (gestes[i].paiements ?? []).filter(\.estExplique) : []
-            gestes[i].etat = nil
             // Ce qu'il avait dit un par un reste dit, sauf s'il n'avait dit que ça.
             let dUnCoup = sans.filter { $0.etat == .explique(.sansFacture) }, reviennent = Set((dUnCoup.isEmpty ? sans : dUnCoup).map(\.id))
             compter(i) { for j in $0.indices where reviennent.contains($0[j].id) { $0[j].etat = nil } }
+            gestes[i].etat = nil
+            gestes[i].demandeLe = nil
         }
     }
 

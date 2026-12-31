@@ -142,8 +142,9 @@ struct ReponseTests {
     private func geste(_ m: Manque, _ id: Geste.ID) throws -> Geste { try #require(m.bilan?.gestes.first { $0.id == id }) }
     /// La liste et les nombres disent toujours la même chose.
     private func tient(_ g: Geste) -> Bool {
-        let p = g.paiements ?? []
-        return g.manquent == p.count { $0.manque } && (g.enRoute ?? 0) == p.count { $0.enRoute } && g.parMois.reduce(0, +) == (g.etat == .force ? g.nombre - (g.recus ?? 0) : g.manquent)
+        // « Continuer sans » les garde tous dans les comptes.
+        let p = (g.paiements ?? []).filter { g.etat == .force ? !$0.estRecu : $0.manque }, dit = g.etat == .force ? g.montant : g.montantManquant
+        return g.manquent == p.count && (g.enRoute ?? 0) == p.count { $0.enRoute } && g.parMois.reduce(0, +) == p.count && dit == p.compactMap(\.montant).reduce(.zero, +)
     }
 
     @Test func chaquePaiementDeLAnneeAvanceSeul() throws {
