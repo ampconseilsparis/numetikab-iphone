@@ -8,8 +8,8 @@ public protocol Appareil: AnyObject {
     func fermer()
     /// La photo part toute seule quand le papier ne bouge plus.
     var seul: Bool { get }
-    /// Combien de papiers sont nets dans le viseur, à chaque changement.
-    func voir(_ sujet: Sujet) -> AsyncStream<Int>
+    /// Ce qu'il a sous les yeux, à chaque changement.
+    func voir(_ sujet: Sujet) -> AsyncStream<Vus>
     func prendre(_ sujet: Sujet) async -> [Cliche]
     /// À la suite : la photo est prise, l'appareil reste ouvert pour la prochaine, et la lecture se fait derrière. Vide si rien n'a été pris.
     func enchainer(_ sujet: Sujet) async -> Instantane?
@@ -19,6 +19,19 @@ public protocol Appareil: AnyObject {
     func echantillon(_ sujet: Sujet, origine: Papier.Origine) -> [Cliche]?
     /// Ce qu'il voit, sur tout l'écran. `cadre` : où se pose le papier, compté depuis le coin de l'écran. Éteint, il ne montre rien.
     func image(_ sujet: Sujet, _ lumiere: Lumiere, cadre: CGRect) -> AnyView
+}
+
+/// Ce que l'appareil a sous les yeux.
+public nonisolated struct Vus: Hashable, Sendable {
+    /// Combien de papiers ne bougent plus.
+    public var nets: Int
+    /// Un montant s'y lit, ou le nom de ce que c'est. Faux : c'est peut-être un livre, ou un écran. Rien : il n'a pas encore lu.
+    public var reconnus: Bool?
+
+    public init(_ nets: Int, reconnus: Bool? = true) {
+        self.nets = nets
+        self.reconnus = reconnus
+    }
 }
 
 /// Ce que le client photographie.
