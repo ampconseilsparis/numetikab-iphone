@@ -30,9 +30,9 @@ struct JeuDeCartes: View {
             } else if espace.moisFini, espace.vue != .cartes {
                 CarteFinie(espace: espace, m: m).transition(.opacity.combined(with: .offset(y: 40)))
             } else if !ailleurs {
-                ForEach(Array(toutes.prefix(3).enumerated()), id: \.element.id) { rang, c in posee(c, rang, sur: toutes.count) }
+                ForEach(Array(toutes.prefix(3).enumerated()), id: \.element.id) { rang, c in posee(c, rang, sur: toutes) }
             }
-            if let c = toutes.first, grandes { reponses(c).transition(.opacity.combined(with: .offset(y: 18))) }
+            if let c = toutes.first, grandes, espace.dos == nil { reponses(c).transition(.opacity.combined(with: .offset(y: 18))) }
             ForEach(enVol) { v in
                 CarteQuiPart(espace: espace, vol: v, m: m) { finir(v) }
             }
@@ -73,12 +73,14 @@ struct JeuDeCartes: View {
 
     // MARK: Une carte posée
 
-    @ViewBuilder private func posee(_ c: AFaire, _ rang: Int, sur total: Int) -> some View {
-        let r = grandes ? m.grande(m.reponses(c.rangees)) : m.petite, devant = rang == 0
+    @ViewBuilder private func posee(_ c: AFaire, _ rang: Int, sur toutes: [AFaire]) -> some View {
+        // Celles de derrière ont la taille de celle de devant : elles ne dépassent qu'en haut.
+        let rangees = toutes.first?.rangees ?? c.rangees, r = grandes ? m.grande(m.reponses(rangees)) : m.petite, devant = rang == 0
         let tire = devant && tenue == c.id ? deplacee(doigt, c) : .zero
         let recul: CGFloat = devant ? 0 : grandes ? (rang == 1 ? -13 : -24) : (rang == 1 ? -9 : -17)
-        faces(c, devant: devant, penche: grandes && !c.estQuestion ? tire.width : 0)
-            .frame(width: r.width, height: r.height)
+        faces(c, rangees, devant: devant, penche: grandes && !c.estQuestion ? tire.width : 0)
+            // Le dos est plus haut que l'endroit : les deux partent du même bord.
+            .frame(width: r.width, height: r.height, alignment: .top)
             .scaleEffect(devant ? 1 : rang == 1 ? 0.945 : 0.89, anchor: .top)
             .rotationEffect(.degrees(grandes ? Double(tire.width) / 17 : 0))
             .offset(x: tire.width, y: tire.height + recul)
@@ -87,7 +89,7 @@ struct JeuDeCartes: View {
             .gesture(glisser(c), isEnabled: devant && espace.dos == nil)
             .allowsHitTesting(devant)
             .accessibilityElement(children: .contain)
-            .accessibilityLabel(grandes ? Textes.Accueil.carte(1, sur: total) : "")
+            .accessibilityLabel(grandes ? Textes.Accueil.carte(1, sur: toutes.count) : "")
             .accessibilityAction(.escape) { if espace.dos == nil { espace.aller(.photo) } else { espace.retourner() } }
             .accessibilityHidden(!devant)
             .zIndex(-Double(rang))
@@ -95,10 +97,10 @@ struct JeuDeCartes: View {
     }
 
     /// L'endroit et l'envers. À mi-tour, l'un remplace l'autre.
-    private func faces(_ c: AFaire, devant: Bool, penche: CGFloat) -> some View {
+    private func faces(_ c: AFaire, _ rangees: Int, devant: Bool, penche: CGFloat) -> some View {
         let tournee = devant && grandes && espace.dos != nil, tour = espace.fige || calme ? nil : Animation.easeInOut(duration: 0.42)
-        return ZStack {
-            CarteAFaire(espace: espace, carte: c, m: m, grande: grandes, devant: devant, penche: penche)
+        return ZStack(alignment: .top) {
+            CarteAFaire(espace: espace, carte: c, m: m, grande: grandes, rangees: rangees, devant: devant, penche: penche)
                 .opacity(tournee ? 0 : 1)
                 .accessibilityHidden(tournee)
             if devant, grandes, let dos = espace.dos ?? dernierDos {
@@ -211,9 +213,7 @@ struct JeuDeCartes: View {
     private func reponses(_ c: AFaire) -> some View {
         let mots = MotsDeCarte(c, espace), haut = m.reponses(c.rangees)
         return Group {
-            if espace.dos != nil {
-                Button(Textes.retour) { espace.retourner() }.buttonStyle(BoutonDeCarte(plein: true))
-            } else if case .question(let q) = c.quoi {
+            if case .question(let q) = c.quoi {
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 9), GridItem(.flexible())], spacing: 9) {
                     ForEach(q.choix, id: \.self) { choix in
                         Button(Typo.afficher(choix)) { espace.repondre(question: choix) }
@@ -244,18 +244,21 @@ private struct BoutonDeCarte: ButtonStyle {
     var haut: CGFloat?
 
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .texte(18, .bold, plein ? Color(0x10193A) : .white)
-            .multilineTextAlignment(.center)
-            .lineLimit(2)
-            .minimumScaleFactor(0.7)
-            .padding(.horizontal, 10)
-            .frame(maxWidth: .infinity, maxHeight: haut == nil ? .infinity : nil)
-            .frame(height: haut)
-            .background(plein ? Color.white : .black.opacity(0.16), in: .rect(cornerRadius: 22))
-            .overlay { if !plein { RoundedRectangle(cornerRadius: 22).strokeBorder(.white.opacity(0.62), lineWidth: 2) } }
-            .contentShape(.rect(cornerRadius: 22))
-            .enfonce(configuration.isPressed)
+        // « Un remboursement » tient sur une ligne, un peu plus petit s'il le faut.
+        ViewThatFits(in: .horizontal) {
+            configuration.label.texte(haut == nil ? 18 : 17, .bold).lineLimit(1)
+            configuration.label.texte(15.5, .bold).lineLimit(1)
+            configuration.label.texte(16, .bold).lineLimit(2).minimumScaleFactor(0.7)
+        }
+        .foregroundStyle(plein ? Color(0x10193A) : .white)
+        .multilineTextAlignment(.center)
+        .padding(.horizontal, 8)
+        .frame(maxWidth: .infinity, maxHeight: haut == nil ? .infinity : nil)
+        .frame(height: haut)
+        .background(plein ? Color.white : .black.opacity(0.16), in: .rect(cornerRadius: 22))
+        .overlay { if !plein { RoundedRectangle(cornerRadius: 22).strokeBorder(.white.opacity(0.62), lineWidth: 2) } }
+        .contentShape(.rect(cornerRadius: 22))
+        .enfonce(configuration.isPressed)
     }
 }
 
@@ -321,7 +324,7 @@ private struct CarteSuite: View {
                 Text(Textes.Accueil.page(lue?.folio.numero ?? photos.count, sur: lue?.folio.sur)).texte(m.etroit ? 14 : 15, .regular, .gris).minimumScaleFactor(0.8)
                     .contentTransition(.numericText())
             }
-            .lineLimit(m.grandTexte ? 2 : 1)
+            .lineLimit(2)
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .combine)
             Button { espace.effacerPile() } label: {

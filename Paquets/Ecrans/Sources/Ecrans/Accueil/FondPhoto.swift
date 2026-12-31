@@ -12,8 +12,9 @@ struct FondPhoto: View {
         ZStack {
             table
             papier
-            LinearGradient(colors: [.clear, Color(0x120802).opacity(0.78)], startPoint: .top, endPoint: .bottom)
-                .frame(height: 330)
+            // Le bas s'assombrit sous les cartes et les pochettes, jamais sur le papier.
+            LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: Color(0x120802).opacity(0.62), location: 0.45), .init(color: Color(0x120802).opacity(0.82), location: 1)], startPoint: .top, endPoint: .bottom)
+                .frame(height: m.ecran.height - m.cadre.maxY)
                 .frame(maxHeight: .infinity, alignment: .bottom)
                 .allowsHitTesting(false)
             if attendUnPapier { cadreVide.transition(.opacity) }

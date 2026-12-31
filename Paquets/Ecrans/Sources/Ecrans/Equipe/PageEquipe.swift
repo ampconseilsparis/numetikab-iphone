@@ -12,7 +12,7 @@ struct PageEquipe: View {
             if let e = espace.equipe {
                 Carte {
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(Textes.Equipe.heuresDuMois(e.mois)).font(.titre(17)).foregroundStyle(Color.encre).accessibilityAddTraits(.isHeader)
+                        Text(Textes.Equipe.heuresDuMois(e.mois)).texte(18, .bold, .encre).accessibilityAddTraits(.isHeader)
                         if let quand = e.envoyees {
                             Text(Textes.Equipe.envoyees(Textes.quand(quand, aujourdhui: espace.aujourdhui))).texte(14, .medium, .vertFonce)
                         }
@@ -148,7 +148,7 @@ struct PageSalarie: View {
         let debut = du ?? espace.aujourdhui, fin = max(debut, au ?? debut), a = Absence(genre: genre, du: debut, au: fin)
         return Carte {
             VStack(alignment: .leading, spacing: 11) {
-                Text(Textes.Equipe.noter).font(.titre(17)).foregroundStyle(Color.encre).accessibilityAddTraits(.isHeader)
+                Text(Textes.Equipe.noter).texte(18, .bold, .encre).accessibilityAddTraits(.isHeader)
                 Segments(valeurs: Absence.Genre.allCases, choisi: $genre, nom: Textes.Equipe.court)
                 ChoixJour(nom: Textes.Equipe.du, jour: Binding { debut } set: { du = $0 })
                 ChoixJour(nom: Textes.Equipe.au, jour: Binding { fin } set: { au = $0 }, depuis: debut)
@@ -219,7 +219,7 @@ struct PageEmbauche: View {
                     DeuxBouts {
                         Text(Textes.Equipe.net).texte(16, .medium, .encreDouce)
                     } droite: {
-                        Text(Montant(euros: espace.embauche.net).rond).font(.titre(22)).foregroundStyle(Color.encre).monospacedDigit().contentTransition(.numericText())
+                        Text(Montant(euros: espace.embauche.net).rond).texte(23, .bold, .encre).monospacedDigit().contentTransition(.numericText())
                     }
                     Slider(value: Binding { Double(espace.embauche.net) } set: { espace.embauche.net = Int($0) }, in: Idee(.embaucher).bornes, step: 20) { Text(Textes.Equipe.net) }.tint(Color.marine)
                     Text(Textes.Argent.detail(Idee(.embaucher, euros: espace.embauche.net))).texte(14.5, .regular, .encreDouce)

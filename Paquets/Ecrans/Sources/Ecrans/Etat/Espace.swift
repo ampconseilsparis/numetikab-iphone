@@ -417,8 +417,8 @@ public final class Espace {
     /// Une autre société de la même personne : tout se recharge.
     func changerSociete(_ s: Societe) {
         guard s.id != societe?.id else { return }
-        // Ce qu'il venait de prendre part chez celle qu'il quitte.
-        laisser()
+        // Une photo qui se lit encore part chez celle qu'il quitte. Une page qui attend sa suite, elle, l'y attend.
+        if prise.pile.contains(where: { $0.cliches.isEmpty }) { laisser() }
         withAnimation(mouvement(.glisse)) {
             vider()
             societe = s

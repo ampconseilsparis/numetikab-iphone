@@ -90,7 +90,7 @@ struct Dit: View {
     }
 
     private func ecrire(_ s: String, _ echelle: CGFloat) -> some View {
-        Text(s).font(.titre(19.5 * echelle)).tracking(-0.23).lineSpacing(1).foregroundStyle(.white)
+        Text(s).texte(20.5 * echelle, .bold, .white).lineSpacing(1)
     }
 }
 

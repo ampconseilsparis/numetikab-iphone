@@ -74,7 +74,7 @@ struct EnTetePage: View {
             HStack(spacing: 12) {
                 Image(systemName: Icone.retour.rawValue).font(.system(size: 18, weight: .semibold))
                 if let genre { PastilleGenre(genre, cote: 36) }
-                Text(titre).font(.titre(20)).lineLimit(2).multilineTextAlignment(.leading)
+                Text(titre).texte(21, .bold).lineLimit(2).multilineTextAlignment(.leading)
                 Spacer(minLength: 0)
             }
             .foregroundStyle(Color.encre)

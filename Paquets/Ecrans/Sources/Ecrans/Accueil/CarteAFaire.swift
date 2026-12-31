@@ -7,6 +7,8 @@ struct CarteAFaire: View {
     let carte: AFaire
     let m: Mesures
     let grande: Bool
+    /// Les rangées de réponses sous la carte de devant : celles de derrière prennent sa taille.
+    var rangees: Int?
     /// Devant, elle est blanche et se lit. Derrière, on n'en voit que le bord.
     var devant = true
     /// De combien elle penche vers « oui » ou vers « non » : le tampon apparaît.
@@ -32,7 +34,7 @@ struct CarteAFaire: View {
         .background { forme.fill(.white).shadow(color: Color(0x0A0410).opacity(0.32), radius: 14, y: 10) }
     }
 
-    private var place: CGRect { grande ? m.grande(m.reponses(carte.rangees)) : m.petite }
+    private var place: CGRect { grande ? m.grande(m.reponses(rangees ?? carte.rangees)) : m.petite }
 
     // MARK: Le dessin
 
@@ -54,10 +56,9 @@ struct CarteAFaire: View {
         HStack(spacing: m.etroit ? 9 : 12) {
             Color.clear.frame(width: m.etroit ? 58 : 64)
             VStack(alignment: .leading, spacing: 2) {
-                Text(Typo.afficher(petitTitre(mots))).texte(m.etroit ? 16 : 17.5, .bold, .encre).minimumScaleFactor(0.85)
-                if !mots.mini.isEmpty { Text(Typo.afficher(mots.mini)).texte(m.etroit ? 14 : 15, .regular, .gris).minimumScaleFactor(0.85) }
+                Text(Typo.afficher(petitTitre(mots))).texte(m.etroit ? 16 : 17.5, .bold, .encre).lineLimit(m.grandTexte ? 2 : 1).minimumScaleFactor(0.85)
+                if !mots.mini.isEmpty { sousLeTitre(Text(Typo.afficher(mots.mini)), m.etroit ? 14 : 15) }
             }
-            .lineLimit(m.grandTexte ? 2 : 1)
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(.rect)
             .accessibilityElement(children: .combine)
@@ -69,6 +70,15 @@ struct CarteAFaire: View {
         .padding(.horizontal, 11)
         .frame(width: m.petite.width, height: m.petite.height)
         .dynamicTypeSize(...(.accessibility1))
+    }
+
+    /// Une ligne suffit presque toujours. Ce que le cabinet a écrit lui-même en prend deux.
+    private func sousLeTitre(_ mots: Text, _ taille: CGFloat) -> some View {
+        ViewThatFits(in: .horizontal) {
+            mots.texte(taille, .regular, .gris).lineLimit(1)
+            mots.texte(taille - 1, .regular, .gris).lineLimit(1)
+            mots.texte(taille - 1, .regular, .gris).lineLimit(2).minimumScaleFactor(0.85)
+        }
     }
 
     /// Une seule touche. Sans le droit de dire non, il remet seulement à plus tard.

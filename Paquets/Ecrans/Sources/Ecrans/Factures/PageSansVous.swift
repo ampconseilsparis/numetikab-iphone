@@ -13,7 +13,7 @@ struct PageSansVous: View {
                     DeuxBouts {
                         NomEtSous(nom: s.nom, sous: s.sous)
                     } droite: {
-                        Text(String(s.nombre)).font(.titre(20)).foregroundStyle(Color.encre)
+                        Text(String(s.nombre)).texte(20, .bold, .encre).monospacedDigit()
                     }
                     .padding(.horizontal, 16)
                     .padding(.vertical, 9)

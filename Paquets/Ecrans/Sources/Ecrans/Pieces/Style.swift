@@ -1,4 +1,3 @@
-import CoreText
 import SwiftUI
 
 // MARK: Les couleurs
@@ -46,23 +45,9 @@ extension Color {
     static let voute = Color(0x20427A)
 }
 
-// MARK: Les polices
+// MARK: Le texte
 
-public enum Polices {
-    /// À appeler une fois, au démarrage : les titres sont en Montserrat, le reste dans la police de l'iPhone.
-    public static func installer() {
-        for nom in ["Montserrat-SemiBold", "Montserrat-Bold"] {
-            guard let url = Bundle.module.url(forResource: nom, withExtension: "ttf", subdirectory: "Polices") else { continue }
-            CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
-        }
-    }
-}
-
-extension Font {
-    static func titre(_ taille: CGFloat, _ style: TextStyle = .title3) -> Font { .custom("Montserrat-SemiBold", size: taille, relativeTo: style) }
-}
-
-/// Une taille au demi-point près, qui suit le réglage du texte de l'iPhone.
+/// La police de l'iPhone. Une taille au demi-point près, qui suit le réglage du texte de l'iPhone.
 private struct Texte: ViewModifier {
     @ScaledMetric private var taille: CGFloat
     let graisse: Font.Weight
