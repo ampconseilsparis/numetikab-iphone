@@ -319,6 +319,8 @@ public enum Paroles {
     public static let jeFinis = Parole(t("C’est en route. Je finis sans vous."), .content)
     /// Personne n'est encore entré sur cet iPhone.
     public static func sansAcces(_ n: Int) -> Parole { Parole(t(n > 1 ? "Je garde vos \(n) documents." : "Je garde votre document."), .yeux(.bas)) }
+    /// Rien ne peut partir de cette fenêtre.
+    public static let pasDIci = Parole(t("Je ne peux pas le prendre d’ici."), .desole)
     /// Certains ne passent pas. Les autres sont pris.
     public static func sauf(_ laisses: Int, pris: Int) -> Parole {
         guard pris > 0 else { return Parole(t(laisses > 1 ? "Ces fichiers ne passent pas." : "Ce fichier ne passe pas."), .desole) }

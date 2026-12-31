@@ -13,7 +13,9 @@ final class Arrivee: UIViewController {
         super.viewDidLoad()
         view.backgroundColor = RacinePartage.fond
         Polices.installer()
-        let colis = Colis(reserve: .commune, voie: Self.voie()) { [weak self] in self?.extensionContext?.completeRequest(returningItems: nil) }
+        Reserve.reunir()
+        let voie = Self.voie()
+        let colis = Colis(reserve: .commune, voie: voie) { [weak self] in self?.extensionContext?.completeRequest(returningItems: nil) }
         let vue = UIHostingController(rootView: RacinePartage(colis))
         addChild(vue)
         vue.view.backgroundColor = RacinePartage.fond
@@ -34,11 +36,26 @@ final class Arrivee: UIViewController {
 
     /// Le vrai cabinet reçoit d'ici, tout de suite. Le cabinet de la société d'exemple, lui, est dans l'application.
     private static func voie() -> Colis.Voie {
-        if Reserve.commune.ici?.societe == Societe.exemple { return .exemple }
         let cles = ClesDeLaPuce(ensemble: Ensemble.nom)
+        // Sans dossier commun, le trousseau dit chez qui. S'il ne le dit pas non plus, rien ne peut partir d'ici.
+        if Ensemble.nom == nil {
+            guard let chez = cles.chez else { return .seule }
+            Reserve.commune.retenir(chez)
+        }
+        if Reserve.commune.ici?.societe == Societe.exemple { return .exemple }
         guard (try? cles.appareil) != nil else { return .application }
         let source = Cabinet.source(cles)
+        if Ensemble.nom == nil { rattraper(source) }
         return .cabinet(Colis.Porteur(porter: { envoi, depot in _ = try await source.deposer(envoi, depot) }, finir: finir))
+    }
+
+    /// L'application ne voit pas ce que cette fenêtre a gardé la dernière fois : c'est donc elle qui le renvoie.
+    private static func rattraper(_ source: SourceCabinet) {
+        let restes = Reserve.commune.papiers()
+        guard !restes.isEmpty else { return }
+        finir {
+            for g in restes where (try? await source.deposer(g.envoi.id, g.depot)) != nil { Reserve.commune.oublier(g.envoi.id) }
+        }
     }
 
     /// L'iPhone laisse à cette fenêtre le temps de finir, même refermée. S'il en a besoin avant, il reprend la main.

@@ -865,6 +865,13 @@ struct GestesTests {
         #expect(c.etat == .garde(reseau: nil) && gardes.count == 1 && notes.fermetures == 1)
     }
 
+    /// L'iPhone sépare la fenêtre de l'application : elle ne promet rien, ne garde rien, et dit par où passer.
+    @Test func partagerQuandLaFenetreEstSeule() async {
+        let c = await partager([("Facture.pdf", "un")], par: .seule)
+        #expect(c.etat == .explique && c.pris == 0 && !c.annulable && gardes.isEmpty && notes.fermetures == 0)
+        #expect(c.parole == Paroles.pasDIci && c.pourquoi?.titre == Textes.Partage.parLApplication)
+    }
+
     /// Il annule pendant que ça part : l'envoi s'arrête, et rien ne reste.
     @Test func annulerPendantLEnvoi() async {
         _ = await ouvrir()

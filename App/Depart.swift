@@ -55,6 +55,12 @@ final class Depart {
         brancher()
     }
 
+    /// Il quitte l'application, peut-être pour partager un papier : la petite fenêtre saura chez qui l'envoyer.
+    func preter() {
+        guard !enExemple, (try? Self.cles.appareil) != nil, let ici = Reserve.commune.ici else { return }
+        try? Self.cles.retenir(chez: ici)
+    }
+
     // MARK: La société d'exemple
 
     /// Son cabinet se souvient de ce qu'il a reçu : l'application peut se fermer, rien n'est redemandé.

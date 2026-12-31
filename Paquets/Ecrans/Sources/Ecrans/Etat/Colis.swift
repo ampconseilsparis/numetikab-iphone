@@ -32,6 +32,8 @@ public final class Colis {
         case cabinet(Porteur)
         /// L'iPhone n'a pas prêté la clé à cette fenêtre : c'est l'application qui les enverra.
         case application
+        /// L'iPhone les sépare tout à fait : rien ne partirait, on dit donc par où passer.
+        case seule
     }
 
     public struct Porteur {
@@ -84,6 +86,8 @@ public final class Colis {
     private(set) var recus = 0
     /// Le cabinet a fermé l'accès de cet iPhone.
     private(set) var accesFerme = false
+    /// Cette fenêtre ne peut joindre ni le cabinet, ni l'application.
+    private(set) var seule = false
     private(set) var reussites = 0
 
     /// Chez qui ils vont. Vide tant que personne n'est entré dans NumetiKab sur cet iPhone.
@@ -116,13 +120,14 @@ public final class Colis {
         case .parti: Paroles.cestParti
         case .garde(let reseau): reseau.map { Paroles.garde(gardes.count, reseau: $0) } ?? Paroles.toutPris
         case .enRoute: Paroles.jeFinis
-        case .explique: accesFerme ? Paroles.ferme() : laisses.isEmpty ? Paroles.sansAcces(pris) : Paroles.sauf(laisses.count, pris: pris)
+        case .explique: accesFerme ? Paroles.ferme() : seule ? Paroles.pasDIci : laisses.isEmpty ? Paroles.sansAcces(pris) : Paroles.sauf(laisses.count, pris: pris)
         }
     }
 
     /// Pourquoi quelque chose n'est pas parti, et quoi faire.
     var pourquoi: (titre: String, suite: String)? {
         if accesFerme { return (Textes.Acces.ferme, Textes.Acces.rouvrir(ici?.cabinet ?? "")) }
+        if seule { return (Textes.Partage.parLApplication, Textes.Partage.parLApplicationSuite) }
         guard let premier = laisses.first else { return nil }
         if laisses.count > 1 { return (Textes.Partage.restes(laisses.count), Textes.Partage.unParUn) }
         return (premier.raison.map(Textes.Envoi.refus) ?? Textes.Partage.pasArrive, Textes.Envoi.refusSuite(premier.raison ?? .vide))
@@ -193,6 +198,12 @@ public final class Colis {
     /// Les pages montent sur le petit robot, qui les emporte. Puis la fenêtre se referme toute seule.
     public func partir(reseau: Bool) async {
         guard !annule else { return }
+        if case .seule = voie {
+            for id in gardes { lacher(id) }
+            pris = 0
+            seule = true
+            return expliquer()
+        }
         if case .cabinet(let porteur) = voie, ici != nil, reseau { expedier(porteur) }
         if ici == nil || !laisses.isEmpty { return expliquer() }
         if presse { return quitter() }
