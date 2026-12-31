@@ -856,6 +856,8 @@ public enum Textes {
             t("Ouvrez NumetiKab, le temps de votre premier code. \(n > 1 ? "Ils partiront tout seuls." : "Il partira tout seul.")")
         }
         public static let pasArrive = "Ce fichier n’est pas arrivé"
+        public static let parLApplication = "Passez par l’application"
+        public static let parLApplicationSuite = t("Ouvrez NumetiKab, touchez « Autrement », puis « Un fichier ».")
         public static func restes(_ n: Int) -> String { t("\(n) fichiers ne sont pas partis") }
         public static let unParUn = t("Partagez-les un par un, je vous dirai pourquoi.")
 

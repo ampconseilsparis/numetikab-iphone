@@ -2,6 +2,7 @@
 import CryptoKit
 import Foundation
 import LocalAuthentication
+import Noyau
 import Security
 
 /// Le visage reconnu, gardé tel quel : plus personne ne le modifie, il ne fait qu'ouvrir la clé qui lit.
@@ -51,11 +52,17 @@ public struct ClesDeLaPuce: TrousseauCles {
 
     public var appareil: String? { get throws { try lire(Self.nom).flatMap { String(data: $0, encoding: .utf8) } } }
     public func retenir(appareil: String) throws { try poser(Data(appareil.utf8), Self.nom) }
+
+    /// Chez qui il est entré. La fenêtre « Partager » le lit ici quand l'iPhone ne lui ouvre pas le dossier de l'application.
+    public var chez: Reserve.Ici? { (try? lire(Self.ici)).flatMap { try? JSONDecoder().decode(Reserve.Ici.self, from: $0) } }
+    public func retenir(chez i: Reserve.Ici) throws { if i != chez { try poser(JSONEncoder().encode(i), Self.ici) } }
+
     public func oublier() { SecItemDelete(place(nil) as CFDictionary) }
 
     // MARK: Le trousseau de l'iPhone
 
     private static let nom = "appareil"
+    private static let ici = "chez"
 
     /// La clé qui lit reste à l'application, téléphone déverrouillé. Le reste sert aussi à « Partager », et quand un papier part tout seul.
     private func quand(_ nom: String) -> CFString {

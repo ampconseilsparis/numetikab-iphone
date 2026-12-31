@@ -8,6 +8,7 @@ struct NumetiKabApp: App {
     @UIApplicationDelegateAdaptor(Facteur.self) private var facteur
     @State private var depart: Depart
     @State private var reseau = Reseau()
+    @Environment(\.scenePhase) private var phase
 
     init() {
         Polices.installer()
@@ -35,5 +36,6 @@ struct NumetiKabApp: App {
                 depart.espace.changerReseau(reseau.present)
             }
             .onChange(of: depart.espace.porte) { depart.revenir() }
+            .onChange(of: phase) { if phase != .active { depart.preter() } }
     }
 }
