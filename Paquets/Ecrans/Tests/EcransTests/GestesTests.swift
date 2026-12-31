@@ -221,6 +221,48 @@ struct GestesTests {
         try await Task.sleep(for: .seconds(1.2))
         let deposes = await arrives()
         #expect(deposes == ["froid-1"] && !e.prise.compte && e.prise.pile.isEmpty)
+        // On ne lui demande pas de ne plus bouger pour rien.
+        #expect(e.devantLui == .encoreLui && e.enTete.sous != T.bougezPas)
+    }
+
+    /// Un livre, un écran : l'appareil le voit, mais il attend qu'il appuie.
+    @Test func ceQuIlNeReconnaitPasAttendQuIlAppuie() async throws {
+        let e = await ouvrir()
+        appareil.seul = true
+        appareil.reconnus = false
+        appareil.devant = [Cliche(fichier: Data("livre".utf8), lecture: Lecture(nature: .ticket))]
+        e.photographier(.papier(nil))
+        await attendre { e.prise.etape == .net }
+        #expect(e.enTete == EnTete(T.jeVois(.facture), T.touchez, .yeux(.bas)))
+        try await Task.sleep(for: .seconds(1.2))
+        #expect(!e.prise.compte && e.prise.pile.isEmpty && e.partance == nil)
+        await e.declencher()
+        await ranger(e)
+        #expect(e.partance?.inconnu == true)
+    }
+
+    /// Le temps de lire, on lui demande seulement de ne pas bouger.
+    @Test func ilLitAvantDeDecider() async throws {
+        let e = await ouvrir()
+        appareil.seul = true
+        appareil.reconnus = nil
+        appareil.devant = [try facture("froid-1", e)]
+        e.photographier(.papier(nil))
+        await attendre { e.prise.etape == .net }
+        #expect(e.enTete == EnTete(T.jeVois(.facture), T.bougezPas, .yeux(.bas)) && !e.prise.compte && e.devantLui == .seLit)
+    }
+
+    /// Un document que le cabinet demande : il n'y a rien à reconnaître dessus, il part quand même tout seul.
+    @Test func unDocumentDemandePartToutSeul() async throws {
+        let e = await ouvrir()
+        try demander(e)
+        appareil.seul = true
+        appareil.reconnus = false
+        appareil.devant = [Cliche(fichier: image(2), lecture: Lecture(nature: .ticket))]
+        e.photographier(.papier("carte-grise"))
+        await attendre { e.prise.compte }
+        #expect(e.enTete.sous == T.bougezPas)
+        await attendre { e.prise.pile.count == 1 }
     }
 
     /// Un livre posé sur la table : pris tout seul, il ne part pas. S'il appuie, il part.
@@ -457,10 +499,10 @@ struct GestesTests {
         let courrier = try Contrat.lire(Courrier.self, Data(contentsOf: ou)), facture = Lecture(nature: .facture)
         let exemple = AppareilExemple(AppareilExemple.Pile(papiers: [:], ticketCarte: facture, factureRetrouvee: facture, courrier: courrier, stock: .zero), vite: true)
         var avant: [Int] = [], apres: [Int] = []
-        for await n in exemple.voir(e.sujet) { avant.append(n) }
+        for await n in exemple.voir(e.sujet) { avant.append(n.nets) }
         toutRecevoir(e)
         #expect(e.sujet.quoi == .papiers([]))
-        for await n in exemple.voir(e.sujet) { apres.append(n) }
+        for await n in exemple.voir(e.sujet) { apres.append(n.nets) }
         #expect(avant == [0, 1] && apres == [0])
         #expect(e.prise.etape == .vise && e.enTete.titre == T.toutEstLa)
     }
@@ -1263,6 +1305,26 @@ struct GestesTests {
         appareil.rendre()
         await attendre { e.lectures.isEmpty }
         #expect(e.prise.tas.map(\.count) == [2] && e.pageSuivante == 3)
+    }
+
+    /// Il tourne la page pendant que la première se lit. La page 2 ne dit rien d'elle-même : elle part toute seule dès qu'on sait que c'est la suite.
+    @Test func laPageSuivantePartDesQueLaPremiereEstLue() async throws {
+        let e = await ouvrir()
+        appareil.seul = true
+        appareil.lent = true
+        appareil.devant = [page(1), page(2)]
+        await e.declencher()
+        await attendre { appareil.enLecture == 1 && e.prise.etape == .net }
+        e.prise.nouveau = true
+        e.prise.reconnus = false
+        e.juger()
+        #expect(e.devantLui == .attendQuIlAppuie && !e.prise.compte)
+        appareil.rendre()
+        await attendre { e.prise.compte }
+        #expect(e.enTete == EnTete(T.page(2, sur: 3), T.bougezPas, .yeux(.bas)))
+        await attendre { e.prise.pile.count == 2 }
+        await attendre { appareil.enLecture == 1 }
+        appareil.rendre()
     }
 
     /// Prises dans le désordre, dont une deux fois : le cabinet les reçoit dans l'ordre.

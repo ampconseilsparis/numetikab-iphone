@@ -40,20 +40,17 @@ public final class AppareilPhoto: Appareil {
         Task { await chambre.fermer() }
     }
 
-    public func voir(_ sujet: Sujet) -> AsyncStream<Int> {
-        let images = chambre.regarder(plusieurs: sujet.coteACote)
-        let (flux, sortie) = AsyncStream.makeStream(of: Int.self)
+    public func voir(_ sujet: Sujet) -> AsyncStream<Vus> {
+        let images = chambre.regarder(plusieurs: sujet.coteACote, connus: sujet.connus)
+        let (flux, sortie) = AsyncStream.makeStream(of: Vus.self)
         let tache = Task {
-            var calme = 0, dit = -1
-            for await papiers in images {
-                let immobile = !papiers.isEmpty && papiers.count == vus.count && zip(papiers, vus).allSatisfy { $0.proche(de: $1) }
-                calme = immobile ? calme + 1 : 0
-                withAnimation(.linear(duration: 0.12)) { vus = papiers }
-                // Trois images de suite au même endroit : c'est net.
-                let nets = calme >= 3 ? papiers.count : 0
-                if nets != dit {
-                    dit = nets
-                    sortie.yield(nets)
+            var dit: Vus?
+            for await guet in images {
+                withAnimation(.linear(duration: 0.12)) { vus = guet.papiers }
+                let v = Vus(guet.nets, reconnus: guet.reconnus)
+                if v != dit {
+                    dit = v
+                    sortie.yield(v)
                 }
             }
             sortie.finish()
