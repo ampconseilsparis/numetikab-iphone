@@ -12,8 +12,9 @@ extension Espace {
         if etat == .ouvre { return Paroles.ouvre }
         if etat == .panne { return Paroles.panne }
         if let panneau { return parole(sur: panneau) }
+        if prise.etape.demande { return paroleDeLaQuestion }
         if let page { return parole(de: page) }
-        return paroleDeLaRubrique
+        return attendReponse ? Paroles.regarde(collaborateur) : Paroles.questions(collaborateur)
     }
 
     private var paroleDeLaPorte: Parole {
@@ -35,35 +36,12 @@ extension Espace {
         }
     }
 
-    private var paroleDeLaRubrique: Parole {
-        switch onglet {
-        case .factures:
-            if !reseau { return Paroles.sansReseau(attendent) }
-            // Rien ce mois-ci : c'est l'année à finir qu'il dit, s'il y en a une.
-            guard let mois, !mois.vide else { return paroleDeLAnnee ?? Paroles.vide(prenom) }
-            return Paroles.mois(mois, prenom: prenom)
-        case .argent:
-            return argent.map { Paroles.aVous($0, aujourdhui) } ?? Paroles.argentVide
-        case .equipe:
-            return equipe.map(Paroles.equipe) ?? Paroles.equipeVide
-        case .documents:
-            if !voitTout { return Paroles.reserve }
-            return documents.documents.isEmpty ? Paroles.documentsVides(collaborateur) : Paroles.prets
-        case .questions:
-            return attendReponse ? Paroles.regarde(collaborateur) : Paroles.questions(collaborateur)
-        }
-    }
-
     private var paroleDeLAnnee: Parole? {
         bilan.map { Paroles.bilan($0, collaborateur: collaborateur, aujourdhui: aujourdhui, seul: arriveSeul) }
     }
 
     private func parole(de page: Page) -> Parole {
         switch page {
-        case .fournisseur(let id):
-            return fournisseur(id).map(Paroles.fournisseur) ?? Paroles.merci
-        case .dejaLa:
-            return papiers.isEmpty ? Paroles.vide(prenom) : Paroles.toutEstIci
         case .sansVous:
             guard let mois else { return Paroles.merci }
             return Paroles.sansVous(mois.sansVous, mois: mois.mois, encore: mois.encoreAPrendre, aPrendre: mois.aPrendre)
@@ -74,11 +52,7 @@ extension Espace {
             if g.genre == .chiffres, g.etat == nil { return paroleDesChiffres }
             return force == id ? Paroles.sansFacture : Paroles.geste(g)
         case .rayon: return Paroles.rayon
-        case .etSi:
-            return argent.map { Paroles.idee(Prevision($0, aujourdhui: aujourdhui, avec: idee)) } ?? Paroles.argentVide
-        case .votreMois: return argent?.bilanDuMois.map(Paroles.leMois) ?? Paroles.argentVide
-        case .facture: return Paroles.nouvelleFacture
-        case .avances: return Paroles.avances(argent?.du ?? .zero)
+        case .equipe: return equipe.map(Paroles.equipe) ?? Paroles.equipeVide
         case .salarie(let id): return salarie(id).map(Paroles.salarie) ?? Paroles.equipeVide
         case .bulletins: return Paroles.bulletins
         case .embauche: return Paroles.embauche(embauche.net)
@@ -103,14 +77,12 @@ extension Espace {
 
     private func parole(sous lampe: Lampe) -> Parole {
         switch lampe {
-        case .prise: return paroleDeLaPrise
         case .papier(let id): return papier(id).map(Paroles.papier) ?? Paroles.merci
         case .document(let id):
             guard let d = documents.documents.first(where: { $0.id == id }) else { return Paroles.prets }
             return d.fichier == true ? parole(original: .document(id), d.dit) : d.dit
         case .original(let id): return parole(original: .papier(id), Paroles.original)
         case .courrier(let id): return messages.first { $0.id == id }?.courrier?.dit ?? Paroles.trouveReponse
-        case .facture: return facturePrete.map { Paroles.facturePrete($0.montant, collaborateur) } ?? Paroles.nouvelleFacture
         case .signature(let id):
             if signature(id)?.signeLe != nil { return Paroles.signe }
             guard let l = lettres[id], l.fichier != nil || l.ratee else { return Paroles.ouvreLettre }
@@ -135,56 +107,94 @@ extension Espace {
         }
     }
 
-    private var paroleDeLaPrise: Parole {
-        if case .lus(let ids) = prise.etape, prise.refaire > 0 { return Paroles.presque(ids.count) }
+    /// Ce papier ne se range pas tout seul : ce qu'il demande.
+    private var paroleDeLaQuestion: Parole {
         switch prise.etape {
-        case .vise, .net, .prend, .lit: return paroleDuViseur
-        case .enMain: return Paroles.enMain(prise.papiers)
-        case .lus(let ids):
-            let lus = ids.compactMap(papier)
-            if lus.count == 1, !aSaPlace(lus[0]) { return Paroles.papier(lus[0]) }
-            return Paroles.lus(lus)
-        case .carte(_, let force): return force ? Paroles.mefiance : Paroles.ticketCarte
-        case .doute(let l, let choix): return Paroles.laquelle(choix.count, l.nature)
-        case .autreMois(let l, let p): return Paroles.autreMois(lu: l.mois, voulu: fournisseur(de: p)?.1.jour)
-        case .partiel(let l, _): return Paroles.partiel(l)
-        case .inconnu: return Paroles.inconnu
-        case .bonne(let l): return parole(recu: l.nature)
-        case .garde(let n): return Paroles.garde(n, reseau: reseau)
-        case .deja: return Paroles.dejaRecue
-        case .refus(let r): return Paroles.refuse(r)
-        case .coupe: return Paroles.camera
+        case .carte(_, let force): force ? Paroles.mefiance : Paroles.ticketCarte
+        case .doute(let l, let choix): Paroles.laquelle(choix.count, l.nature)
+        case .autreMois(let l, let p): Paroles.autreMois(lu: l.mois, voulu: fournisseur(de: p)?.1.jour)
+        case .partiel(let l, _): Paroles.partiel(l)
+        case .refus(let r): Paroles.refuse(r)
+        case .vise, .net, .prend, .lit, .coupe: Paroles.merci
         }
     }
 
-    private var paroleDuViseur: Parole {
-        let nature = natureVisee, floue = prise.refaire > 0, tas = prise.tas, pages = tas.last?.count ?? 0
-        if prise.etape == .lit { return tas.count == 1 && pages > 1 ? Paroles.reunies(pages, nature) : Paroles.viseur(.lit, nature: nature) }
+    // MARK: L'appareil photo
+
+    /// Les deux lignes en haut de l'appareil photo, et la tête du robot.
+    struct EnTete: Hashable {
+        var titre: String
+        var sous: String
+        var visage: Visage
+
+        init(_ titre: String, _ sous: String = "", _ visage: Visage = .yeux()) {
+            self.titre = titre
+            self.sous = sous
+            self.visage = visage
+        }
+    }
+
+    /// Ce qu'il voit, ce qu'il lit, sinon ce qu'il reste à montrer.
+    var enTete: EnTete {
+        typealias T = Textes.Accueil
+        if let mot { return EnTete(mot.texte, "", mot.visage) }
+        if etat == .ouvre { return EnTete(T.ouvre, T.ouvreSous, .page) }
+        let nature = natureVisee
+        if prise.etape == .lit { return EnTete(prise.vus > 1 ? T.jeLesLis(prise.vus) : prise.origine == .fichier ? T.jeLesLis(1) : T.jeLis(nature), T.ouvre, .lire) }
+        if prise.refaire > 0 { return EnTete(T.floue, T.encoreUneFois, .yeux(.bas)) }
         if prise.etape == .net {
-            if prise.vus > 1 { return Paroles.vois(prise.vus, seul: prise.compte) }
-            // Une fois la première prise, il dit plutôt ce qu'il vient de lire.
-            if tas.isEmpty, !floue { return prise.compte ? Paroles.jePrends(nature) : Paroles.viseur(.net, nature: nature) }
+            if prise.vus > 1 { return EnTete(T.jenVois(prise.vus), T.bougezPas, .yeux(.bas)) }
+            if prise.pile.isEmpty { return EnTete(T.jeVois(nature), T.bougezPas, .yeux(.bas)) }
         }
-        if tas.isEmpty, !floue { return Paroles.viseur(.vise, nature: nature) }
-        if let suite = prise.suite, !floue { return Paroles.montrez(page: suite ? pageSuivante : nil) }
-        // Un document se prend page après page, jusqu'à ce qu'il dise « Envoyer ».
-        if floue ? laSuite : (pages > 1 || reste.attend || nature == .document) { return Paroles.pages(reste, prises: pages, lit: enLecture, floue: floue) }
-        return Paroles.rafale(prise.pile.last?.cliches.last?.lecture, nature: nature, floue: floue)
+        if !prise.pile.isEmpty || prise.etape == .prend { return enTeteDeLaPile(nature) }
+        switch prise.but {
+        case .courrier: return EnTete(T.courrier, T.courrierSous, .yeux(.bas))
+        case .stock: return EnTete(T.stock, T.stockSous, .yeux(.bas))
+        case .geste: if let g = gesteVise { return EnTete(g.nom, T.montrezCePapier, .yeux(.bas)) }
+        case .papier: break
+        }
+        if let vise = vises.first, let (f, p) = fournisseur(de: vise) {
+            return EnTete(nomDu(f, p), vises.count > 1 ? T.encore(vises.count) : T.montrezCePapier, .yeux(.bas))
+        }
+        if etat == .panne { return EnTete(T.panne, T.panneSous, .desole) }
+        if !reseau { return EnTete(T.sansReseau, T.partiront(attendent), .desole) }
+        return enTeteDuMois
     }
 
-    private func parole(recu nature: Nature) -> Parole {
-        if let g = gesteVise, !g.suffitDUn, g.aTrouver > 0 { return Paroles.encore(g.aTrouver) }
-        return switch nature {
-        case .ticketCarte: Paroles.pris(collaborateur)
-        case .courrier: Paroles.jeLis
-        default: nature.estFeminin ? Paroles.bonne : Paroles.merci
-        }
+    private func enTeteDeLaPile(_ nature: Nature) -> EnTete {
+        typealias T = Textes.Accueil
+        if enLecture || prise.etape == .prend { return EnTete(T.jeLis(nature), T.suivante, .lire) }
+        guard attendSuite else { return EnTete(T.jeLis(nature), T.suivante, .lire) }
+        if case .page(let n, let sur) = reste { return EnTete(T.page(n, sur: sur), T.laSuite, .yeux(.bas)) }
+        return EnTete(reste == .total && prise.suite == nil ? T.pasDeTotal : T.page(pageSuivante, sur: nil), T.suiteOuFini, .yeux(.bas))
     }
 
-    /// Son paiement est retrouvé. Sinon, le robot dit seulement qu'il s'en occupe.
-    private func aSaPlace(_ p: Papier) -> Bool { p.nature.duMois || p.reglement != nil }
+    private var enTeteDuMois: EnTete {
+        typealias T = Textes.Accueil
+        let n = mois?.reste ?? 0
+        if n > 0 {
+            let du = sansFacture
+            return EnTete(T.ilManque(n), du > .zero ? T.sansFacture(du) : n > 1 ? T.unParUn : T.montrezLe)
+        }
+        let cartes = jeu
+        guard !cartes.isEmpty else { return EnTete(T.merci(prenom), T.plusRien, .content) }
+        var questions = 0, signatures = 0
+        for c in cartes {
+            switch c.quoi {
+            case .question: questions += 1
+            case .lettre: signatures += 1
+            case .papiers, .heures, .annee: break
+            }
+        }
+        return EnTete(T.toutEstLa, T.resteAFaire(questions: questions, signatures: signatures, autres: cartes.count - questions - signatures), .content)
+    }
 
-    /// Ce que le client s'apprête à poser devant l'appareil : « Posez-la », « Posez-le ».
+    /// « Relevé de décembre », « Primeurs Lacroix ».
+    func nomDu(_ f: Fournisseur, _ p: Paiement) -> String {
+        f.nature.duMois ? Textes.Envoi.duMois(f.nature, (p.jour ?? aujourdhui).mois) : f.nom
+    }
+
+    /// Ce que le client s'apprête à poser devant l'appareil : « Je la vois », « Je le vois ».
     var natureVisee: Nature {
         switch prise.but {
         case .papier(let p?): fournisseur(de: p)?.0.nature ?? .facture
@@ -200,46 +210,28 @@ extension Espace {
     var antenne: Tete.Antenne {
         guard porte == .ouverte, etat == .pret else { return .verte }
         if let lampe {
-            guard lampe == .prise else { return .verte }
-            return switch prise.etape {
-            case .vise, .enMain, .carte, .doute, .inconnu, .autreMois, .partiel, .refus, .coupe: .jaune
-            case .lus, .bonne: prise.refaire > 0 ? .jaune : .verte
-            case .net, .prend, .lit, .garde, .deja: .verte
-            }
+            if case .signature(let id) = lampe { return signature(id)?.signeLe == nil ? .jaune : .verte }
+            return .verte
         }
+        if prise.etape.demande || prise.etape == .coupe { return .jaune }
         switch page {
-        case .fournisseur(let id): return fournisseur(id)?.manquants.isEmpty == false ? .jaune : .verte
-        case .dejaLa, .sansVous, .rayon, .votreMois, .facture, .avances, .salarie, .bulletins, .embauche, .lot: return .verte
-        case .etSi: return argent.map { Prevision($0, aujourdhui: aujourdhui, avec: idee).auPlusBas.solde < .zero } == true ? .jaune : .verte
+        case .sansVous, .rayon, .equipe, .salarie, .bulletins, .embauche, .lot: return .verte
         case .annee: return bilan?.fini == false ? .jaune : .verte
         case .geste(let id):
             let etat = geste(id)?.etat
             return etat == .recu || etat == .attend || etat == .lecture ? .verte : .jaune
-        case nil: break
+        case nil: return jeu.isEmpty ? .verte : .jaune
         }
-        guard onglet == .factures, let mois else { return .verte }
-        return mois.reste > 0 || mois.questionOuverte ? .jaune : .verte
     }
 
-    /// La rampe du mois. Elle s'efface quand on parle de l'année ou des documents.
+    /// Ce qu'il a déjà lu de la lettre à signer.
     var rampe: Rampe? {
-        guard porte == .ouverte, etat == .pret else { return nil }
-        // Ce qu'il a déjà lu de la lettre.
-        if case .signature(let id) = lampe { return lettres[id].flatMap { $0.pages > 0 ? Rampe(lues: $0.dejaVues, sur: $0.pages) : nil } }
-        // Ce qui est promis et ce qui est à vous. Une photo prise d'ici ne parle plus du compte.
-        if onglet == .argent, lampe != .prise { return argent.map { Rampe($0, aujourdhui: aujourdhui) } }
-        guard onglet == .factures, let mois else { return nil }
-        switch page {
-        case .annee, .geste: return nil
-        case .sansVous where mois.sansVousBientot > mois.sansVous: return Rampe(promesse: mois, mois: moisProchain)
-        default: break
-        }
-        if lampe == .prise, case .geste = prise.but { return nil }
-        return Rampe(mois, neufs: neufs)
+        guard porte == .ouverte, etat == .pret, case .signature(let id)? = lampe else { return nil }
+        return lettres[id].flatMap { $0.pages > 0 ? Rampe(lues: $0.dejaVues, sur: $0.pages) : nil }
     }
 
     var moisProchain: Int { aujourdhui.mois % 12 + 1 }
 
-    /// Combien de papiers manquent, sur la pastille de la rubrique.
+    /// Combien de papiers manquent.
     var pastille: Int { mois?.reste ?? 0 }
 }

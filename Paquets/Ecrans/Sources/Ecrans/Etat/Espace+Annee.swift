@@ -48,7 +48,7 @@ extension Espace {
 
     private func refermerGeste(_ g: Geste) async {
         await patienter(0.7)
-        if page == .geste(g.id) { withAnimation(mouvement(.glisse)) { _ = chemins[onglet]?.popLast() } }
+        if page == .geste(g.id), let pochette { withAnimation(mouvement(.glisse)) { _ = chemins[pochette]?.popLast() } }
         force = nil
     }
 
@@ -120,8 +120,10 @@ extension Espace {
         let id = prise.id, geste = bilan?.gestes.first { $0.genre == .chiffres }?.id
         let parti = await envoyer(cliches.map { Piece($0) }, geste: geste)
         guard estLa(id) else { return }
-        if parti.recus.isEmpty, parti.attendent == 0, !parti.refus.isEmpty { return conclure(parti) }
-        eteindre()
+        prise.tenues = []
+        garderPile()
+        if parti.recus.isEmpty, parti.attendent == 0, let raison = parti.refus.first { return passer(.refus(raison)) }
+        suivante(vite: true)
         guard let montant = cliches.compactMap(\.lecture.montant).last else { return dire(Paroles.stockManque) }
         stock = montant
         ecrit(.stock)
@@ -133,11 +135,7 @@ extension Espace {
 
     func lireFichier(_ g: Geste, _ cliches: [Cliche]) async {
         let lisibles = cliches.filter { $0.refus == nil }
-        guard !lisibles.isEmpty else {
-            lire(cliches.count)
-            return passer(.refus(cliches.first?.refus ?? .vide))
-        }
-        if lampe == .prise { appareil.fermer() }
+        guard !lisibles.isEmpty else { return passer(.refus(cliches.first?.refus ?? .vide)) }
         lecture = nil
         eclairer(.fichier(g.id))
         let parti = await envoyer(lisibles.map { Piece($0, genre: .annee) }, geste: g.id)
@@ -148,7 +146,7 @@ extension Espace {
                 terminerGeste()
                 return dire(Paroles.garde(parti.attendent, reseau: reseau), pendant: 4.2)
             }
-            eclairer(.prise)
+            eteindre()
             return conclure(parti)
         }
         let lu = lus.dropFirst().reduce(premier, +)
@@ -180,12 +178,11 @@ extension Espace {
         dire(n > 1 ? Paroles.dUnCoup(n) : n == 1 ? Paroles.merci : Paroles.dejaRecue)
     }
 
-    /// On éteint la lampe. Si le geste est réglé, on retrouve la route de l'année.
+    /// Son fichier est lu. Si le geste est réglé, on retrouve la route de l'année.
     func terminerGeste() {
         eteindre()
+        suivante(vite: true)
         proposerRappel()
-        guard case .geste(let id)? = page, let etat = geste(id)?.etat, etat != .demande else { return }
-        withAnimation(mouvement(.glisse)) { _ = chemins[onglet]?.popLast() }
     }
 
     /// Une réponse vient d'arriver, ou son fichier est rangé en entier : on dit de qui.

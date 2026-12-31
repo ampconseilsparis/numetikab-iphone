@@ -2,7 +2,7 @@ import Foundation
 import Noyau
 import SwiftUI
 
-/// Des photos avant d'envoyer : une facture ou dix, d'une page ou de plusieurs.
+/// Les photos qu'il prend : une facture ou dix, d'une page ou de plusieurs. Chaque papier complet part tout seul.
 extension Espace {
     // MARK: La prochaine photo
 
@@ -12,15 +12,15 @@ extension Espace {
     /// Un relevé est seul dans son mois, un document demandé est seul sur sa ligne, un courrier part seul.
     private var peutChanger: Bool {
         if case .papier = prise.but { return natureVisee != .releve && natureVisee != .document }
-        return aPrendreEncore > 1
+        return gesteVise.map { !$0.suffitDUn && $0.aTrouver > 1 } ?? false
     }
 
-    /// « Page 2 » ou « Autre facture », quand les deux sont possibles.
-    var aChoisir: Bool { !prise.pile.isEmpty && prise.ouverte && peutSuivre && peutChanger }
+    /// Il a touché une ligne : c'est ce papier-là qu'on attend, pas plusieurs côte à côte.
+    private var unSeul: Bool { if case .papier(_?) = prise.but { true } else { false } }
 
     /// La prochaine photo est la page suivante du même papier. Le robot le devine, et le client a le dernier mot.
     var laSuite: Bool {
-        guard !prise.pile.isEmpty, peutSuivre else { return false }
+        guard !prise.pile.isEmpty, peutSuivre, !prise.close else { return false }
         return !peutChanger || (prise.suite ?? reste.attend)
     }
 
@@ -32,13 +32,16 @@ extension Espace {
         return (prise.tas.last?.count ?? 0) + 1
     }
 
-    /// Il touche « Page 2 » ou « Autre facture ». Rien n'est pris : il a le temps de tourner la feuille.
-    func annoncer(suite: Bool) {
-        guard aChoisir, prise.etape != .prend else { return }
-        withAnimation(mouvement(.bref)) {
-            prise.suite = suite
-            viser()
-        }
+    /// Un relevé, un contrat : rien ne dit combien de pages il a.
+    private var sansFin: Bool {
+        let lue = prise.pile.last?.cliches.last?.lecture.nature ?? natureVisee
+        return [natureVisee, lue].contains { $0 == .releve || $0 == .document }
+    }
+
+    /// Le dernier papier attend une autre page, ou qu'il dise « C'est tout ».
+    var attendSuite: Bool {
+        guard !prise.pile.isEmpty, !enLecture, !prise.close, peutSuivre else { return false }
+        return prise.suite == true || reste.attend || (sansFin && reste != .complet)
     }
 
     /// La prochaine photo, vue de l'appareil.
@@ -46,40 +49,48 @@ extension Espace {
         let suite = laSuite, papiers = prise.papiers
         return Sujet(
             quoi: quoi, connus: connus, papier: suite ? papiers - 1 : papiers, page: suite ? pageSuivante : 1,
-            coteACote: !suite && papiers > 0 && peutChanger, enLecture: enLecture, essai: essaiPhoto
+            coteACote: !suite && peutChanger && !unSeul, enLecture: enLecture, essai: essaiPhoto
         )
     }
 
     // MARK: Prendre
 
-    /// La photo va sur la pile, et l'appareil est déjà prêt pour la suivante. Il ne s'arrête jamais pour lire.
+    /// La photo est prise, et l'appareil est déjà prêt pour la suivante. Il ne s'arrête jamais pour lire.
     func empiler() async {
         let id = prise.id, pris = sujet, reprise = prise.refaire > 0
         let suite = laSuite, choisie = prise.suite != nil || !peutSuivre || !peutChanger
         prise.sujet = pris
         withAnimation(mouvement(.bref)) { prise.etape = .prend }
+        capte = true
         let instantane = await appareil.enchainer(pris)
-        guard estLa(id) else { return }
+        capte = false
+        guard estLa(id) else { return veiller() }
         guard let instantane else {
             ratees += 1
             dire(Paroles.refuse(.illisible))
-            return viser()
+            return apresDeclic()
         }
         let photo = Prise.Photo(apercu: instantane.apercu, suite: suite, choisie: choisie, reprise: reprise)
         withAnimation(mouvement(.glisse)) {
             prise.pile.append(photo)
             prise.suite = nil
-            declics += 1
-            // Il a pu toucher la croix pendant le déclic : la photo compte quand même.
-            if prise.etape == .prend { viser() }
+            prise.close = false
+            prise.dejaPris = true
         }
+        declics += 1
+        apresDeclic()
         lectures[photo.id] = Task {
             let lus = await instantane.lecture.value
             noter(lus, sur: photo.id)
             lectures[photo.id] = nil
-            if estLa(id) { await direSiTicketCarte() }
+            if estLa(id) { Task { await avancer() } }
             return lus.filter { $0.refus == nil }
         }
+    }
+
+    /// Prêt pour la suivante. Une question a pu se poser pendant le déclic : l'appareil l'attend.
+    private func apresDeclic() {
+        if prise.etape == .prend { withAnimation(mouvement(.glisse)) { viser() } } else { veiller() }
     }
 
     /// La photo est lue. Floue, elle quitte la pile, et on le dit tant qu'il a encore le papier sous la main.
@@ -96,8 +107,12 @@ extension Espace {
                 prise.pile[i].cliches = nets
                 prise.pile[i].apercu = premier
                 // Il est allé plus vite que la lecture : ce qui est écrit dessus range la page à sa place.
-                if !prise.pile[i].choisie, i > 0, let avant = prise.pile[i - 1].cliches.last?.lecture {
-                    prise.pile[i].suite = premier.lecture.suit(avant) || (prise.pile[i].suite && !premier.lecture.autreNumero(que: avant))
+                if !prise.pile[i].choisie {
+                    if i > 0, let avant = prise.pile[i - 1].cliches.last?.lecture {
+                        prise.pile[i].suite = premier.lecture.suit(avant) || (prise.pile[i].suite && !premier.lecture.autreNumero(que: avant))
+                    } else if i == 0 {
+                        rejoindre(premier.lecture)
+                    }
                 }
             } else {
                 retirer(i)
@@ -105,6 +120,12 @@ extension Espace {
             }
         }
         garderPile()
+    }
+
+    /// La page suivante de celui qui vient de partir : les deux n'en font qu'un, et repartent ensemble.
+    private func rejoindre(_ lue: Lecture) {
+        guard let p = partance, let avant = p.photos.last?.cliches.last?.lecture, lue.suit(avant), retenir(p) else { return }
+        rendre(p, suite: true)
     }
 
     /// La même page, une seconde fois : il a appuyé deux fois, ou remis le même papier.
@@ -134,51 +155,50 @@ extension Espace {
         return reste
     }
 
-    /// Le ticket du terminal de carte, tout seul : on le dit tout de suite, pas après « Envoyer ».
-    /// Une attestation « à conserver » lui ressemble : celle qu'on attend n'en est jamais un.
-    private func direSiTicketCarte() async {
-        guard natureVisee != .document, prise.pile.count == 1, prise.pile[0].cliches.first?.lecture.nature == .ticketCarte, prise.etape == .vise || prise.etape == .net else { return }
-        await terminer()
+    // MARK: Un papier complet part
+
+    /// Le premier papier de la pile, une fois toutes ses pages lues : combien de photos. Vide : il en attend une autre.
+    private var complet: Int? {
+        let tas = prise.tas
+        guard let premier = tas.first, premier.allSatisfy({ !$0.cliches.isEmpty }) else { return nil }
+        // Une autre photo suit. Tant qu'elle n'est pas lue, elle en est peut-être la page suivante.
+        if tas.count > 1 { return tas[1][0].cliches.isEmpty && !tas[1][0].choisie ? nil : premier.count }
+        return attendSuite ? nil : premier.count
     }
 
-    // MARK: Terminer
-
-    /// « Envoyer » : tout part d'un coup.
-    func terminer() async {
-        guard !prise.pile.isEmpty, !trie else { return }
+    /// Chaque papier part dès qu'il est complet, l'un après l'autre. Une question arrête tout jusqu'à sa réponse.
+    func avancer() async {
+        guard !trie else { return }
         trie = true
         defer { trie = false }
-        taches[.viseur]?.cancel()
-        appareil.fermer()
-        let id = prise.id, but = prise.but, chez = societe?.id
-        var photos = prise.pile
-        prise.sujet = sujet
-        passer(.lit)
-        // Les dernières se lisent encore.
-        for i in photos.indices {
-            if let lecture = lectures[photos[i].id] { photos[i].cliches = await lecture.value }
+        let id = prise.id
+        while estLa(id), !prise.etape.demande, prise.tenues.isEmpty, let n = complet {
+            let photos = Array(prise.pile.prefix(n))
+            withAnimation(mouvement(.glisse)) {
+                prise.pile.removeFirst(n)
+                prise.tenues = photos
+                if prise.pile.isEmpty {
+                    prise.suite = nil
+                    prise.close = false
+                }
+            }
+            let papiers = await reunir(Self.separer(photos))
+            guard estLa(id) else { return }
+            await recevoir(papiers)
         }
-        // En se lisant, elles ont pu se regrouper.
-        if prise.id == id { photos = prise.pile }
-        let pages = Self.separer(photos)
-        guard !pages.isEmpty else {
-            if estLa(id) { viser() }
-            return
+    }
+
+    /// « C'est tout » : le dernier papier part avec les pages qu'il a.
+    func terminer() {
+        withAnimation(mouvement(.bref)) {
+            prise.close = true
+            prise.suite = nil
         }
-        let papiers = await reunir(pages)
-        if estLa(id) { return await recevoir(papiers) }
-        // Il a refermé avant la fin : tout part quand même, sans rien lui demander. Une autre société est ouverte : ses photos l'attendent chez la sienne.
-        guard societe?.id == chez else { return }
-        switch but {
-        case .geste(let g): _ = await envoyer(papiers.map { Piece($0) }, geste: g)
-        case .courrier: _ = await envoyer(papiers.map { Piece($0, genre: .courrier) })
-        case .papier, .stock: _ = await envoyer(places(papiers, but))
-        }
-        reserve?.lever(id)
+        Task { await avancer() }
     }
 
     /// Les pages de chaque papier, comme il les a prises.
-    private static func separer(_ photos: [Prise.Photo]) -> [[Cliche]] {
+    static func separer(_ photos: [Prise.Photo]) -> [[Cliche]] {
         var papiers: [[Cliche]] = []
         for photo in photos {
             for (i, c) in photo.cliches.enumerated() {
@@ -207,50 +227,51 @@ extension Espace {
 
     // MARK: Rien ne se perd
 
-    /// Il a quelque chose sous la lampe qui n'est pas encore parti.
-    var retient: Bool { lampe == .prise && (enMain != nil || (!prise.pile.isEmpty && (prise.ouverte || prise.etape == .enMain))) }
-
-    /// La croix. Ce qu'il a déjà pris ne se jette pas sans qu'il le dise.
-    func quitter() {
-        guard lampe == .prise, !prise.pile.isEmpty else { return eteindre() }
-        if prise.ouverte { return tenirPile() }
-        let combien = prise.etape == .enMain ? prise.papiers : 0
-        eteindre()
-        if combien > 0 { dire(Paroles.jeLesGarde(combien)) }
+    /// Il commence autre chose : ce qui attendait une page ou une réponse part tel quel, sans rien lui demander.
+    func laisser() {
+        let restees = prise.tenues + prise.pile, but = prise.but, id = prise.id, chez = societe?.id
+        guard !restees.isEmpty, !fige else { return }
+        Task {
+            var photos = restees
+            // Les dernières se lisent encore.
+            for i in photos.indices where photos[i].cliches.isEmpty {
+                if let lecture = lectures[photos[i].id] { photos[i].cliches = await lecture.value }
+            }
+            await confier(reunir(Self.separer(photos)), but, chez: chez)
+            reserve?.lever(id)
+        }
     }
 
-    /// L'appareil s'éteint, les photos restent : les envoyer, en prendre d'autres, ou les effacer.
-    func tenirPile() {
-        taches[.viseur]?.cancel()
-        appareil.fermer()
-        passer(.enMain)
+    /// Ces papiers partent tels quels, chez la société où il les a pris : le cabinet leur trouvera leur place.
+    func confier(_ papiers: [Cliche], _ but: Prise.But, chez: Societe.ID?) async {
+        let lisibles = papiers.filter { $0.refus == nil }
+        guard !lisibles.isEmpty else { return }
+        switch but {
+        case .geste(let g): _ = await envoyer(lisibles.map { Piece($0) }, geste: g, chez: chez)
+        case .courrier: _ = await envoyer(lisibles.map { Piece($0, genre: .courrier) }, chez: chez)
+        case .papier, .stock: _ = await envoyer(ici(chez) ? places(lisibles, but) : lisibles.map { Piece($0) }, chez: chez)
+        }
     }
 
-    func continuerPile() { withAnimation(mouvement(.glisse)) { viser() } }
-
-    /// La dernière seulement : il s'est trompé de page, ou de papier.
-    func effacerDerniere() {
-        guard prise.pile.count > 1 else { return effacerPile() }
+    /// Les pages qui attendaient leur suite : il n'en veut plus.
+    func effacerPile() {
         withAnimation(mouvement(.glisse)) {
-            prise.pile.removeLast()
+            prise.pile = []
             prise.suite = nil
+            prise.close = false
+            prise.refaire = 0
         }
         garderPile()
-    }
-
-    func effacerPile() {
-        reserve?.lever(prise.id)
-        eteindre()
-        prise.pile = []
+        suivante()
         dire(Paroles.efface)
     }
 
-    /// Sur l'iPhone, au cas où l'application se ferme avant « Envoyer ».
-    private func garderPile() {
+    /// Sur l'iPhone, au cas où l'application se ferme avant qu'elles partent.
+    func garderPile() {
         guard let reserve else { return }
         let pile = prise.id
         var gardee = PileGardee(societe: societe?.id, but: prise.but, parJour: prise.parJour)
-        for photo in prise.pile {
+        for photo in prise.tenues + prise.pile {
             for (i, c) in photo.cliches.enumerated() {
                 let nom = "\(photo.id)-\(i)"
                 guard (try? reserve.poser(c.fichier, nom, dans: pile)) != nil else { continue }
@@ -260,15 +281,10 @@ extension Espace {
         if gardee.photos.isEmpty { reserve.lever(pile) } else { try? reserve.noter(gardee, dans: pile) }
     }
 
-    /// Des photos prises, et jamais envoyées. Vrai s'il y en avait : elles sont sous la lampe.
-    @discardableResult func reprendrePile() -> Bool {
-        guard !fige, !trie, lampe != .prise else { return false }
-        // Refermée sans l'envoyer : elle est encore là, même si la dernière photo se lit toujours.
-        if prise.etape == .enMain, !prise.pile.isEmpty {
-            eclairer(.prise)
-            return true
-        }
-        guard let reserve, let (id, gardee) = reserve.piles(PileGardee.self).first(where: { $0.contenu.societe == societe?.id }) else { return false }
+    /// Des photos prises, et jamais parties : l'application s'est fermée avant. Elles reprennent leur chemin.
+    func reprendrePile() {
+        guard !fige, !trie, !prise.retient, prise.ouverte, let reserve else { return }
+        guard let (id, gardee) = reserve.piles(PileGardee.self).first(where: { $0.contenu.societe == societe?.id }) else { return }
         let connus = nomsConnus
         var reprise = Prise(id: id, but: gardee.but, parJour: gardee.parJour)
         reprise.pile = gardee.photos.compactMap { p in
@@ -276,13 +292,12 @@ extension Espace {
             let c = Cliche(fichier: fichier, lecture: p.lignes.isEmpty ? p.lecture : Lecture(lignes: p.lignes, connus: connus), lignes: p.lignes)
             return Prise.Photo(apercu: c, cliches: [c], suite: p.suite, choisie: true)
         }
-        guard !reprise.pile.isEmpty else { return false }
-        reprise.etape = .enMain
+        guard !reprise.pile.isEmpty else { return reserve.lever(id) }
+        poserAppareil()
         prise = reprise
         enMain = nil
-        neufs = 0
-        eclairer(.prise)
-        return true
+        veiller()
+        Task { await avancer() }
     }
 }
 

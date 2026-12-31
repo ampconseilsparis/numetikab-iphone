@@ -4,27 +4,41 @@ import SwiftUI
 
 // Où on peut être dans l'application. Un lieu ne porte que des identifiants : les données restent dans `Espace`.
 
-public enum Onglet: Hashable, Sendable, CaseIterable {
-    case factures, argent, documents, equipe, questions
+/// Ce qui est à l'écran. L'appareil photo est l'accueil : tout y commence, tout y revient.
+enum Vue: Hashable {
+    case photo
+    /// Ce qu'il reste à faire, une carte à la fois.
+    case cartes
+    case pochette(Pochette)
 }
 
-/// Une page ouverte par-dessus une rubrique. Elle glisse depuis la droite, et repart d'un balayage.
+/// Les quatre pochettes du bas. Tout ce que le client donne va dans l'une d'elles.
+public enum Pochette: Hashable, Sendable, CaseIterable {
+    case releves, achats, documents, cabinet
+
+    init(_ nature: Nature) {
+        self = switch nature {
+        case .releve, .ticketZ: .releves
+        case .document: .documents
+        case .courrier: .cabinet
+        case .facture, .ticket, .devis, .ticketCarte: .achats
+        }
+    }
+}
+
+/// Une page ouverte dans une pochette. Elle glisse depuis la droite, et repart d'un balayage.
 enum Page: Hashable {
-    case fournisseur(Fournisseur.ID)
-    case dejaLa
     case sansVous
     case annee
     case geste(Geste.ID)
     case rayon(Rayon.ID)
-    // Argent
-    case etSi, votreMois, facture, avances
-    // Équipe
-    case salarie(Salarie.ID), bulletins, embauche
+    // L'équipe
+    case equipe, salarie(Salarie.ID), bulletins, embauche
     /// Les papiers qu'on lui demande.
     case lot(Lot.ID)
 }
 
-/// Un panneau monté du bas. La rubrique reste dessous, assombrie.
+/// Un panneau monté du bas. L'écran reste dessous, assombri.
 enum Panneau: Hashable {
     case sansPapier(Paiement.ID)
     case autrement(Prise.But)
@@ -33,17 +47,14 @@ enum Panneau: Hashable {
     case fermerAcces
 }
 
-/// Ce qui est sous la lampe du robot : la feuille blanche a glissé, il ne reste que lui et le papier.
+/// Ce qu'il ouvre pour le lire en entier : un papier, un courrier, la lettre de mission.
 enum Lampe: Hashable {
-    case prise
     case papier(Papier.ID)
     case document(DocumentClient.ID)
     /// Le vrai fichier d'un papier, en entier.
     case original(Papier.ID)
     case courrier(Message.ID)
     case fichier(Geste.ID)
-    /// La facture qu'il vient de faire.
-    case facture
     case signature(ASigner.ID)
 }
 
@@ -74,26 +85,25 @@ struct Prise: Hashable {
         /// Le déclic, quand d'autres photos suivent : l'appareil reste ouvert.
         case prend
         case lit
-        /// Des photos sont prises, et pas encore envoyées : il dit ce qu'il en fait.
-        case enMain
-        case lus([Papier.ID])
         /// C'est le ticket du terminal de carte. `force` : l'avertissement est affiché.
         case carte(Lecture, force: Bool)
         /// Plusieurs paiements possibles.
         case doute(Lecture, [Paiement.ID])
-        case inconnu(Lecture)
         /// Le bon papier, mais celui d'un autre mois.
         case autreMois(Lecture, Paiement.ID)
         /// Le bon mois, mais un morceau seulement : le ticket Z d'un soir, un relevé de quinzaine.
         case partiel(Lecture, Paiement.ID)
-        /// La facture d'un geste de l'année.
-        case bonne(Lecture)
-        /// Gardés sur l'iPhone : ils partiront tout seuls.
-        case garde(Int)
-        case deja
         case refus(Envoi.Refus)
         /// L'appareil photo est coupé dans les réglages.
         case coupe
+
+        /// Il ne peut pas ranger ce papier tout seul : il pose une question, et l'appareil attend.
+        var demande: Bool {
+            switch self {
+            case .carte, .doute, .autreMois, .partiel, .refus: true
+            case .vise, .net, .prend, .lit, .coupe: false
+            }
+        }
     }
 
     /// Une photo de la pile.
@@ -114,9 +124,17 @@ struct Prise: Hashable {
     /// Une nouvelle prise remplace la précédente : ce qui arrive pour l'ancienne ne s'affiche plus.
     var id = UUID()
     var but: But
-    /// Toutes les photos, dans l'ordre. Tout part à la fin.
+    /// L'écran d'où il est venu montrer ce papier : il y retourne dès qu'il est pris.
+    var retour: Vue?
+    /// Les photos dont le papier n'est pas encore complet, dans l'ordre. Un papier complet part tout seul.
     var pile: [Photo] = []
-    /// Ce qu'il a touché pour la prochaine photo : « Page 2 », ou « Autre facture ». Vide : le robot le devine.
+    /// Celles du papier qui se range en ce moment, ou qui attend une réponse.
+    var tenues: [Photo] = []
+    /// « C'est tout » : le dernier papier part sans attendre d'autre page.
+    var close = false
+    /// Une photo vient d'être prise : le même papier, encore devant l'appareil, ne se reprend pas.
+    var dejaPris = false
+    /// « Page 2 » : la prochaine photo est la suite du dernier papier. Vide : le robot le devine.
     var suite: Bool?
     /// Il l'a dit : il a un ticket Z par soir, pas un pour le mois.
     var parJour = false
@@ -144,4 +162,9 @@ struct Prise: Hashable {
 
     /// Combien de papiers : deux posés côte à côte font une seule photo.
     var papiers: Int { tas.reduce(0) { $0 + max(1, $1[0].cliches.count) } }
+
+    /// Il a pris quelque chose qui n'est pas encore rangé.
+    var retient: Bool { !pile.isEmpty || !tenues.isEmpty }
+    /// Rien n'est pris, rien ne se lit, aucune question ne se pose : il peut passer à autre chose sans rien perdre.
+    var repose: Bool { !retient && [.vise, .net, .coupe].contains(etape) }
 }

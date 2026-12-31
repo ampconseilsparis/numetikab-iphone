@@ -51,26 +51,39 @@ extension Espace {
         var refus: [Envoi.Refus] = []
     }
 
+    /// Ce qui vient d'être gardé sur l'iPhone, prêt à partir.
+    struct Garde {
+        var envois: [Envoi.ID] = []
+        var deja = 0
+        var refus: [Envoi.Refus] = []
+    }
+
     /// Ils sont tous gardés avant que le premier parte : l'application peut se fermer au milieu.
-    func envoyer(_ pieces: [Piece], geste: Geste.ID? = nil) async -> Parti {
-        var parti = Parti(), nouveaux: [Envoi.ID] = []
+    /// `secondes` : le temps qu'il a pour changer d'avis.
+    func garder(_ pieces: [Piece], geste: Geste.ID? = nil, chez: Societe.ID? = nil, dans secondes: Double = 0) -> Garde {
+        var garde = Garde()
         for p in pieces {
             let c = p.cliche
-            let depot = Depot(fichier: c.fichier, genre: p.genre, lecture: c.lecture, origine: c.origine, societe: societe?.id, paiement: p.paiement, geste: geste)
-            let envoi = Envoi(empreinte: depot.empreinte, nom: c.lecture.fournisseur ?? "", octets: max(1, c.fichier.count), pages: c.pages)
+            let depot = Depot(fichier: c.fichier, genre: p.genre, lecture: c.lecture, origine: c.origine, societe: chez ?? societe?.id, paiement: p.paiement, geste: geste)
+            var envoi = Envoi(empreinte: depot.empreinte, nom: c.lecture.fournisseur ?? "", octets: max(1, c.fichier.count), pages: c.pages)
+            if secondes > 0 { envoi.reprise = .now.addingTimeInterval(secondes) }
             switch file.ajouter(envoi) {
             case .accepte:
                 attente[envoi.id] = depot
                 try? reserve?.garder(envoi, depot)
-                nouveaux.append(envoi.id)
-            case .dejaEnvoye: parti.deja += 1
-            case .refuse(let raison): parti.refus.append(raison)
+                garde.envois.append(envoi.id)
+            case .dejaEnvoye: garde.deja += 1
+            case .refuse(let raison): garde.refus.append(raison)
             }
         }
-        // La pile vient d'y passer : ses photos n'ont plus à attendre.
-        if prise.etape == .lit, !prise.pile.isEmpty { reserve?.lever(prise.id) }
         withAnimation(mouvement(.glisse)) { recalculer() }
-        for id in nouveaux {
+        return garde
+    }
+
+    /// Les fait partir maintenant, l'un après l'autre.
+    func porter(_ ids: [Envoi.ID]) async -> Parti {
+        var parti = Parti()
+        for id in ids {
             do throws(Envoi.Refus) {
                 if let recu = try await partir(id) { parti.recus.append((id: id, recu: recu)) } else { parti.attendent += 1 }
             } catch {
@@ -78,6 +91,14 @@ extension Espace {
             }
         }
         programmer()
+        return parti
+    }
+
+    func envoyer(_ pieces: [Piece], geste: Geste.ID? = nil, chez: Societe.ID? = nil) async -> Parti {
+        let garde = garder(pieces, geste: geste, chez: chez)
+        var parti = await porter(garde.envois)
+        parti.deja = garde.deja
+        parti.refus = garde.refus + parti.refus
         return parti
     }
 
@@ -113,7 +134,7 @@ extension Espace {
         return recu
     }
 
-    private func lacher(_ id: Envoi.ID) {
+    func lacher(_ id: Envoi.ID) {
         attente[id] = nil
         reserve?.oublier(id)
     }
@@ -215,7 +236,7 @@ extension Espace {
     }
 
     /// Le cabinet n'a pas répondu : on y revient, de plus en plus rarement.
-    private func programmer() {
+    func programmer() {
         guard !fige, reseau, connu else { return }
         let reponses: Date? = carnet.isEmpty ? nil : Date.now.addingTimeInterval(30)
         guard let quand = [file.prochaineReprise, reponses].compactMap({ $0 }).min() else { return }
