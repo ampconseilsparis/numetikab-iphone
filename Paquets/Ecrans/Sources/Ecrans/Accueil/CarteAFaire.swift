@@ -56,7 +56,7 @@ struct CarteAFaire: View {
         HStack(spacing: m.etroit ? 9 : 12) {
             Color.clear.frame(width: m.etroit ? 58 : 64)
             VStack(alignment: .leading, spacing: 2) {
-                Text(Typo.afficher(petitTitre(mots))).texte(m.etroit ? 16 : 17.5, .bold, .encre).lineLimit(m.grandTexte ? 2 : 1).minimumScaleFactor(0.85)
+                NomDeCarte(petitTitre(mots), etroit: m.etroit)
                 if !mots.mini.isEmpty { sousLeTitre(Text(Typo.afficher(mots.mini)), m.etroit ? 14 : 15) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -97,7 +97,8 @@ struct CarteAFaire: View {
         VStack(alignment: .leading, spacing: 0) {
             Text(Typo.afficher(mots.titre)).gros(m.etroit || mots.titre.count > 28 ? 25 : 29, .encre).lineLimit(4).minimumScaleFactor(0.6)
                 .accessibilityAddTraits(.isHeader)
-            if !mots.sous.isEmpty { Text(Typo.afficher(mots.sous)).texte(16.5, .regular, .gris).lineLimit(3).minimumScaleFactor(0.7).padding(.top, 5) }
+            // Ce que le cabinet explique prend la place qu'il faut : c'est le dessin qui se réduit.
+            if !mots.sous.isEmpty { Text(Typo.afficher(mots.sous)).texte(16.5, .regular, .gris).lineLimit(6).minimumScaleFactor(0.8).padding(.top, 5) }
             if let montant = mots.montant {
                 Text(montant).gros(m.court ? 40 : 46, .encre).monospacedDigit().lineLimit(1).minimumScaleFactor(0.4).padding(.top, m.court ? 7 : 11)
             }
@@ -163,6 +164,25 @@ extension AFaire {
     /// Chez qui il manque un papier.
     var chez: Fournisseur? { if case .papiers(let f) = quoi { f } else { nil } }
     var estQuestion: Bool { if case .question = quoi { true } else { false } }
+}
+
+/// Le nom en haut d'une petite carte. Il tient sur une ligne, quitte à se serrer un peu. Vraiment long, il en prend deux.
+struct NomDeCarte: View {
+    private let mots: Text
+    private let taille: CGFloat
+
+    init(_ nom: String, etroit: Bool) {
+        mots = Text(Typo.afficher(nom))
+        taille = etroit ? 16 : 17.5
+    }
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            mots.texte(taille, .bold, .encre).lineLimit(1)
+            mots.texte(taille - 2, .bold, .encre).lineLimit(1)
+            mots.texte(taille - 2, .bold, .encre).lineLimit(2).minimumScaleFactor(0.8)
+        }
+    }
 }
 
 /// Le bouton de la petite carte : foncé quand il ouvre, gris quand il dit non.
