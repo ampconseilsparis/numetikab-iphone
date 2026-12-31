@@ -18,7 +18,7 @@ struct RubriqueFactures: View {
                     }
                     if !mois.duMois.isEmpty {
                         Lignes(mois.duMois) { f in
-                            LigneGenre(genre: Genre(f.nature), nom: Textes.Factures.genre(f), sous: Textes.Factures.resume(f, mois: mois.mois)) { espace.ouvrir(.fournisseur(f.id)) }
+                            LigneGenre(genre: Genre(f.nature), nom: Textes.Factures.genre(f), sous: Textes.Factures.sous(f, mois: mois.mois)) { espace.ouvrir(.fournisseur(f.id)) }
                         }
                     }
                     if !mois.achats.isEmpty { CarteAchats(espace: espace, achats: mois.achats, mois: mois.mois) }
@@ -112,7 +112,7 @@ private struct LigneFournisseur: View {
     var body: some View {
         Button(action: ouvrir) {
             HStack(spacing: 13) {
-                NomMontantSous(nom: fournisseur.nom, sous: Textes.Factures.resume(fournisseur, mois: mois)) {
+                NomMontantSous(nom: fournisseur.nom, sous: Textes.Factures.sous(fournisseur, mois: mois)) {
                     if let m = fournisseur.montantManquant { Somme(montant: m) }
                 }
                 Chevron()

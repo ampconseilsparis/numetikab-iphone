@@ -30,6 +30,12 @@ struct ContratTests {
         try allerRetour("contrat-v1/originaux.json", Documents.self)
     }
 
+    /// Le mot du cabinet est facultatif, et ne se perd pas.
+    @Test func leMotDuCabinet() throws {
+        let lu = try Contrat.lire(Fournisseur.self, Data(#"{"id":"a","nom":"Kbis","nature":"document","ou":"","mot":"Il date de 2023.","paiements":[]}"#.utf8))
+        #expect(try lu.mot == "Il date de 2023." && Contrat.lire(Fournisseur.self, Contrat.ecrire(lu)) == lu)
+    }
+
     /// Ce que l'étape 4 ajoute, chez un vrai client.
     @Test func lesVraiesDonneesSeLisent() throws {
         let annee: Manque = try Exemples.lire("contrat-v1/annee.json"), b = try #require(annee.bilan)

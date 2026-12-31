@@ -155,6 +155,8 @@ public struct Fournisseur: Codable, Hashable, Sendable, Identifiable {
     public var nature: Nature
     /// Où trouver le papier, en une phrase.
     public var ou: String
+    /// Ce que le cabinet dit quand il le redemande. Une ligne par paiement, s'il y en a plusieurs.
+    public var mot: String?
     public var paiements: [Paiement]
 }
 

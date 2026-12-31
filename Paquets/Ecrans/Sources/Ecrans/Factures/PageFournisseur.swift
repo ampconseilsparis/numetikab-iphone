@@ -11,6 +11,7 @@ struct PageFournisseur: View {
             let n = f.manquants.count, releve = f.nature == .releve, document = f.nature == .document
             Feuille {
                 EnTetePage(titre: f.nature.duMois ? Textes.Factures.genre(f) : f.nom, genre: Genre(f.nature)) { espace.revenir() }
+                if n > 0, let mot = f.mot { CarteMot(titre: Textes.Factures.ecrit(espace.collaborateur), texte: mot) }
                 if document {
                     DocumentDemande(espace: espace, document: f)
                 } else {

@@ -53,6 +53,31 @@ struct ParolesTests {
         #expect(simple(Textes.Questions.ouTrouver(.document, 12, chez: "Carte grise")) == "Où trouver « Carte grise » ?")
     }
 
+    /// Redemandé, un papier dit d'abord pourquoi : dans la liste, la première phrase prend la place de la date.
+    @Test func leMotDuCabinet() {
+        let simple = { (s: String) in s.replacing("\u{a0}", with: " ") }
+        var f = Fournisseur(id: "a", nom: "Froid Express", nature: .facture, ou: "Sur place.", paiements: [Paiement(id: "1", jour: jour("12/12/2026"), moyen: "par carte")])
+        #expect(simple(Textes.Factures.sous(f, mois: 12)) == "Le 12 décembre, par carte")
+        f.mot = "Il manque la page 2. C’est celle du total."
+        #expect(Textes.Factures.sous(f, mois: 12) == "Il manque la page 2" && Textes.Factures.pourquoi(f, "Claire") == "Il manque la page 2")
+        #expect(simple(Textes.Factures.ecrit("Claire")) == "Claire vous écrit" && simple(Textes.Factures.ecrit("Le cabinet")) == "Le cabinet vous écrit")
+    }
+
+    /// Une société sans responsable nommé : « Le cabinet » se lit bien partout où un prénom se lit.
+    @Test(arguments: [
+        ("Demandé par Le cabinet", "Demandé par le cabinet"), ("Dites-le à Le cabinet.", "Dites-le au cabinet."), ("Un mot de Le cabinet", "Un mot du cabinet"),
+        ("Le cabinet est au courant.", "Le cabinet est au courant."), ("C’est noté. Le cabinet regarde.", "C’est noté. Le cabinet regarde."),
+        ("Voilà Le cabinet", "Voilà le cabinet"), ("Bonjour !\nLe cabinet", "Bonjour !\nLe cabinet"), ("À Le cabinet de voir, dites-le à Le cabinet", "Au cabinet de voir, dites-le au cabinet"),
+    ])
+    func sansResponsable(_ ecrit: String, _ lu: String) {
+        #expect(Typo.afficher(ecrit).replacing("\u{a0}", with: " ") == lu)
+    }
+
+    /// Un nombre reste avec son mot quand il finit la phrase, même devant un point d'interrogation.
+    @Test func leNombreDeLaFin() {
+        #expect(t("Celui reçu le 8 ?") == "Celui reçu le\u{a0}8\u{a0}?" && t("J’en vois 4, c’est tout") == "J’en vois\u{a0}4, c’est tout")
+    }
+
     // MARK: Chaque mois, le relevé et le ticket Z
 
     private func jour(_ texte: String) -> Jour { Jour(lu: texte)! }

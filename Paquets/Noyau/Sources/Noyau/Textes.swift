@@ -9,7 +9,7 @@ import Foundation
 /// et après une majuscule seule : « Bonjour ! À / quelle adresse » se lit mal.
 func t(_ texte: String) -> String {
     var sortie = ""
-    let c = Array(texte)
+    let c = Array(auCabinet(texte))
     for (i, x) in c.enumerated() {
         guard x == " " else { sortie.append(x); continue }
         let apres = i + 1 < c.count ? c[i + 1] : " ", avant = i > 0 ? c[i - 1] : " "
@@ -20,15 +20,36 @@ func t(_ texte: String) -> String {
     return sortie
 }
 
-/// Vrai si un nombre commence ici et finit la phrase : « J'en vois 4, ».
+/// Une société sans responsable nommé est suivie par « Le cabinet » : « Dites-le à Le cabinet » se lit « Dites-le au cabinet ».
+private func auCabinet(_ texte: String) -> String {
+    guard texte.contains(Textes.leCabinet) else { return texte }
+    var suites = texte.components(separatedBy: Textes.leCabinet)[...], sortie = suites.removeFirst()
+    for suite in suites {
+        let mot = sortie.split(separator: " ").last ?? ""
+        if let joint = ["à": "au", "À": "Au", "de": "du", "De": "Du"][mot], sortie.last == " " {
+            sortie.removeLast(mot.count + 1)
+            sortie += joint + " cabinet"
+        } else if let fin = mot.last, !".!?«\n".contains(fin) {
+            sortie += "le cabinet"
+        } else {
+            sortie += Textes.leCabinet      // il commence la phrase
+        }
+        sortie += suite
+    }
+    return sortie
+}
+
+/// Vrai si un nombre commence ici et finit la phrase : « J'en vois 4, », « reçu le 8 ? ».
 private func finit(_ c: [Character], _ debut: Int) -> Bool {
     var fin = debut
     while fin < c.count, c[fin].isNumber || (fin > debut && c[fin] == "," && fin + 1 < c.count && c[fin + 1].isNumber) { fin += 1 }
-    return fin > debut && (fin == c.count || ",.;:!?".contains(c[fin]))
+    guard fin > debut else { return false }
+    return fin == c.count || ",.;:!?".contains(c[fin]) || (c[fin] == " " && fin + 1 < c.count && "?!:;»".contains(c[fin + 1]))
 }
 
 public enum Textes {
     public static let application = "NumetiKab"
+    static let leCabinet = "Le cabinet"
 
     // MARK: Partout
 
@@ -126,11 +147,16 @@ public enum Textes {
             }
         }
         public static func achats(_ n: Int) -> String { Textes.nombre(n, "facture d’achat", "factures d’achat") }
-        /// Sous un document que le cabinet demande : pourquoi, en une phrase. Sinon, qui le demande.
-        public static func pourquoi(_ f: Fournisseur, _ collaborateur: String) -> String {
-            let ligne = f.ou.split(whereSeparator: \.isNewline).first ?? "", phrase = ligne.firstRange(of: ". ").map { ligne[..<$0.lowerBound] } ?? ligne
-            return phrase.isEmpty ? demande(par: collaborateur) : String(phrase.last == "." ? phrase.dropLast() : phrase)
+        /// Sous un document que le cabinet demande : ce qu'il en dit, en une phrase. Sinon, qui le demande.
+        public static func pourquoi(_ f: Fournisseur, _ collaborateur: String) -> String { phrase(f.mot) ?? phrase(f.ou) ?? demande(par: collaborateur) }
+        /// Sous un papier à envoyer : ce que le cabinet en dit quand il le redemande. Sinon, lequel chercher.
+        public static func sous(_ f: Fournisseur, mois: Int) -> String { phrase(f.mot) ?? resume(f, mois: mois) }
+        /// La première phrase, sans son point.
+        private static func phrase(_ texte: String?) -> String? {
+            let ligne = texte?.split(whereSeparator: \.isNewline).first ?? "", debut = ligne.firstRange(of: ". ").map { ligne[..<$0.lowerBound] } ?? ligne
+            return debut.isEmpty ? nil : String(debut.last == "." ? debut.dropLast() : debut)
         }
+        public static func ecrit(_ collaborateur: String) -> String { t("\(collaborateur) vous écrit") }
         public static func demande(par collaborateur: String) -> String { t("Demandé par \(collaborateur)") }
         public static let sansExplication = t("Si vous ne savez pas où le trouver, posez-nous la question.")
         public static func voirAutres(_ n: Int) -> String { t(n > 1 ? "Voir les \(n) autres" : "Voir l’autre") }

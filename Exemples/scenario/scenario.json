@@ -6,7 +6,11 @@
       "ou": "Celle que nous avons s’arrête le 30 janvier 2027. La nouvelle est sur le site de votre assureur, ou dans le mail reçu au renouvellement.",
       "paiements": [ { "id": "assurance-vehicule" } ]
     },
-    { "id": "document-carte-grise", "nom": "Carte grise", "nature": "document", "ou": "", "paiements": [ { "id": "carte-grise" } ] }
+    {
+      "id": "document-carte-grise", "nom": "Carte grise", "nature": "document", "ou": "",
+      "mot": "Il nous manque le verso. Une photo des deux côtés suffit.",
+      "paiements": [ { "id": "carte-grise" } ]
+    }
   ],
   "papiers": [
     {
