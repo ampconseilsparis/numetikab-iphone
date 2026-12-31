@@ -152,7 +152,7 @@ struct VraiClientTests {
         let e = try await ouvrir(m), tous = e.achatsDuMois
         #expect(e.mois?.moisDesPapiers == 11)
         #expect(tous.map(\.id) == ["primeurs-1", "primeurs-2", "froid-1", "four-1", "primeurs-3"])
-        #expect(tous.count { $0.arrive } == 1 && e.manquent(.achats) == 3)
+        #expect(tous.count { $0.etat == .recu(papier: "un") } == 1 && e.manquent(.achats) == 3)
         #expect(e.jeu.first.map { MotsDeCarte($0, e).titre } == Textes.Envoi.duMois(.releve, 11))
     }
 
@@ -161,7 +161,10 @@ struct VraiClientTests {
         var m = try Self.lire("manque.json", Manque.self)
         let froid = try #require(m.mois?.fournisseurs.firstIndex { $0.id == "froid" })
         m.mois?.fournisseurs[froid].mot = "Il manque la page 2. Reprenez les trois."
-        m.mois?.fournisseurs.append(Fournisseur(id: "kbis", nom: "Kbis", nature: .document, ou: "", paiements: [Paiement(id: "kbis")]))
+        var kbis = try #require(m.mois?.fournisseurs.first { $0.id == "caisse" })
+        (kbis.id, kbis.nom, kbis.nature, kbis.ou) = ("kbis", "Kbis", .document, "")
+        (kbis.paiements[0].id, kbis.paiements[0].jour) = ("kbis", nil)
+        m.mois?.fournisseurs.append(kbis)
         let e = try await ouvrir(m), mots = { (id: String) in e.jeu.first { $0.id == "papiers-" + id }.map { MotsDeCarte($0, e) } }
         #expect(mots("froid")?.mini == "Il manque la page 2" && mots("froid")?.sous.hasSuffix("\nIl manque la page 2. Reprenez les trois.") == true)
         #expect(mots("kbis")?.mini == Textes.Factures.demande(par: e.collaborateur) && mots("kbis")?.sous == mots("kbis")?.mini)
@@ -172,7 +175,9 @@ struct VraiClientTests {
         var m = try Self.lire("manque.json", Manque.self)
         for id in ["banque", "caisse"] {
             let f = try #require(m.mois?.fournisseurs.firstIndex { $0.id == id })
-            m.mois?.fournisseurs[f].paiements.insert(Paiement(id: id + "-11", jour: Jour(annee: 2026, mois: 11, jour: 30)), at: 0)
+            var avant = try #require(m.mois?.fournisseurs[f].paiements.first)
+            (avant.id, avant.jour) = (id + "-11", Jour(annee: 2026, mois: 11, jour: 30))
+            m.mois?.fournisseurs[f].paiements.insert(avant, at: 0)
         }
         let e = try await ouvrir(m), mots = { (id: String) in e.jeu.first { $0.id == "papiers-" + id }.map { MotsDeCarte($0, e) } }
         #expect(mots("banque")?.titre == Typo.afficher("2 relevés de banque") && mots("banque")?.mini == "Banque des Lilas, novembre et décembre")

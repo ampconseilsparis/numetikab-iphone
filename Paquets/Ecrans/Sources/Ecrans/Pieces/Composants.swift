@@ -75,6 +75,27 @@ struct DeuxBouts<Gauche: View, Droite: View>: View {
     }
 }
 
+/// Un nom qui tient toujours : sur une ligne, quitte à se serrer un peu. Vraiment long, il en prend deux.
+struct NomQuiTient: View {
+    private let mots: Text
+    private let taille: CGFloat
+    private let graisse: Font.Weight
+
+    init(_ nom: String, _ taille: CGFloat, _ graisse: Font.Weight) {
+        mots = Text(Typo.afficher(nom))
+        self.taille = taille
+        self.graisse = graisse
+    }
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            mots.texte(taille, graisse, .encre).lineLimit(1)
+            mots.texte(taille - 2, graisse, .encre).lineLimit(1)
+            mots.texte(taille - 2, graisse, .encre).lineLimit(2).minimumScaleFactor(0.8)
+        }
+    }
+}
+
 struct NomEtSous: View {
     let nom: String
     let sous: String
