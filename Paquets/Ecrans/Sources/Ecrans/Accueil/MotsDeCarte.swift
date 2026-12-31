@@ -46,12 +46,17 @@ struct MotsDeCarte {
         let n = f.paiements.count, p = f.paiements.first, jour = p?.jour
         let refus = peutDireNon ? T.jeNeLaiPas(n) : T.plusTard
         switch f.nature {
-        case .releve:
-            self.init(titre: Textes.Envoi.duMois(.releve, jour?.mois ?? mois), mini: T.releve(f.nom), sous: f.nom, bouton: T.choisir, oui: T.choisirPdf)
-        case .ticketZ:
-            let sous = T.caisse(f.nom, jour)
-            self.init(titre: Textes.Envoi.duMois(.ticketZ, jour?.mois ?? mois), mini: sous, sous: sous, bouton: refus, non: refus, oui: T.jeLai(n))
-            ouvre = false
+        case .releve, .ticketZ:
+            // Plusieurs mois de retard : « 2 relevés de banque », « Banque des Lilas, novembre et décembre ».
+            let titre = n > 1 ? Textes.Factures.genre(f) : Textes.Envoi.duMois(f.nature, jour?.mois ?? mois)
+            let lesquels = n > 1 ? Textes.Factures.resume(f, mois: mois) : nil
+            if f.nature == .releve {
+                self.init(titre: titre, mini: lesquels ?? T.releve(f.nom), sous: lesquels ?? f.nom, bouton: T.choisir, oui: T.choisirPdf)
+            } else {
+                let sous = lesquels ?? T.caisse(f.nom, jour)
+                self.init(titre: titre, mini: sous, sous: sous, bouton: refus, non: refus, oui: T.jeLai(n))
+                ouvre = false
+            }
         case .document:
             // Ce que le cabinet en dit : une phrase sur la petite carte, tout sur la grande.
             let mini = Textes.Factures.pourquoi(f, collaborateur), sous = f.mot ?? f.ou
