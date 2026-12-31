@@ -499,10 +499,10 @@ struct GestesTests {
         let courrier = try Contrat.lire(Courrier.self, Data(contentsOf: ou)), facture = Lecture(nature: .facture)
         let exemple = AppareilExemple(AppareilExemple.Pile(papiers: [:], ticketCarte: facture, factureRetrouvee: facture, courrier: courrier, stock: .zero), vite: true)
         var avant: [Int] = [], apres: [Int] = []
-        for await n in exemple.voir(e.sujet) { avant.append(n) }
+        for await n in exemple.voir(e.sujet) { avant.append(n.nets) }
         toutRecevoir(e)
         #expect(e.sujet.quoi == .papiers([]))
-        for await n in exemple.voir(e.sujet) { apres.append(n) }
+        for await n in exemple.voir(e.sujet) { apres.append(n.nets) }
         #expect(avant == [0, 1] && apres == [0])
         #expect(e.prise.etape == .vise && e.enTete.titre == T.toutEstLa)
     }
