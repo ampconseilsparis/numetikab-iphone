@@ -1,0 +1,77 @@
+name: Pages
+on:
+  push:
+    branches: [essai-pages]
+permissions:
+  contents: read
+concurrency:
+  group: pages-b
+  cancel-in-progress: true
+jobs:
+  # Les Mac de GitHub sont rares : la première machine libre fait tout.
+  tout:
+    name: ${{ matrix.machine }}
+    runs-on: ${{ matrix.machine }}
+    timeout-minutes: 100
+    strategy:
+      fail-fast: false
+      matrix:
+        machine: [macos-26, macos-15, macos-15-intel, xcode-27]
+    env:
+      APP: build/Build/Products/Debug-iphonesimulator/NumetiKab.app
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Xcode
+        run: |
+          x=$(ls -d /Applications/Xcode_2[67].*.app | grep -vi beta | sort -V | tail -1)
+          echo "DEVELOPER_DIR=$x/Contents/Developer" >> "$GITHUB_ENV"
+          ls -d /Applications/Xcode_2*.app; echo "$x"
+      - name: compiler
+        id: compiler
+        run: |
+          xcodebuild build-for-testing -quiet -project NumetiKab.xcodeproj -scheme NumetiKab \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build ARCHS="$(uname -m)" CODE_SIGN_IDENTITY=- CODE_SIGNING_ALLOWED=YES COMPILER_INDEX_STORE_ENABLE=NO SWIFT_SUPPRESS_WARNINGS=NO
+      - name: verification
+        if: ${{ !cancelled() && steps.compiler.outcome == 'success' }}
+        run: sh outils/sans_verification.sh $APP build
+      - name: ipa
+        if: ${{ !cancelled() && steps.compiler.outcome == 'success' }}
+        run: sh outils/ipa.sh ipa
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() && steps.compiler.outcome == 'success' }}
+        with:
+          name: ipa-${{ matrix.machine }}
+          path: ipa
+          retention-days: 3
+      - name: photos
+        if: ${{ !cancelled() && steps.compiler.outcome == 'success' }}
+        run: sh outils/photographier.sh $APP photos iPhone-17 large
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() && steps.compiler.outcome == 'success' }}
+        with:
+          name: photos-${{ matrix.machine }}
+          path: photos
+          retention-days: 3
+      - name: gestes
+        if: ${{ !cancelled() && steps.compiler.outcome == 'success' }}
+        run: sh outils/essayer.sh
+      - name: partage
+        if: ${{ !cancelled() && steps.compiler.outcome == 'success' }}
+        run: sh outils/partage.sh build/Build/Products partage
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() && steps.compiler.outcome == 'success' }}
+        with:
+          name: partage-${{ matrix.machine }}
+          path: partage
+          retention-days: 3
+      - name: petit
+        if: ${{ !cancelled() && steps.compiler.outcome == 'success' }}
+        run: sh outils/photographier.sh $APP petit iPhone-SE-3rd-generation large
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() && steps.compiler.outcome == 'success' }}
+        with:
+          name: petit-${{ matrix.machine }}
+          path: petit
+          retention-days: 3
