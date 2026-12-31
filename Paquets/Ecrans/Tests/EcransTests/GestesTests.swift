@@ -1249,8 +1249,8 @@ struct GestesTests {
     }
 
     /// Prises dans le désordre, dont une deux fois : le cabinet les reçoit dans l'ordre.
-    @Test func lesPagesSeRangent() async throws {
-        let e = await ouvrir(), pages = [try page(2, e), try page(1, e), try page(3, e), try page(1, e)]
+    @Test func lesPagesSeRangent() {
+        let pages = [page(2), page(1), page(3), page(1)]
         #expect(Assemblage.ranger(pages).map(\.lecture.folio.numero) == [1, 2, 3])
         var muette = pages[0]
         muette.lecture.folio = Folio()
