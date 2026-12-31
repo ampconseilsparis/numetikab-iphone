@@ -1,7 +1,7 @@
 import Noyau
 import SwiftUI
 
-/// Le relevé de la banque et le ticket Z de la caisse : un grand bon par papier du mois. Dessous, ceux des mois d'avant.
+/// Le relevé de la banque et le ticket Z de la caisse : un grand bon par papier du mois. Dessous, ceux qui sont déjà là.
 struct PochetteReleves: View {
     let espace: Espace
 
@@ -16,8 +16,8 @@ struct PochetteReleves: View {
                 }
                 ForEach(dus) { a in Bon(espace: espace, fournisseur: a.fournisseur, paiement: a.paiement) }
                 if !vieux.isEmpty {
-                    TitrePoche(texte: Textes.Accueil.moisDAvant, encre: .white).padding(.top, 8)
-                    MoisDAvant(papiers: vieux, aujourdhui: espace.aujourdhui) { espace.eclairer(.papier($0)) }
+                    TitrePoche(texte: Textes.Accueil.dejaLa, encre: .white).padding(.top, 8)
+                    DejaLa(papiers: vieux, aujourdhui: espace.aujourdhui) { espace.eclairer(.papier($0)) }
                 }
             }
             .padding(.horizontal, 14)
@@ -158,9 +158,9 @@ private struct Bon: View {
     }
 }
 
-// MARK: Les mois d'avant
+// MARK: Ce qui est déjà là
 
-private struct MoisDAvant: View {
+private struct DejaLa: View {
     let papiers: [Papier]
     let aujourdhui: Jour
     let ouvrir: (Papier.ID) -> Void

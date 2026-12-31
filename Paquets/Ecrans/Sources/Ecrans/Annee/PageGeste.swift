@@ -300,11 +300,11 @@ private struct CarteChiffre: View {
                 Text(sous).texte(14.5, .regular, .encreDouce).padding(.top, 2)
                 HStack(spacing: 8) {
                     TextField(nom, text: $texte, prompt: Text(verbatim: ""))
-                        .font(.titre(23)).foregroundStyle(Color.encre)
+                        .texte(24, .bold, .encre)
                         .keyboardType(.decimalPad)
                         .focused(champ, equals: qui)
                         .accessibilityLabel(Textes.Bilan.enEuros(nom))
-                    Text(Textes.euros).font(.titre(20)).foregroundStyle(Color.gris).accessibilityHidden(true)
+                    Text(Textes.euros).texte(20, .semibold, .gris).accessibilityHidden(true)
                 }
                 .padding(.horizontal, 16)
                 .frame(minHeight: 58)

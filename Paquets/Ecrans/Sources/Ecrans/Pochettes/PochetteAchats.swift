@@ -139,12 +139,13 @@ private struct Traits: View {
 
     var body: some View {
         Canvas { dessin, taille in
-            let ecart: CGFloat = achats.count > 60 ? 1 : 2.5, n = CGFloat(achats.count)
-            let large = max(0.5, (taille.width - ecart * (n - 1)) / n)
+            // Un trait reste un trait, même quand il n'y a que quelques paiements.
+            let ecart: CGFloat = achats.count > 60 ? 1 : achats.count > 24 ? 2.5 : 4, n = CGFloat(achats.count)
+            let large = min(14, max(0.5, (taille.width - ecart * (n - 1)) / n))
             for (i, a) in achats.enumerated() {
                 let haut: CGFloat = a.aEnvoyer ? taille.height : 16
                 let trait = CGRect(x: CGFloat(i) * (large + ecart), y: taille.height - haut, width: large, height: haut)
-                dessin.fill(Path(roundedRect: trait, cornerRadius: min(2, large / 2)), with: .color(a.aEnvoyer ? .manque : .white.opacity(a.arrive ? 0.5 : 0.25)))
+                dessin.fill(Path(roundedRect: trait, cornerRadius: min(3, large / 2)), with: .color(a.aEnvoyer ? .manque : .white.opacity(a.arrive ? 0.5 : 0.25)))
             }
         }
         .frame(height: 24)

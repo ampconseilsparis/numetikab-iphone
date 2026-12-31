@@ -12,7 +12,6 @@ final class Arrivee: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = RacinePartage.fond
-        Polices.installer()
         Reserve.reunir()
         let voie = Self.voie()
         let colis = Colis(reserve: .commune, voie: voie) { [weak self] in self?.extensionContext?.completeRequest(returningItems: nil) }

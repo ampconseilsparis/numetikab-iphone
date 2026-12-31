@@ -109,7 +109,7 @@ extension Textes {
         public static func recu(_ nature: Nature) -> String { nature.estFeminin ? "Reçue" : "Reçu" }
         public static func enRoute(_ nature: Nature) -> String { t(nature.estFeminin ? "Elle part" : "Il part") }
         public static let vousNeLavezPas = t("Vous ne l’avez pas")
-        public static let moisDAvant = t("Les mois d’avant")
+        public static let dejaLa = t("Déjà là")
         public static let rienDuMois = t("Le cabinet vous préviendra ici quand il aura besoin d’un relevé.")
         public static func ilEnManque(_ n: Int) -> String { t("Il en manque \(n)") }
         public static func toutesArrivees(_ mois: Int) -> String { t("Toutes vos factures \(Textes.Factures.de(mois)) sont arrivées") }

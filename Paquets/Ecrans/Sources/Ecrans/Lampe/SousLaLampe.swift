@@ -54,9 +54,9 @@ struct TitreLu: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             DeuxBouts {
-                Text(Typo.afficher(nom)).font(.titre(20.5)).foregroundStyle(Color.encre)
+                Text(Typo.afficher(nom)).texte(21, .bold, .encre)
             } droite: {
-                if let montant { Text(montant).font(.titre(20.5)).foregroundStyle(Color.encre).monospacedDigit() }
+                if let montant { Text(montant).texte(21, .bold, .encre).monospacedDigit() }
             }
             if !sous.isEmpty { Text(Typo.afficher(sous)).texte(15, .regular, .encreDouce).contentTransition(.opacity) }
         }
@@ -303,7 +303,7 @@ private struct SceneFichier: View {
         } panneau: {
             if let l = espace.lecture {
                 PanneauBas {
-                    Text(Textes.Bilan.lues(l.cochees)).font(.titre(20.5)).foregroundStyle(Color.encre).monospacedDigit()
+                    Text(Textes.Bilan.lues(l.cochees)).texte(21, .bold, .encre).monospacedDigit()
                         .accessibilityAddTraits(.isHeader)
                     CoteACote(bord: .leading) {
                         legende(.vert, Textes.Bilan.manquaient(nouvelles(l), l.finie ? l.fichier.montant : nil))
