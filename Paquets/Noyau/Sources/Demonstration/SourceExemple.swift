@@ -57,6 +57,7 @@ public actor SourceExemple: Source {
         guard revient else { return }
         revient = false
         for id in m.aTrier.keys { _ = trier(id) }
+        for g in m.etat.bilan?.gestes ?? [] where g.etat == .lecture { m.etat.bilan?.noter(.recu, pour: g.id) }
         for p in m.papiers where p.nature != .document {
             for minutes in [3, 4] { _ = avancer(p.id, minutes) }
         }
@@ -130,7 +131,7 @@ public actor SourceExemple: Source {
             let jour = scenario.maintenant.jour, nom = Textes.Partage.nom(depot.nom)
             m.aTrier[numero] = depot
             recu = .papier(noter(Papier(id: numero, fournisseur: nom, nature: .document, jour: jour, origine: depot.origine, suivi: [Suivi(quand: scenario.maintenant)])))
-        case .annee: recu = .fichier(try Self.lire("fichier", dossier))
+        case .annee: recu = .fichier(try ouvrir(depot))
         case .courrier:
             let courrier: Courrier = try Self.lire("courrier", dossier)
             m.echanges.append(Message(id: envoi, auteur: .client, texte: "", courrier: courrier))
@@ -138,7 +139,25 @@ public actor SourceExemple: Source {
         }
         m.recus[envoi] = recu
         m.etat.recevoir(recu, depot)
+        if case .fichier(let f) = recu, f.lues == 0, let g = depot.geste { ranger(g) }
         return recu
+    }
+
+    /// Un relevé en photo répond pour l'année. Une année de factures se lit en entier. Un autre fichier attend que l'agent l'ouvre.
+    private func ouvrir(_ depot: Depot) throws -> FichierLu {
+        if depot.origine == .photo { return FichierLu(lues: 1) }
+        let g = m.etat.bilan?.gestes.first { $0.id == depot.geste }
+        return g?.genre == .mail ? FichierLu(lues: 0) : try Self.lire("fichier", dossier)
+    }
+
+    /// L'agent a ouvert le fichier : tout ce qu'il contient est rangé.
+    private func ranger(_ geste: Geste.ID) {
+        Task {
+            await attendre(3.4)
+            guard m.etat.bilan?.gestes.first(where: { $0.id == geste })?.etat == .lecture else { return }
+            m.etat.bilan?.noter(.recu, pour: geste)
+            sortie?.yield(.manque(m.etat))
+        }
     }
 
     private var numero: Papier.ID { "envoi-\(m.papiers.count + 1)" }
@@ -151,7 +170,7 @@ public actor SourceExemple: Source {
     /// Le papier tel que le cabinet le range.
     private func lu(_ depot: Depot, _ id: Papier.ID) -> Papier {
         let l = depot.lecture, jour = l.jour ?? scenario.maintenant.jour
-        let ligne = m.etat.mois?.fournisseurs.first { f in f.paiements.contains { $0.id == depot.paiement } }
+        let ligne = m.etat.dus.first { f in f.paiements.contains { $0.id == depot.paiement } }
         if l.nature == .document {
             return Papier(id: id, fournisseur: l.fournisseur ?? Textes.Factures.nom(.document), nature: .document, jour: scenario.maintenant.jour, origine: depot.origine,
                           suivi: [Suivi(quand: scenario.maintenant)], etat: Textes.Envoi.etape(.recue, .document))
@@ -215,7 +234,7 @@ public actor SourceExemple: Source {
     public func chercher(_ paiement: Paiement.ID) async -> Recherche {
         await attendre(1.5)
         let r = scenario.recherches[paiement] ?? Recherche()
-        if r.trouve != nil { m.etat.mois?.noter(.recu(papier: "retrouve-" + paiement), pour: paiement) }
+        if r.trouve != nil { m.etat.noter(.recu(papier: "retrouve-" + paiement), pour: paiement) }
         return r
     }
 

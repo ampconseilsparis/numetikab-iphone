@@ -90,7 +90,21 @@
         "par_mois": [ 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 ],
         "destinataire": "SCI des Lilas",
         "objet": "Loyers 2026 de Pizza Soleil",
-        "corps": "Pouvez-vous m’envoyer le relevé de mes loyers de 2026, de janvier à décembre, avec la TVA ?"
+        "corps": "Pouvez-vous m’envoyer le relevé de mes loyers de 2026, de janvier à décembre, avec la TVA ?",
+        "paiements": [
+          { "id": "loyer-01", "jour": "2026-01-05", "montant": 185000, "moyen": "par virement" },
+          { "id": "loyer-02", "jour": "2026-02-05", "montant": 185000, "moyen": "par virement" },
+          { "id": "loyer-03", "jour": "2026-03-05", "montant": 185000, "moyen": "par virement" },
+          { "id": "loyer-04", "jour": "2026-04-05", "montant": 185000, "moyen": "par virement" },
+          { "id": "loyer-05", "jour": "2026-05-05", "montant": 185000, "moyen": "par virement" },
+          { "id": "loyer-06", "jour": "2026-06-05", "montant": 185000, "moyen": "par virement" },
+          { "id": "loyer-07", "jour": "2026-07-05", "montant": 185000, "moyen": "par virement" },
+          { "id": "loyer-08", "jour": "2026-08-05", "montant": 185000, "moyen": "par virement" },
+          { "id": "loyer-09", "jour": "2026-09-05", "montant": 185000, "moyen": "par virement" },
+          { "id": "loyer-10", "jour": "2026-10-05", "montant": 185000, "moyen": "par virement" },
+          { "id": "loyer-11", "jour": "2026-11-05", "montant": 185000, "moyen": "par virement" },
+          { "id": "loyer-12", "jour": "2026-12-05", "montant": 185000, "moyen": "par virement" }
+        ]
       },
       {
         "id": "halles",
@@ -107,6 +121,36 @@
           "Ouvrez votre espace client Halles Moreau, rubrique Factures.",
           "Prenez toute l’année 2026 dans un seul fichier.",
           "Touchez Partager, puis NumetiKab."
+        ],
+        "paiements": [
+          { "id": "halles-01", "jour": "2026-01-06", "montant": 58099, "moyen": "par prélèvement" },
+          { "id": "halles-02", "jour": "2026-01-13", "montant": 44642, "moyen": "par prélèvement" },
+          { "id": "halles-03", "jour": "2026-01-27", "montant": 49443, "moyen": "par prélèvement" },
+          { "id": "halles-04", "jour": "2026-02-03", "montant": 44568, "moyen": "par prélèvement" },
+          { "id": "halles-05", "jour": "2026-02-10", "montant": 44803, "moyen": "par prélèvement" },
+          { "id": "halles-06", "jour": "2026-02-24", "montant": 47109, "moyen": "par prélèvement" },
+          { "id": "halles-07", "jour": "2026-03-03", "montant": 67819, "moyen": "par prélèvement" },
+          { "id": "halles-08", "jour": "2026-03-17", "montant": 71531, "moyen": "par prélèvement" },
+          { "id": "halles-09", "jour": "2026-04-07", "montant": 61514, "moyen": "par prélèvement" },
+          { "id": "halles-10", "jour": "2026-04-14", "montant": 49116, "moyen": "par prélèvement" },
+          { "id": "halles-11", "jour": "2026-04-28", "montant": 36598, "moyen": "par prélèvement" },
+          { "id": "halles-12", "jour": "2026-05-05", "montant": 35875, "moyen": "par prélèvement" },
+          { "id": "halles-13", "jour": "2026-05-12", "montant": 53513, "moyen": "par prélèvement" },
+          { "id": "halles-14", "jour": "2026-05-26", "montant": 37198, "moyen": "par prélèvement" },
+          { "id": "halles-15", "jour": "2026-06-02", "montant": 36199, "moyen": "par prélèvement" },
+          { "id": "halles-16", "jour": "2026-06-16", "montant": 49389, "moyen": "par prélèvement" },
+          { "id": "halles-17", "jour": "2026-07-07", "montant": 64914, "moyen": "par prélèvement" },
+          { "id": "halles-18", "jour": "2026-07-14", "montant": 65499, "moyen": "par prélèvement" },
+          { "id": "halles-19", "jour": "2026-07-28", "montant": 39745, "moyen": "par prélèvement" },
+          { "id": "halles-20", "jour": "2026-08-11", "montant": 58102, "moyen": "par prélèvement" },
+          { "id": "halles-21", "jour": "2026-09-01", "montant": 59196, "moyen": "par prélèvement" },
+          { "id": "halles-22", "jour": "2026-09-08", "montant": 57115, "moyen": "par prélèvement" },
+          { "id": "halles-23", "jour": "2026-09-22", "montant": 53822, "moyen": "par prélèvement" },
+          { "id": "halles-24", "jour": "2026-10-06", "montant": 40538, "moyen": "par prélèvement" },
+          { "id": "halles-25", "jour": "2026-10-13", "montant": 32578, "moyen": "par prélèvement" },
+          { "id": "halles-26", "jour": "2026-10-27", "montant": 61266, "moyen": "par prélèvement" },
+          { "id": "halles-27", "jour": "2026-11-03", "montant": 52552, "moyen": "par prélèvement" },
+          { "id": "halles-28", "jour": "2026-11-17", "montant": 50857, "moyen": "par prélèvement" }
         ]
       },
       {
@@ -119,7 +163,26 @@
         "par_mois": [ 2, 1, 2, 2, 1, 2, 1, 2, 1, 1, 2, 0 ],
         "destinataire": "Primeurs Lacroix",
         "objet": "Factures 2026 de Pizza Soleil",
-        "corps": "Pouvez-vous m’envoyer le double de mes factures de 2026 ? Il m’en manque 17, de janvier à novembre."
+        "corps": "Pouvez-vous m’envoyer le double de mes factures de 2026 ? Il m’en manque 17, de janvier à novembre.",
+        "paiements": [
+          { "id": "lacroix-01", "jour": "2026-01-02", "montant": 29582, "moyen": "par carte" },
+          { "id": "lacroix-02", "jour": "2026-01-16", "montant": 20829, "moyen": "par carte" },
+          { "id": "lacroix-03", "jour": "2026-02-13", "montant": 36002, "moyen": "par carte" },
+          { "id": "lacroix-04", "jour": "2026-03-06", "montant": 37474, "moyen": "par carte" },
+          { "id": "lacroix-05", "jour": "2026-03-20", "montant": 38076, "moyen": "par carte" },
+          { "id": "lacroix-06", "jour": "2026-04-03", "montant": 26302, "moyen": "par carte" },
+          { "id": "lacroix-07", "jour": "2026-04-17", "montant": 36443, "moyen": "par carte" },
+          { "id": "lacroix-08", "jour": "2026-05-08", "montant": 32541, "moyen": "par carte" },
+          { "id": "lacroix-09", "jour": "2026-06-05", "montant": 19712, "moyen": "par carte" },
+          { "id": "lacroix-10", "jour": "2026-06-19", "montant": 18500, "moyen": "par carte" },
+          { "id": "lacroix-11", "jour": "2026-07-10", "montant": 37850, "moyen": "par carte" },
+          { "id": "lacroix-12", "jour": "2026-08-07", "montant": 33060, "moyen": "par carte" },
+          { "id": "lacroix-13", "jour": "2026-08-21", "montant": 19020, "moyen": "par carte" },
+          { "id": "lacroix-14", "jour": "2026-09-11", "montant": 20799, "moyen": "par carte" },
+          { "id": "lacroix-15", "jour": "2026-10-09", "montant": 38280, "moyen": "par carte" },
+          { "id": "lacroix-16", "jour": "2026-11-06", "montant": 19521, "moyen": "par carte" },
+          { "id": "lacroix-17", "jour": "2026-11-20", "montant": 29009, "moyen": "par carte" }
+        ]
       },
       {
         "id": "froid",
@@ -132,7 +195,10 @@
         "jour": "2026-07-08",
         "destinataire": "Froid Express",
         "objet": "Facture du 8 juillet 2026",
-        "corps": "Pouvez-vous m’envoyer un double de la facture du 8 juillet 2026, d’un montant de 1 240 € ?"
+        "corps": "Pouvez-vous m’envoyer un double de la facture du 8 juillet 2026, d’un montant de 1 240 € ?",
+        "paiements": [
+          { "id": "froid-an-01", "jour": "2026-07-08", "montant": 124000, "moyen": "par carte" }
+        ]
       },
       {
         "id": "lave",
@@ -145,7 +211,21 @@
         "par_mois": [ 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 ],
         "destinataire": "Loc Cuisine Pro",
         "objet": "Échéancier 2026 du lave-vaisselle",
-        "corps": "Pouvez-vous m’envoyer l’échéancier 2026 de mon contrat de location, avec la TVA de chaque mois ?"
+        "corps": "Pouvez-vous m’envoyer l’échéancier 2026 de mon contrat de location, avec la TVA de chaque mois ?",
+        "paiements": [
+          { "id": "lave-01", "jour": "2026-01-10", "montant": 8900, "moyen": "par prélèvement" },
+          { "id": "lave-02", "jour": "2026-02-10", "montant": 8900, "moyen": "par prélèvement" },
+          { "id": "lave-03", "jour": "2026-03-10", "montant": 8900, "moyen": "par prélèvement" },
+          { "id": "lave-04", "jour": "2026-04-10", "montant": 8900, "moyen": "par prélèvement" },
+          { "id": "lave-05", "jour": "2026-05-10", "montant": 8900, "moyen": "par prélèvement" },
+          { "id": "lave-06", "jour": "2026-06-10", "montant": 8900, "moyen": "par prélèvement" },
+          { "id": "lave-07", "jour": "2026-07-10", "montant": 8900, "moyen": "par prélèvement" },
+          { "id": "lave-08", "jour": "2026-08-10", "montant": 8900, "moyen": "par prélèvement" },
+          { "id": "lave-09", "jour": "2026-09-10", "montant": 8900, "moyen": "par prélèvement" },
+          { "id": "lave-10", "jour": "2026-10-10", "montant": 8900, "moyen": "par prélèvement" },
+          { "id": "lave-11", "jour": "2026-11-10", "montant": 8900, "moyen": "par prélèvement" },
+          { "id": "lave-12", "jour": "2026-12-10", "montant": 8900, "moyen": "par prélèvement" }
+        ]
       },
       {
         "id": "stock",

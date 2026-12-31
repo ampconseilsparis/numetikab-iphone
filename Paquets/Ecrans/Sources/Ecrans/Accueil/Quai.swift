@@ -53,7 +53,9 @@ extension Espace {
         switch p {
         case .documents, .cabinet: return [manquent > 0 ? .rose : .plein, .plein]
         case .releves, .achats:
-            let tous = (mois?.fournisseurs ?? []).filter { p == .releves ? $0.nature.duMois : $0.nature.estAchat }.reduce(0) { $0 + $1.paiements.count }
+            let duMois = (mois?.fournisseurs ?? []).filter { p == .releves ? $0.nature.duMois : $0.nature.estAchat }.reduce(0) { $0 + $1.paiements.count }
+            // Achats compte aussi le reste de l'année.
+            let tous = p == .releves ? duMois : (bilan?.gestes ?? []).filter { $0.genre != .chiffres }.reduce(duMois) { $0 + ($1.paiements?.count ?? $1.nombre) }
             guard tous > 0 else { return [.plein, .plein, .plein] }
             let vides = min(3, Int((Double(manquent) / Double(tous) * 3).rounded(.up)))
             return Array(repeating: .plein, count: 3 - vides) + Array(repeating: .vide, count: vides)

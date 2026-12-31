@@ -7,12 +7,13 @@ import Noyau
 struct SourceExempleTests {
     private static let dossier = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../../../../Exemples").standardizedFileURL
 
-    @Test func toutLeMoisSeRegle() async throws {
+    /// Le mois, puis le reste de l'année : tout ce que le cabinet attend.
+    @Test func toutSeRegle() async throws {
         let source = try SourceExemple(dossier: Self.dossier, lenteur: 0), scenario = try Scenario(dossier: Self.dossier)
         var manque = await source.manque()
         for p in scenario.papiers {
             // Chaque papier inventé retrouve son paiement tout seul.
-            #expect(Rapprochement.chercher(p.lecture, dans: manque.mois?.fournisseurs ?? []) == .sur(p.paiement))
+            #expect(Rapprochement.chercher(p.lecture, dans: manque.dus) == .sur(p.paiement), "\(p.paiement)")
             let depot = Depot(lecture: p.lecture, paiement: p.paiement), recu = try await source.deposer(p.paiement, depot)
             let papier = try #require(recu.papier)
             #expect(papier.etape == .rangee)
@@ -28,6 +29,8 @@ struct SourceExempleTests {
             #expect(dernier?.etape == .rapprochee)
         }
         #expect(manque.mois?.reste == 0 && manque.mois?.recus == 36)
+        // De l'année, il ne reste que le stock et la caisse.
+        #expect(manque.dus.allSatisfy(\.manquants.isEmpty) && manque.bilan?.aFaire.map(\.id) == ["stock"])
         let papiers = try await source.papiers()
         #expect(papiers.count { $0.etape == .rapprochee && $0.id.hasPrefix("envoi-") } == scenario.papiers.count)
     }
@@ -65,10 +68,23 @@ struct SourceExempleTests {
         let apres = try await source.conversation()
         #expect(apres.messages.count == avant.messages.count + 3 && !apres.idees.contains(question))
         #expect(apres.messages.last?.id == "c" && apres.messages.last?.courrier != nil)
-        let lu = try await source.deposer("f", Depot(genre: .annee, lecture: Lecture(nature: .facture), geste: "halles"))
+        let lu = try await source.deposer("f", Depot(genre: .annee, lecture: Lecture(nature: .facture), origine: .fichier, geste: "halles"))
         #expect(lu.fichier?.nouvelles == 28)
         let fini = await source.manque()
         #expect(fini.bilan?.gestes.first { $0.id == "halles" }?.etat == .recu)
+    }
+
+    /// Un relevé en photo répond pour toute l'année. En fichier, il attend que l'agent l'ouvre.
+    @Test(arguments: [(Papier.Origine.photo, 1), (.fichier, 0)]) func unSeulPapierPourLAnnee(_ origine: Papier.Origine, _ lues: Int) async throws {
+        let source = try SourceExemple(dossier: Self.dossier, lenteur: 0)
+        let lu = try await source.deposer("r", Depot(genre: .annee, lecture: Lecture(nature: .facture), origine: origine, geste: "loyer"))
+        #expect(lu.fichier?.lues == lues)
+        var loyer = await source.manque().bilan?.gestes.first { $0.id == "loyer" }
+        while loyer?.etat != .recu, !Task.isCancelled {
+            await Task.yield()
+            loyer = await source.manque().bilan?.gestes.first { $0.id == "loyer" }
+        }
+        #expect(loyer?.paiements?.allSatisfy(\.estRecu) == true)
     }
 
     /// L'application se ferme juste après deux envois, puis se rouvre : le cabinet a continué, et il ne redemande rien.
