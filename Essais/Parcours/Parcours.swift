@@ -56,9 +56,9 @@ nonisolated final class Parcours: Essai {
         // Une ligne jaune. Celle-là, il l'a déjà envoyée par mail : le robot la retrouve.
         toucher(T.achats)
         attendre(1.8)
-        toucher("du four")
+        toucher("du four", dansLaPage: true)
         attendre(1.8)
-        toucher(Textes.Factures.pasLa)
+        toucher(Textes.Factures.pasLa, dansLaPage: true)
         attendre(1.8)
         toucher(Textes.SansPapier.bouton(.dejaEnvoyee, .facture, collaborateur: "Claire"))
         attendre(3.4)
