@@ -31,6 +31,8 @@ enum Page: Hashable {
     case sansVous
     case annee
     case geste(Geste.ID)
+    /// Tout ce qui manque chez un fournisseur : le mois demandé, et le reste de l'année.
+    case fournisseur(String)
     case rayon(Rayon.ID)
     // L'équipe
     case equipe, salarie(Salarie.ID), bulletins, embauche
@@ -126,6 +128,8 @@ struct Prise: Hashable {
     /// Une nouvelle prise remplace la précédente : ce qui arrive pour l'ancienne ne s'affiche plus.
     var id = UUID()
     var but: But
+    /// Tout un fournisseur : l'appareil reste ouvert tant qu'il lui en manque.
+    var chez: String?
     /// L'écran d'où il est venu montrer ce papier : il y retourne dès qu'il est pris.
     var retour: Vue?
     /// Les photos dont le papier n'est pas encore complet, dans l'ordre. Un papier complet part tout seul.
@@ -145,6 +149,10 @@ struct Prise: Hashable {
     var vus = 0
     /// Le papier ne bouge plus : l'anneau se remplit, et la photo va partir toute seule.
     var compte = false
+    /// Ce n'est pas celui qu'il vient de prendre.
+    var nouveau = false
+    /// Il sait ce que c'est. Rien : il n'a pas encore lu.
+    var reconnus: Bool?
     /// Ce qui a été pris. Vide tant qu'il vise.
     var sujet: Sujet?
     /// Combien sont à refaire : floues, ou refusées.
@@ -153,6 +161,7 @@ struct Prise: Hashable {
     var origine = Papier.Origine.photo
     /// Ce qu'il montrait avant d'ouvrir la liste de ses fichiers : s'il la referme, il y revient.
     var avant: But?
+    var chezAvant: String?
 
     /// L'appareil est ouvert, il attend le déclencheur.
     var ouverte: Bool { [.vise, .net, .prend].contains(etape) }

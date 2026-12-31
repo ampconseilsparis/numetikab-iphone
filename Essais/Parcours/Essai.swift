@@ -31,12 +31,14 @@ nonisolated class Essai: XCTestCase {
         XCTAssert(e.waitForNonExistence(timeout: 8), mots + "\n" + application.debugDescription, file: file, line: line)
     }
 
-    /// Touche le premier bouton dont le nom contient ces mots.
-    @MainActor func toucher(_ mots: String, file: StaticString = #filePath, line: UInt = #line) {
-        let bouton = application.buttons.matching(NSPredicate(format: "label CONTAINS %@", mots)).firstMatch
+    /// Touche le premier bouton dont le nom contient ces mots. Dans une page ouverte, seulement parmi ceux de sa liste :
+    /// les essais d'iOS 27 voient aussi la petite carte, cachée dessous, qui porte les mêmes mots.
+    @MainActor func toucher(_ mots: String, dansLaPage: Bool = false, file: StaticString = #filePath, line: UInt = #line) {
+        let boutons = dansLaPage ? application.scrollViews.buttons : application.buttons
+        let bouton = boutons.matching(NSPredicate(format: "label CONTAINS %@", mots)).firstMatch
         XCTAssert(bouton.waitForExistence(timeout: 12), mots + "\n" + application.debugDescription, file: file, line: line)
         // Une page garde dessous le même bouton : c'est celui du dessus qui se touche.
-        let tous = application.buttons.matching(NSPredicate(format: "label CONTAINS %@", mots)).allElementsBoundByIndex
+        let tous = boutons.matching(NSPredicate(format: "label CONTAINS %@", mots)).allElementsBoundByIndex
         (tous.first(where: \.isHittable) ?? bouton).tap()
     }
 

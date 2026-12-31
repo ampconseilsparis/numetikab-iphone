@@ -13,7 +13,7 @@ struct EcranAccueil: View {
 
     var body: some View {
         GeometryReader { g in
-            let m = Mesures(g, grandTexte: taille.isAccessibilitySize)
+            let m = Mesures(g, taille)
             etages(m)
                 .frame(width: m.ecran.width, height: m.ecran.height)
                 .ignoresSafeArea()

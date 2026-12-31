@@ -19,7 +19,25 @@
           "Prenez de juillet 2025 à juin 2026 dans un seul fichier.",
           "Touchez Partager, puis NumetiKab."
         ],
-        "etat": "lecture"
+        "etat": "lecture",
+        "paiements": [
+          { "id": "halles-01", "jour": "2025-07-01", "montant": 64891, "moyen": "par prélèvement" },
+          { "id": "halles-02", "jour": "2025-07-15", "montant": 40322, "moyen": "par prélèvement" },
+          { "id": "halles-03", "jour": "2025-08-05", "montant": 59560, "moyen": "par prélèvement" },
+          { "id": "halles-04", "jour": "2025-08-19", "montant": 36527, "moyen": "par prélèvement" },
+          { "id": "halles-05", "jour": "2025-09-09", "montant": 52465, "moyen": "par prélèvement" },
+          { "id": "halles-06", "jour": "2025-10-07", "montant": 39219, "moyen": "par prélèvement" },
+          { "id": "halles-07", "jour": "2025-10-21", "montant": 31889, "moyen": "par prélèvement" },
+          { "id": "halles-08", "jour": "2025-11-04", "montant": 58303, "moyen": "par prélèvement" },
+          { "id": "halles-09", "jour": "2025-11-18", "montant": 54773, "moyen": "par prélèvement" },
+          { "id": "halles-10", "jour": "2025-12-09", "montant": 74587, "moyen": "par prélèvement" },
+          { "id": "halles-11", "jour": "2026-01-06", "montant": 52071, "moyen": "par prélèvement" },
+          { "id": "halles-12", "jour": "2026-01-20", "montant": 59826, "moyen": "par prélèvement" },
+          { "id": "halles-13", "jour": "2026-02-10", "montant": 41153, "moyen": "par prélèvement" },
+          { "id": "halles-14", "jour": "2026-03-10", "montant": 65368, "moyen": "par prélèvement" },
+          { "id": "halles-15", "jour": "2026-04-14", "montant": 31694, "moyen": "par prélèvement" },
+          { "id": "halles-16", "jour": "2026-05-12", "montant": 50852, "moyen": "par prélèvement" }
+        ]
       },
       {
         "id": "2026-primeurs-lacroix",
@@ -34,7 +52,12 @@
         "objet": "Factures de Pizza Soleil, de juillet 2025 à juin 2026",
         "corps": "Pouvez-vous m’envoyer le double de ces factures ?\n\n4 juillet 2025, 310,00 €\n3 octobre 2025, 295,00 €\n6 février 2026, 325,00 €",
         "etat": "demande",
-        "demande_le": "2027-01-11T09:30"
+        "demande_le": "2027-01-11T09:30",
+        "paiements": [
+          { "id": "lacroix-01", "jour": "2025-07-04", "montant": 31000, "moyen": "par carte" },
+          { "id": "lacroix-02", "jour": "2025-10-03", "montant": 29500, "moyen": "par carte" },
+          { "id": "lacroix-03", "jour": "2026-02-06", "montant": 32500, "moyen": "par carte" }
+        ]
       },
       {
         "id": "2026-froid-express",
@@ -46,7 +69,10 @@
         "par_mois": [ 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 ],
         "jour": "2025-08-08",
         "objet": "Facture du 8 août 2025",
-        "corps": "Pouvez-vous m’envoyer un double de la facture du 8 août 2025, d’un montant de 1 240 € ?"
+        "corps": "Pouvez-vous m’envoyer un double de la facture du 8 août 2025, d’un montant de 1 240 € ?",
+        "paiements": [
+          { "id": "froid-01", "jour": "2025-08-08", "montant": 124000, "moyen": "par carte" }
+        ]
       },
       {
         "id": "2026-chiffres",

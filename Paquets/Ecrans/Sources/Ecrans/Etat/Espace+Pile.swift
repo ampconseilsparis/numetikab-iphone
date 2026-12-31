@@ -134,6 +134,7 @@ extension Espace {
             }
         }
         garderPile()
+        juger()
     }
 
     /// La page suivante de celui qui vient de partir : les deux n'en font qu'un, et repartent ensemble.
@@ -144,8 +145,13 @@ extension Espace {
 
     /// Un livre, une lettre posée sur la table : l'appareil l'a pris tout seul, et rien ne dit que c'est un achat. S'il appuie, il part.
     private func passant(_ photo: Prise.Photo, _ lue: Lecture) -> Bool {
-        guard photo.seule, !photo.suite, case .papier = prise.but, documentVise(prise.but) == nil else { return false }
-        return !lue.reconnue
+        photo.seule && !photo.suite && deComptes && !lue.reconnue
+    }
+
+    /// Ce qu'on attend de lui porte un montant, ou dit ce que c'est. Un document demandé, un courrier, non.
+    var deComptes: Bool {
+        guard case .papier = prise.but else { return false }
+        return documentVise(prise.but) == nil
     }
 
     /// La même page, une seconde fois : il a appuyé deux fois, ou le papier est resté sur la table.
@@ -183,7 +189,7 @@ extension Espace {
         // Un Kbis n'a pas de total. S'il annonce ses pages, on les attend quand même.
         if document, reste == .total { return .rien }
         // Il manque seulement le mot « Total » : si son paiement se trouve quand même, on ne demande rien.
-        if reste == .total, case .sur = Rapprochement.chercher(derniere, dans: mois?.fournisseurs ?? []) { return .rien }
+        if reste == .total, case .sur = Rapprochement.chercher(derniere, dans: dus) { return .rien }
         return reste
     }
 
@@ -214,6 +220,7 @@ extension Espace {
                     prise.close = false
                 }
             }
+            juger()
             let papiers = await reunir(Self.separer(photos))
             guard estLa(id) else { return }
             await recevoir(papiers)
@@ -226,6 +233,7 @@ extension Espace {
             prise.close = true
             prise.suite = nil
         }
+        juger()
         Task { await avancer() }
     }
 
@@ -261,7 +269,7 @@ extension Espace {
 
     /// Il commence autre chose : ce qui attendait une page ou une réponse part tel quel, sans rien lui demander.
     func laisser() {
-        let restees = prise.tenues + prise.pile, but = prise.but, id = prise.id, chez = societe?.id
+        let restees = prise.tenues + prise.pile, but = prise.but, clef = clefVisee, id = prise.id, chez = societe?.id
         guard !restees.isEmpty, !fige else { return }
         // Les dernières se lisent encore.
         let enCours = restees.map { lectures[$0.id] }
@@ -270,19 +278,19 @@ extension Espace {
             for i in photos.indices where photos[i].cliches.isEmpty {
                 if let lecture = enCours[i] { photos[i].cliches = await lecture.value }
             }
-            await confier(reunir(Self.separer(photos)), but, chez: chez)
+            await confier(reunir(Self.separer(photos)), but, de: clef, chez: chez)
             reserve?.lever(id)
         }
     }
 
-    /// Ces papiers partent tels quels, chez la société où il les a pris : le cabinet leur trouvera leur place.
-    func confier(_ papiers: [Cliche], _ but: Prise.But, chez: Societe.ID?) async {
+    /// Ces papiers partent tels quels, chez la société où il les a pris : le cabinet leur trouvera leur place. `clef` : le fournisseur dont il les montrait.
+    func confier(_ papiers: [Cliche], _ but: Prise.But, de clef: String? = nil, chez: Societe.ID?) async {
         let lisibles = papiers.filter { $0.refus == nil }
         guard !lisibles.isEmpty else { return }
         switch but {
         case .geste(let g): _ = await envoyer(lisibles.map { Piece($0) }, geste: g, chez: chez)
         case .courrier: _ = await envoyer(lisibles.map { Piece($0, genre: .courrier) }, chez: chez)
-        case .papier, .stock: _ = await envoyer(ici(chez) ? places(lisibles, but) : lisibles.map { Piece($0) }, chez: chez)
+        case .papier, .stock: _ = await envoyer(ici(chez) ? places(lisibles, but, chez: clef) : lisibles.map { Piece($0) }, chez: chez)
         }
     }
 

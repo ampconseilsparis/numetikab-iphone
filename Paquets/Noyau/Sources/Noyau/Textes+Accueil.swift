@@ -6,6 +6,8 @@ extension Textes {
         public static let fichier = "Fichier"
         public static func ilManque(_ n: Int) -> String { t(n > 1 ? "Il manque \(n) papiers" : "Il manque un papier") }
         public static func sansFacture(_ m: Montant) -> String { t("\(m.rond) payés sans facture") }
+        /// Le nombre d'au-dessus ne parle que de ce mois-là.
+        public static func pour(_ mois: Int) -> String { t("Pour \(Jour.nom(duMois: mois))") }
         public static let unParUn = t("Montrez-les-moi un par un")
         public static let montrezLe = t("Montrez-le-moi")
         public static let montrezCePapier = t("Montrez-moi ce papier")
@@ -13,6 +15,8 @@ extension Textes {
         public static func jeVois(_ nature: Nature) -> String { t(nature.estFeminin ? "Je la vois" : "Je le vois") }
         public static func jenVois(_ n: Int) -> String { t("J’en vois \(n)") }
         public static let bougezPas = t("Ne bougez plus")
+        /// Il voit un papier, sans savoir ce que c'est : la photo ne part pas toute seule.
+        public static let touchez = t("Touchez le bouton blanc")
         public static func jeLis(_ nature: Nature) -> String { t(nature.estFeminin ? "Je la lis" : "Je le lis") }
         public static func jeLesLis(_ n: Int) -> String { t(n > 1 ? "Je lis vos \(n) fichiers" : "Je lis votre fichier") }
         public static let suivante = t("Vous pouvez continuer")
