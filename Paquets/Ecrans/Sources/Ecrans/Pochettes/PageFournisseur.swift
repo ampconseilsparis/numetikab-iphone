@@ -18,7 +18,8 @@ struct PageFournisseur: View {
                         Avertissement(alertes: PasserOutre.sansFacture(g.montantManquant, piece: g.piece, collaborateur: espace.collaborateur))
                             .transition(.offset(y: 12).combined(with: .opacity))
                     }
-                    if c.manquent + c.demandees > 0 { carte(c) }
+                    // Une seule : sa ligne dit déjà tout.
+                    if c.manquent + c.demandees > 1 { carte(c) }
                     if let g = c.geste { SuiteDuGeste(espace: espace, geste: g, court: true) }
                     ForEach(espace.montres(c)) { m in
                         TitreGroupe(m.jour.map { Textes.Pochettes.mois($0, aujourdhui: espace.aujourdhui) } ?? Textes.Pochettes.jour(nil, aujourdhui: espace.aujourdhui)).padding(.bottom, -5)
@@ -39,8 +40,7 @@ struct PageFournisseur: View {
     }
 
     private func carte(_ c: Espace.Chez) -> some View {
-        let nature = c.achats.first { $0.manque }?.nature ?? .facture
-        return CarteMois(titre: Textes.Accueil.factures(c.manquent + c.demandees, nature, nil), montant: c.montant > .zero ? c.montant.rond : "", colonnes: espace.colonnes(c))
+        CarteMois(titre: espace.combien(c), montant: c.montant > .zero ? c.montant.rond : "", colonnes: espace.colonnes(c))
     }
 
     /// Sans endroit précis, la page ne bouge que si la ligne ne se voit pas en entier.

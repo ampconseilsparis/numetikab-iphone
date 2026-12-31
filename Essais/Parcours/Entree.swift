@@ -29,7 +29,7 @@ nonisolated final class Entree: Essai {
         voir(Textes.Acces.suivie(par: "Claire"), application)
         photo("c-est-vous")
         toucher(Textes.Acces.entrer(.visage))
-        manquent(5, Textes.Accueil.achats)
+        manquent(75, Textes.Accueil.achats)
         photo("dedans")
     }
 }

@@ -14,8 +14,13 @@ public final class AppareilExemple: Appareil {
         public var pages: [Paiement.ID: Int]
         /// Les documents que le cabinet peut demander.
         public var demandes: [Fournisseur]
+        /// La même société avec des centaines de factures qui manquent, pour photographier une longue liste.
+        public var beaucoup: Manque?
 
-        public init(papiers: [Paiement.ID: Lecture], ticketCarte: Lecture, factureRetrouvee: Lecture, courrier: Courrier, stock: Montant, pages: [Paiement.ID: Int] = [:], demandes: [Fournisseur] = []) {
+        public init(
+            papiers: [Paiement.ID: Lecture], ticketCarte: Lecture, factureRetrouvee: Lecture, courrier: Courrier, stock: Montant,
+            pages: [Paiement.ID: Int] = [:], demandes: [Fournisseur] = [], beaucoup: Manque? = nil
+        ) {
             self.papiers = papiers
             for d in demandes {
                 for p in d.paiements { self.papiers[p.id] = Lecture(nature: d.nature, fournisseur: d.nom) }
@@ -26,6 +31,7 @@ public final class AppareilExemple: Appareil {
             self.stock = stock
             self.pages = pages
             self.demandes = demandes
+            self.beaucoup = beaucoup
         }
     }
 
