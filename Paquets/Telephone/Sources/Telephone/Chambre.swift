@@ -2,70 +2,6 @@ import AVFoundation
 import Synchronization
 import Vision
 
-/// Les quatre coins d'un papier, entre 0 et 1, depuis le haut à gauche de l'image.
-nonisolated struct Quadrilatere: Equatable, Sendable {
-    var hautGauche: CGPoint
-    var hautDroite: CGPoint
-    var basDroite: CGPoint
-    var basGauche: CGPoint
-
-    /// Vision compte depuis le bas.
-    init(_ o: VNRectangleObservation) {
-        let r = { (p: CGPoint) in CGPoint(x: p.x, y: 1 - p.y) }
-        hautGauche = r(o.topLeft)
-        hautDroite = r(o.topRight)
-        basDroite = r(o.bottomRight)
-        basGauche = r(o.bottomLeft)
-    }
-
-    var coins: [CGPoint] { [hautGauche, hautDroite, basDroite, basGauche] }
-
-    /// La part de l'image qu'il occupe.
-    var aire: CGFloat {
-        let c = coins
-        var double: CGFloat = 0
-        for i in 0..<4 {
-            let a = c[i], b = c[(i + 1) % 4]
-            double += a.x * b.y - b.x * a.y
-        }
-        return abs(double) / 2
-    }
-
-    var centre: CGPoint { CGPoint(x: coins.map(\.x).reduce(0, +) / 4, y: coins.map(\.y).reduce(0, +) / 4) }
-
-    /// Ce point est-il posé dessus ?
-    func couvre(_ p: CGPoint) -> Bool {
-        let c = coins
-        let cotes = (0..<4).map { i in
-            let a = c[i], b = c[(i + 1) % 4]
-            return (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x)
-        }
-        return cotes.allSatisfy { $0 >= 0 } || cotes.allSatisfy { $0 <= 0 }
-    }
-
-    /// Presque au même endroit : la main ne bouge plus.
-    func proche(de autre: Quadrilatere) -> Bool {
-        zip(coins, autre.coins).allSatisfy { hypot($0.x - $1.x, $0.y - $1.y) < 0.025 }
-    }
-
-    /// Les papiers d'une image, de haut en bas puis de gauche à droite.
-    static func chercher(_ lecteur: VNImageRequestHandler, plusieurs: Bool) -> [Quadrilatere] {
-        let entier = VNDetectDocumentSegmentationRequest(), autour = VNDetectRectanglesRequest()
-        autour.maximumObservations = 6
-        autour.minimumConfidence = 0.6
-        autour.minimumAspectRatio = 0.2
-        autour.minimumSize = 0.15
-        try? lecteur.perform(plusieurs ? [entier, autour] : [entier])
-        let papier = (entier.results ?? []).prefix(1).map(Quadrilatere.init).filter { $0.aire > 0.08 }
-        guard plusieurs else { return papier }
-        // Les papiers posés à côté comptent aussi. Un tableau dessiné sur la facture, non.
-        let voisins = (autour.results ?? []).map(Quadrilatere.init).filter { v in papier.allSatisfy { !$0.couvre(v.centre) && !v.couvre($0.centre) } }
-        return (papier + voisins).sorted { a, b in
-            abs(a.hautGauche.y - b.hautGauche.y) > 0.15 ? a.hautGauche.y < b.hautGauche.y : a.hautGauche.x < b.hautGauche.x
-        }
-    }
-}
-
 /// L'appareil photo de l'iPhone. Il travaille sur sa propre file : l'écran ne l'attend jamais.
 actor Chambre {
     private nonisolated let file = DispatchSerialQueue(label: "fr.numetikab.appareil")
@@ -121,7 +57,7 @@ actor Chambre {
     }
 
     /// Les papiers dans le viseur, une dizaine de fois par seconde.
-    nonisolated func regarder(plusieurs: Bool) -> AsyncStream<[Quadrilatere]> { guetteur.regarder(plusieurs: plusieurs) }
+    nonisolated func regarder(plusieurs: Bool, connus: [String]) -> AsyncStream<Guet> { guetteur.regarder(plusieurs: plusieurs, connus: connus) }
 
     func prendre() async throws -> Data {
         guard session.isRunning else { throw Panne.pasDePhoto }
@@ -167,29 +103,44 @@ private nonisolated final class Guetteur: NSObject, AVCaptureVideoDataOutputSamp
 
     private nonisolated struct Etat {
         var plusieurs = false
+        var connus: [String] = []
         var dernier = 0.0
-        var sortie: AsyncStream<[Quadrilatere]>.Continuation?
+        var guet = Guet()
+        /// Change avec ce qu'il photographie : ce qui se lisait pour l'ancien ne compte plus.
+        var tour = 0
+        var sortie: AsyncStream<Guet>.Continuation?
     }
     private let etat = Mutex(Etat())
 
-    func regarder(plusieurs: Bool) -> AsyncStream<[Quadrilatere]> {
-        let (flux, sortie) = AsyncStream.makeStream(of: [Quadrilatere].self, bufferingPolicy: .bufferingNewest(1))
+    func regarder(plusieurs: Bool, connus: [String]) -> AsyncStream<Guet> {
+        let (flux, sortie) = AsyncStream.makeStream(of: Guet.self, bufferingPolicy: .bufferingNewest(1))
         etat.withLock { e in
             e.sortie?.finish()
-            e.sortie = sortie
-            e.plusieurs = plusieurs
+            e = Etat(plusieurs: plusieurs, connus: connus, dernier: e.dernier, tour: e.tour + 1, sortie: sortie)
         }
         return flux
     }
 
     func captureOutput(_ output: AVCaptureOutput, didOutput tampon: CMSampleBuffer, from connection: AVCaptureConnection) {
-        let heure = tampon.presentationTimeStamp.seconds
-        let (sortie, plusieurs) = etat.withLock { e -> (AsyncStream<[Quadrilatere]>.Continuation?, Bool) in
-            guard abs(heure - e.dernier) > 0.1 else { return (nil, false) }
-            e.dernier = heure
-            return (e.sortie, e.plusieurs)
+        let seconde = tampon.presentationTimeStamp.seconds
+        let pris = etat.withLock { e -> Etat? in
+            guard abs(seconde - e.dernier) > 0.1 else { return nil }
+            e.dernier = seconde
+            return e
         }
-        guard let sortie, let image = tampon.imageBuffer else { return }
-        sortie.yield(Quadrilatere.chercher(VNImageRequestHandler(cvPixelBuffer: image, orientation: .up), plusieurs: plusieurs))
+        guard let pris, let sortie = pris.sortie, let image = tampon.imageBuffer else { return }
+        let oeil = VNImageRequestHandler(cvPixelBuffer: image, orientation: .up)
+        var guet = pris.guet
+        guet.voir(oeil, a: seconde, plusieurs: pris.plusieurs)
+        rendre(guet, pris.tour, sortie)
+        guard guet.doitLire(a: seconde) else { return }
+        // Lire prend un moment : les images suivantes passent sans attendre.
+        guet.lire(oeil, a: seconde, connus: pris.connus)
+        rendre(guet, pris.tour, sortie)
+    }
+
+    private func rendre(_ guet: Guet, _ tour: Int, _ sortie: AsyncStream<Guet>.Continuation) {
+        etat.withLock { if $0.tour == tour { $0.guet = guet } }
+        sortie.yield(guet)
     }
 }

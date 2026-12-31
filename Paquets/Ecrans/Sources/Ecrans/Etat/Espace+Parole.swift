@@ -142,9 +142,10 @@ extension Espace {
         let nature = natureVisee
         if prise.etape == .lit { return EnTete(prise.vus > 1 ? T.jeLesLis(prise.vus) : prise.origine == .fichier ? T.jeLesLis(1) : T.jeLis(nature), T.ouvre, .lire) }
         if prise.refaire > 0 { return EnTete(T.floue, T.encoreUneFois, .yeux(.bas)) }
-        if prise.etape == .net {
-            if prise.vus > 1 { return EnTete(T.jenVois(prise.vus), T.bougezPas, .yeux(.bas)) }
-            if prise.pile.isEmpty { return EnTete(T.jeVois(nature), T.bougezPas, .yeux(.bas)) }
+        if prise.etape == .net, devantLui != .encoreLui {
+            let sous = devantLui == .attendQuIlAppuie ? T.touchez : T.bougezPas
+            if prise.vus > 1 { return EnTete(T.jenVois(prise.vus), sous, .yeux(.bas)) }
+            if prise.pile.isEmpty { return EnTete(T.jeVois(nature), sous, .yeux(.bas)) }
         }
         if !prise.pile.isEmpty || prise.etape == .prend { return enTeteDeLaPile(nature) }
         switch prise.but {
@@ -165,7 +166,7 @@ extension Espace {
         typealias T = Textes.Accueil
         if enLecture || prise.etape == .prend { return EnTete(T.jeLis(nature), T.suivante, .lire) }
         guard attendSuite else { return EnTete(T.jeLis(nature), T.suivante, .lire) }
-        if case .page(let n, let sur) = reste { return EnTete(T.page(n, sur: sur), prise.etape == .net ? T.bougezPas : T.laSuite, .yeux(.bas)) }
+        if case .page(let n, let sur) = reste { return EnTete(T.page(n, sur: sur), [.seLit, .partSeul].contains(devantLui) ? T.bougezPas : T.laSuite, .yeux(.bas)) }
         return EnTete(reste == .total && prise.suite == nil ? T.pasDeTotal : T.page(pageSuivante, sur: nil), T.suiteOuFini, .yeux(.bas))
     }
 
