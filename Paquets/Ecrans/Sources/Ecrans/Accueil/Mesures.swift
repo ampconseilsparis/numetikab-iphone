@@ -59,7 +59,7 @@ struct Mesures {
 
     /// La petite carte, au-dessus du quai.
     var petite: CGRect {
-        let h: CGFloat = grandTexte ? 122 : 86
+        let h: CGFloat = grandTexte ? 134 : 86
         return CGRect(x: 12, y: quai - 14 - h, width: ecran.width - 24, height: h)
     }
 
