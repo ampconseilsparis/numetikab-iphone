@@ -85,7 +85,7 @@ struct JeuDeCartes: View {
             .rotationEffect(.degrees(grandes ? Double(tire.width) / 17 : 0))
             .offset(x: tire.width, y: tire.height + recul)
             .offset(x: r.minX, y: r.minY)
-            .onTapGesture { if !grandes { espace.aller(.cartes) } }
+            .onTapGesture { if !grandes { espace.agrandir(c) } }
             .gesture(glisser(c), isEnabled: devant && espace.dos == nil)
             .allowsHitTesting(devant)
             .accessibilityElement(children: .contain)
@@ -135,7 +135,7 @@ struct JeuDeCartes: View {
     private func lacher(_ g: DragGesture.Value, _ c: AFaire) {
         let dx = g.translation.width, dy = g.translation.height
         guard grandes else {
-            if dy < -22 { espace.aller(.cartes) }
+            if dy < -22 { espace.agrandir(c) }
             return
         }
         if dy > 90, dy > abs(dx) * 1.3 { return espace.aller(.photo) }

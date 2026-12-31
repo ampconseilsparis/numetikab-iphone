@@ -6,6 +6,8 @@ extension Textes {
         public static let fichier = "Fichier"
         public static func ilManque(_ n: Int) -> String { t(n > 1 ? "Il manque \(n) papiers" : "Il manque un papier") }
         public static func sansFacture(_ m: Montant) -> String { t("\(m.rond) payés sans facture") }
+        /// Le nombre d'au-dessus ne parle que de ce mois-là.
+        public static func pour(_ mois: Int) -> String { t("Pour \(Jour.nom(duMois: mois))") }
         public static let unParUn = t("Montrez-les-moi un par un")
         public static let montrezLe = t("Montrez-le-moi")
         public static let montrezCePapier = t("Montrez-moi ce papier")

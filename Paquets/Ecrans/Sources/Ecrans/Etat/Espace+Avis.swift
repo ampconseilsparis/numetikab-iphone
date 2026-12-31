@@ -92,6 +92,8 @@ extension Espace {
         if photo { return photographier(.papier(id)) }
         guard a.sorte != .question else { return }
         aller(.pochette(Pochette(f.nature)))
+        // Il en manque plusieurs chez le même fournisseur : elle est sur sa page.
+        if f.nature.estAchat, (chez(f.clef)?.manquent ?? 0) > 1 { ouvrir(chez: f.clef) }
         ligne = id
     }
 

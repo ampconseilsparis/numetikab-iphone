@@ -257,13 +257,13 @@ extension Lecture {
     }
 
     private static func fournisseur(_ lignes: [String], connus: [String]) -> String? {
-        let presents = Set(lignes.flatMap(\.mots))
-        // Un fournisseur attendu, si tous les mots de son nom sont sur le papier.
-        let reconnus = connus.filter { nom in
-            let mots = Regroupement.clef(nom).split(separator: " ").map(String.init).filter { $0.count > 2 }
-            return !mots.isEmpty && mots.allSatisfy(presents.contains)
-        }
-        if let meilleur = reconnus.max(by: { $0.count < $1.count }) { return meilleur }
+        // Un fournisseur attendu, si tous les mots de son nom sont sur le papier. En haut d'abord : c'est là qu'il s'écrit.
+        let attendus = connus.map { nom in (nom, Regroupement.clef(nom).split(separator: " ").map(String.init).filter { $0.count > 2 }) }.filter { !$0.1.isEmpty }
+        let enHaut = Set(lignes.prefix(4).flatMap(\.mots)), presents = Set(lignes.flatMap(\.mots))
+        // « Total », « Point P » : plus bas, ces mots-là s'écrivent sur toutes les factures.
+        let partout: Set = ["total", "carte", "facture", "client", "prix", "date", "service", "services", "paiement", "montant", "banque", "point"]
+        let reconnus = [attendus.filter { $0.1.allSatisfy(enHaut.contains) }, attendus.filter { $0.1.allSatisfy(presents.contains) && !$0.1.allSatisfy(partout.contains) }]
+        if let meilleur = reconnus.first(where: { !$0.isEmpty })?.max(by: { $0.0.count < $1.0.count }) { return meilleur.0 }
         // Sinon la première ligne qui ressemble à un nom.
         let entetes = ["facture", "ticket", "carte", "bancaire", "devis", "date", "releve", "duplicata", "bienvenue", "merci", "client"]
         return lignes.first { ligne in

@@ -123,13 +123,19 @@ public final class AppareilExemple: Appareil {
             guard let touche = la.first, let premier = pile.papiers[touche] else { return (pile.factureRetrouvee, nil) }
             // D'abord celui qu'il a touché. Ensuite, les factures de la liste.
             let autres = la.dropFirst().filter { pile.papiers[$0]?.montant != nil }
-            guard sujet.papier > 0, !premier.nature.duMois, !autres.isEmpty else { return (trompe(premier), touche) }
+            guard sujet.papier > 0, !premier.nature.duMois, !autres.isEmpty else { return (sortir(premier, sujet), touche) }
             let id = autres[(sujet.papier - 1) % autres.count]
-            return (trompe(pile.papiers[id] ?? premier), id)
+            return (sortir(pile.papiers[id] ?? premier, sujet), id)
         case .geste: return (duGeste(sujet), nil)
         case .courrier: return (Lecture(nature: .courrier, fournisseur: pile.courrier.expediteur, jour: pile.courrier.jour, montant: pile.courrier.montant), nil)
         case .stock: return (Lecture(nature: .ticket, fournisseur: Textes.Bilan.stock, montant: pile.stock), nil)
         }
+    }
+
+    /// Pour ce paiement-là, le client sort d'abord le ticket de carte. L'application le lui dit, et il retrouve la vraie facture.
+    private func sortir(_ l: Lecture, _ sujet: Sujet) -> Lecture {
+        guard l.montant != nil, l.jour == pile.ticketCarte.jour, l.montant == pile.ticketCarte.montant else { return trompe(l) }
+        return sujet.essai == 0 ? pile.ticketCarte : pile.factureRetrouvee
     }
 
     private func trompe(_ l: Lecture) -> Lecture {
@@ -147,10 +153,9 @@ public final class AppareilExemple: Appareil {
         return l
     }
 
-    /// Chez ce fournisseur, le client sort d'abord le ticket de carte. Chez les autres, une facture par mois.
+    /// Un fournisseur dont on n'a que le nombre de factures : une par mois.
     private func duGeste(_ sujet: Sujet) -> Lecture {
         let n = sujet.essai + sujet.papier
-        if let chez = pile.ticketCarte.fournisseur, sujet.connus.contains(chez) { return n == 0 ? pile.ticketCarte : pile.factureRetrouvee }
         let montant = Montant(centimes: 21_460 + n * 1_735)
         return Lecture(
             nature: .facture, fournisseur: sujet.connus.first, jour: Jour(annee: 2026, mois: n % 12 + 1, jour: 8), montant: montant,
