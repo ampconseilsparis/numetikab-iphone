@@ -321,7 +321,7 @@ private struct CarteSuite: View {
         HStack(spacing: m.etroit ? 8 : 11) {
             VignettesPile(photos: photos, cote: m.etroit ? 58 : 64)
             VStack(alignment: .leading, spacing: 2) {
-                NomDeCarte(pages.compactMap(\.fournisseur).first ?? Textes.Factures.nom(pages.last?.nature ?? espace.natureVisee), etroit: m.etroit)
+                NomQuiTient(pages.compactMap(\.fournisseur).first ?? Textes.Factures.nom(pages.last?.nature ?? espace.natureVisee), m.etroit ? 16 : 17.5, .bold)
                 Text(Textes.Accueil.page(numero, sur: folio?.sur)).texte(m.etroit ? 14 : 15, .regular, .gris).lineLimit(1).minimumScaleFactor(0.8)
                     .contentTransition(.numericText())
             }
