@@ -1,5 +1,6 @@
 """Un écran qui a bougé sans qu'on l'ait voulu arrête le contrôle.
-Usage, sur un Mac : comparer.py PHOTOS REFERENCE
+Usage, sur un Mac : comparer.py PHOTOS REFERENCE [LISTE]
+LISTE reçoit le nom des écrans qui ont bougé : iOS pose parfois un message par-dessus, ils se photographient une seconde fois.
 Chaque photo est ramenée à la largeur de sa référence, puis comparée point par point."""
 import os
 import struct
@@ -35,6 +36,7 @@ def bouges(avant, apres):
 
 def main():
     photos, reference = sys.argv[1:3]
+    bouge = []
     connus = {n for n in os.listdir(reference) if n.endswith(".jpg")}
     vus = {n for n in os.listdir(photos) if n.endswith(".jpg")}
     problemes = [n[:-4] + " : pas de référence" for n in sorted(vus - connus)] + [n[:-4] + " : pas photographié" for n in sorted(connus - vus)]
@@ -43,7 +45,11 @@ def main():
             nombre = bouges(points(os.path.join(reference, nom), dossier), points(os.path.join(photos, nom), dossier))
             if nombre > POINTS:
                 problemes.append(f"{nom[:-4]} : {nombre} points ont bougé")
+                bouge.append(nom[:-4])
     print("\n".join(problemes) or f"{len(vus)} écrans, rien n'a bougé")
+    if len(sys.argv) > 3:
+        with open(sys.argv[3], "w", encoding="utf-8") as liste:
+            print(*bouge, file=liste)
     return bool(problemes)
 
 
