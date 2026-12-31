@@ -1,0 +1,29 @@
+name: Gestes
+on:
+  push:
+    branches: [essai-gestes]
+permissions:
+  contents: read
+concurrency:
+  group: gestes
+  cancel-in-progress: true
+jobs:
+  gestes:
+    name: gestes ${{ matrix.machine }}
+    runs-on: ${{ matrix.machine }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        machine: [macos-15-intel]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Xcode
+        run: |
+          x=$(ls -d /Applications/Xcode_2[67].*.app | grep -vi beta | sort -V | tail -1)
+          echo "DEVELOPER_DIR=$x/Contents/Developer" >> "$GITHUB_ENV"
+          echo "$x"
+      - name: gestes
+        run: sh outils/essayer.sh
