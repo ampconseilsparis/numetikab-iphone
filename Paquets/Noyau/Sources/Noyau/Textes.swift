@@ -447,6 +447,27 @@ public enum Textes {
         public static func estReconnu(_ p: Papier) -> Bool { p.nature == .document && p.etat == etape(.recue, .document) }
         /// Où il en est, au bout de sa ligne.
         public static func ou(_ p: Papier) -> String { p.etat ?? (p.nature == .document ? "Je le trie" : etape(p.etape, p.nature)) }
+        /// Un document que personne n'attendait porte le nom de ce qu'il est.
+        public static func nom(_ d: SorteDeDocument) -> String {
+            switch d {
+            case .kbis: "Kbis"
+            case .carteGrise: "Carte grise"
+            case .rib: "RIB"
+            case .vigilance: "Attestation de vigilance"
+            case .fiscale: "Attestation fiscale"
+            case .assurance: "Attestation d’assurance"
+            case .location: "Contrat de location"
+            case .pret: "Contrat de prêt"
+            case .bail: "Bail"
+            case .identite: "Pièce d’identité"
+            case .statuts: "Statuts"
+            case .assemblee: "Procès-verbal"
+            case .cfe: "Avis de CFE"
+            case .fonciere: "Avis de taxe foncière"
+            case .contrat: "Contrat"
+            case .attestation: "Attestation"
+            }
+        }
         public static let enCours = "en cours"
         public static func quand(_ m: Moment, aujourdhui: Jour) -> String { Textes.quand(m, aujourdhui: aujourdhui, court: true) }
         public static func du(_ nature: Nature, _ jour: Jour) -> String { t("\(Factures.nom(nature)) du \(jour.long)") }

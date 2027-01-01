@@ -235,8 +235,9 @@ extension Espace {
         // Un relevé, un échéancier : cette photo répond pour toute l'année.
         if let g = gesteVise { return await deposer(bons.map { Piece($0, genre: g.suffitDUn ? .annee : .papier) }, geste: g.id) }
 
-        // Une lettre au milieu des factures n'est pas une dépense : elle part chez la personne qui suit le dossier.
-        let lettres = prise.but == .papier(nil) ? bons.filter { $0.lecture.nature == .courrier } : []
+        // Une lettre au milieu des factures n'est pas une dépense : elle part chez la personne qui suit le dossier. L'avis de CFE que le cabinet
+        // demande n'en est pas une : il répond à sa demande.
+        let lettres = prise.but == .papier(nil) ? bons.filter { $0.lecture.nature == .courrier && !demande($0.lecture) } : []
         let papiers = bons.filter { !lettres.contains($0) }
         if papiers.isEmpty { return await recevoirCourrier(lettres) }
         if papiers.count == 1, lettres.isEmpty { return await rapprocher(papiers[0]) }
@@ -247,6 +248,21 @@ extension Espace {
     func documentVise(_ but: Prise.But) -> (Fournisseur, Paiement)? {
         guard case .papier(let p?) = but, let vise = fournisseur(de: p), vise.0.nature == .document else { return nil }
         return vise
+    }
+
+    /// Ce document est dans la liste de ce que le cabinet demande.
+    private func demande(_ l: Lecture) -> Bool {
+        guard case .sur(let p) = Rapprochement.chercher(l, dans: dus) else { return false }
+        return fournisseur(de: p)?.0.nature == .document
+    }
+
+    /// Un papier et le paiement qu'il explique. Un document prend le nom de ce que le cabinet demande, et rien d'autre : sur un Kbis, la date et la somme
+    /// sont celles d'une naissance et d'un capital.
+    private func piece(_ c: Cliche, _ p: Paiement.ID) -> Piece {
+        guard let f = fournisseur(de: p)?.0, f.nature == .document else { return Piece(c, paiement: p) }
+        var c = c
+        c.lecture = Lecture(nature: .document, fournisseur: f.nom)
+        return Piece(c, paiement: p)
     }
 
     /// Le fournisseur dont il montre la facture : toute sa page, ou la ligne qu'il a touchée.
@@ -272,19 +288,17 @@ extension Espace {
 
     /// Chacun trouve son paiement, sans rien demander.
     func places(_ papiers: [Cliche], _ but: Prise.But, chez clef: String? = nil) -> [Piece] {
-        if let (f, p) = documentVise(but) {
-            return papiers.map { c in
-                var c = c
-                // Ni la date ni le montant : sur un Kbis, ce sont ceux d'une naissance et d'un capital.
-                c.lecture = Lecture(nature: .document, fournisseur: f.nom)
-                return Piece(c, paiement: p.id)
-            }
-        }
+        if let (_, p) = documentVise(but) { return papiers.map { piece($0, p.id) } }
         var liste = dus, pieces: [Piece] = []
         for c in papiers {
+            // Celle que le cabinet a déjà ne prend pas la place d'une autre.
+            if Rapprochement.deja(c.lecture, parmi: self.papiers, dans: liste) {
+                pieces.append(Piece(c))
+                continue
+            }
             switch trouver(c.lecture, dans: liste, chez: clef) {
             case .sur(let p), .partiel(let p):
-                pieces.append(Piece(c, paiement: p))
+                pieces.append(piece(c, p))
                 // Deux factures ne vont pas sur le même paiement. Les tickets Z de chaque soir, si : ils font le mois ensemble.
                 if !c.lecture.nature.duMois { for i in liste.indices { liste[i].paiements.removeAll { $0.id == p } } }
             case .aConfirmer, .autreMois, .inconnu: pieces.append(Piece(c))
@@ -296,9 +310,10 @@ extension Espace {
     /// Un seul papier : son paiement se trouve tout seul, ou le client le montre.
     private func rapprocher(_ c: Cliche) async {
         guard mois != nil || bilan != nil, !dejaParti(c) else { return await deposer([Piece(c)]) }
+        if Rapprochement.deja(c.lecture, parmi: papiers, dans: dus) { return await deposer([Piece(c)], deja: true) }
         let touches = vises
         switch trouver(c.lecture, dans: dus, chez: clefVisee) {
-        case .sur(let p): await deposer([Piece(c, paiement: p)])
+        case .sur(let p): await deposer([piece(c, p)])
         case .aConfirmer(let choix):
             // Les lignes qu'il a touchées passent devant.
             let devant = touches.filter(choix.contains)
@@ -504,16 +519,5 @@ extension Espace {
         services.copier(societe?.adressePapiers ?? "")
         montrer(nil)
         dire(Paroles.adresseCopiee, pendant: 4.2)
-    }
-
-    /// Les papiers déjà là, du plus récent au plus ancien, avec ce que cherche le client.
-    var trouves: [Papier] {
-        let mots = recherche.simplifie.split(separator: " ").map(String.init)
-        guard !mots.isEmpty else { return papiers }
-        return papiers.filter { p in
-            let ou = [p.fournisseur, p.montant?.complet ?? "", p.jour.long, p.comptee ?? ""].joined(separator: " ").simplifie.replacing("\u{202f}", with: " ").replacing("\u{a0}", with: " ")
-            let colle = ou.replacing(" ", with: "")
-            return mots.allSatisfy { ou.contains($0) || colle.contains($0) }
-        }
     }
 }

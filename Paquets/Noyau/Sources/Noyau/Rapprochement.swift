@@ -22,12 +22,38 @@ extension Rapprochement {
 
     public static func chercher(_ papier: Lecture, dans liste: [Fournisseur]) -> Rapprochement {
         if papier.nature.duMois { return duMois(papier, liste.filter { $0.nature == papier.nature }) }
+        if let sorte = papier.sorte {
+            let demande = document(papier, sorte, liste.filter { $0.nature == .document })
+            if papier.nature == .document || demande != .inconnu { return demande }
+        }
         // Un document demandé n'a pas de paiement : une facture ne se range pas dessus.
         let achats = liste.filter(\.nature.estAchat)
         let trouve = achat(papier, achats.flatMap { f in f.manquants.map { (f, $0) } })
         guard trouve == .inconnu else { return trouve }
         // Perdue hier, retrouvée aujourd'hui : il l'avait expliquée, et la voilà.
         return achat(papier, achats.flatMap { f in f.paiements.filter(\.estExplique).map { (f, $0) } })
+    }
+
+    /// Le même papier, déjà chez le cabinet et repris en photo : même fournisseur, même jour, même somme, et rien qui les distingue.
+    /// Un relevé n'en est pas : deux comptes de la même banque ont le même nom et le même mois.
+    public static func deja(_ papier: Lecture, parmi papiers: [Papier], dans liste: [Fournisseur]) -> Bool {
+        guard [.facture, .ticket, .devis, .ticketZ].contains(papier.nature), let jour = papier.jour, let montant = papier.montant else { return false }
+        let memeMaison = { (nom: String) in papier.nature == .ticketZ || memeNom(nom, papier.fournisseur) }
+        guard let connu = papiers.first(where: { p in
+            p.nature == papier.nature && p.jour == jour && p.debut == papier.debut && p.montant == montant && memeMaison(p.fournisseur) && !p.aReprendre
+                && memeNumero(p.numero, papier.numero) && (p.tva == nil || papier.tva == nil || p.tva == papier.tva)
+        }) else { return false }
+        switch chercher(papier, dans: liste) {
+        case .inconnu, .autreMois: return true
+        case .sur, .aConfirmer, .partiel:
+            // La même somme attend encore. Si ce papier a déjà son paiement, c'est celui d'un autre mois : la facture de novembre ne vaut pas pour décembre.
+            // Payé le même jour, c'est un deuxième achat.
+            let place = connu.etape == .rapprochee || liste.contains { $0.paiements.contains { $0.etat == .recu(papier: connu.id) } }
+            let memeJour = liste.contains { f in
+                memeMaison(f.nom) && f.manquants.contains { p in p.montant == montant && p.jour.map { abs($0.depuis(jour)) <= memesJours } != false }
+            }
+            return place && !memeJour
+        }
     }
 
     /// Un relevé ou un ticket Z : c'est son mois qui le place, et la banque quand son nom se lit.
@@ -44,6 +70,23 @@ extension Rapprochement {
         if nom != nil, nommes.isEmpty { return .aConfirmer(Array(bons.map(\.id).prefix(choix))) }
         if bons.count == 1, !papier.couvreUnMois, !bons[0].estRecu, !bons[0].enRoute { return .partiel(bons[0].id) }
         return choisir(bons)
+    }
+
+    /// Un document demandé se reconnaît à ce qu'il est : « Assurance du camion » attend une attestation d'assurance. Entre deux, celui dont le papier dit
+    /// les mots : le camion, les locaux. S'ils se valent, c'est le cabinet qui le range : un document à trier vaut mieux qu'un document au mauvais endroit.
+    private static func document(_ papier: Lecture, _ sorte: SorteDeDocument, _ lignes: [Fournisseur]) -> Rapprochement {
+        func parmi(_ attendus: (Fournisseur) -> Paiement?) -> Rapprochement {
+            let bons = lignes.compactMap { f -> (nom: String, p: Paiement.ID, score: Int)? in
+                let forts = Set(f.nom.mots.filter { $0.count > 3 }), tus = forts.subtracting(papier.dits)
+                guard let p = attendus(f), SorteDeDocument(demande: f.nom) == sorte || (!forts.isEmpty && tus.isEmpty) else { return nil }
+                return (f.nom, p.id, forts.subtracting(tus).subtracting(sorte.communs).count - tus.subtracting(sorte.communs).count)
+            }
+            guard let mieux = bons.map(\.score).max() else { return .inconnu }
+            let premiers = bons.filter { $0.score == mieux }
+            return Set(premiers.map(\.nom)).count == 1 ? .sur(premiers[0].p) : .inconnu
+        }
+        let trouve = parmi { $0.manquants.first }
+        return trouve == .inconnu ? parmi { $0.paiements.first(where: \.estExplique) } : trouve
     }
 
     private static func choisir(_ p: [Paiement]) -> Rapprochement {
@@ -114,6 +157,12 @@ extension Rapprochement {
         let ecarts: [Int] = p.map { q in q.jour.map { abs($0.depuis(jour)) } ?? .max }
         let gardes = Set(p.indices.sorted { (ecarts[$0], $0) < (ecarts[$1], $1) }.prefix(choix))
         return p.indices.filter(gardes.contains).map { p[$0].id }
+    }
+
+    /// « GC-2611-084 » et « 2611 084 » se valent. Deux numéros qui se contredisent, ce sont deux factures.
+    private static func memeNumero(_ a: String?, _ b: String?) -> Bool {
+        let x = (a ?? "").mots.joined(), y = (b ?? "").mots.joined()
+        return x.isEmpty || y.isEmpty || x.hasSuffix(y) || y.hasSuffix(x)
     }
 
     private static func memeNom(_ a: String, _ b: String?) -> Bool {
