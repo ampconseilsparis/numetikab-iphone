@@ -38,12 +38,12 @@ struct PochetteReleves: View {
         return (dus.filter { $0.nature == .releve } + dus.filter { $0.nature != .releve }).flatMap { f in f.paiements.map { Attendu(fournisseur: f, paiement: $0) } }
     }
 
-    /// Ceux qui sont déjà là, du plus récent au plus ancien, sans ceux du mois montrés au-dessus.
+    /// Ceux qui sont déjà là, janvier d'abord, sans ceux du mois montrés au-dessus.
     private func avant(sauf attendus: [Attendu]) -> [Papier] {
         let montres = Set(attendus.compactMap { a -> Papier.ID? in
             if case .recu(let id)? = a.paiement.etat { id } else { nil }
         })
-        return espace.papiers.filter { $0.nature.duMois && !montres.contains($0.id) }.sorted { $0.jour > $1.jour }
+        return espace.papiers.filter { $0.nature.duMois && !montres.contains($0.id) }.sorted { $0.jour < $1.jour }
     }
 }
 

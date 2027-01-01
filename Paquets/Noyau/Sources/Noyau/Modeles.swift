@@ -107,11 +107,14 @@ public struct Manque: Codable, Hashable, Sendable {
     public var societe: Societe.ID?
     public var mois: MoisEnCours?
     public var bilan: BilanEnCours?
+    /// Ses achats n'ont encore jamais été lus : une liste vide ne veut pas dire que tout est arrivé.
+    public var enPreparation: Bool?
 
-    public init(societe: Societe.ID? = nil, mois: MoisEnCours? = nil, bilan: BilanEnCours? = nil) {
+    public init(societe: Societe.ID? = nil, mois: MoisEnCours? = nil, bilan: BilanEnCours? = nil, enPreparation: Bool? = nil) {
         self.societe = societe
         self.mois = mois
         self.bilan = bilan
+        self.enPreparation = enPreparation
     }
 }
 
@@ -323,9 +326,13 @@ public struct Geste: Codable, Hashable, Sendable, Identifiable {
     public var objet: String?
     public var corps: String?
     public var etapes: [String]?
+    /// Où trouver une de ses factures, en une phrase.
+    public var ou: String?
     public var ensuite: String?
     public var etat: Etat?
     public var demandeLe: Moment?
+    /// Ceux dont la facture manque, un par un, du plus ancien au plus récent. Vide quand le cabinet n'en donne que le nombre.
+    public var paiements: [Paiement]?
 }
 
 // MARK: Les papiers reçus
@@ -342,6 +349,7 @@ public struct Papier: Codable, Hashable, Sendable, Identifiable {
     public var jour: Jour
     public var montant: Montant?
     public var tva: Montant?
+    public var numero: String?
     public var origine: Origine
     public var sens: Sens
     /// Un mot par étape franchie : l'heure, le jour, ou l'endroit où il est rangé.
@@ -356,14 +364,19 @@ public struct Papier: Codable, Hashable, Sendable, Identifiable {
     public var etat: String?
     /// Ce que dit le robot quand on ouvre ce papier.
     public var dit: Parole?
+    /// La photo ou le fichier d'où le cabinet l'a tiré, quand il y en avait plusieurs dedans. Lui ne se montre plus.
+    public var parent: Papier.ID?
 
     public var etape: Etape { Etape(rawValue: suivi.count) ?? .recue }
+    /// Le cabinet n'arrive pas à le lire : il en attend une autre photo.
+    public var aReprendre: Bool { etat == "À reprendre" }
     /// Le jour où le cabinet l'a reçu.
     public var arrivee: Jour { suivi.first?.quand?.jour ?? jour }
 
     public init(
-        id: String, fournisseur: String, nature: Nature, debut: Jour? = nil, jour: Jour, montant: Montant? = nil, tva: Montant? = nil, origine: Origine,
-        sens: Sens = .achat, suivi: [Suivi], prevuLe: Jour? = nil, comptee: String? = nil, reglement: String? = nil, reglementNom: String? = nil, etat: String? = nil, dit: Parole? = nil
+        id: String, fournisseur: String, nature: Nature, debut: Jour? = nil, jour: Jour, montant: Montant? = nil, tva: Montant? = nil, numero: String? = nil, origine: Origine,
+        sens: Sens = .achat, suivi: [Suivi], prevuLe: Jour? = nil, comptee: String? = nil, reglement: String? = nil, reglementNom: String? = nil, etat: String? = nil, dit: Parole? = nil,
+        parent: Papier.ID? = nil
     ) {
         self.id = id
         self.fournisseur = fournisseur
@@ -372,6 +385,7 @@ public struct Papier: Codable, Hashable, Sendable, Identifiable {
         self.jour = jour
         self.montant = montant
         self.tva = tva
+        self.numero = numero
         self.origine = origine
         self.sens = sens
         self.suivi = suivi
@@ -381,6 +395,7 @@ public struct Papier: Codable, Hashable, Sendable, Identifiable {
         self.reglementNom = reglementNom
         self.etat = etat
         self.dit = dit
+        self.parent = parent
     }
 }
 
@@ -420,6 +435,13 @@ public struct FichierLu: Codable, Hashable, Sendable {
     /// Ce que pèsent celles qui manquaient.
     public var montant: Montant?
     public var pages: Int?
+
+    public init(lues: Int, deja: [Int] = [], montant: Montant? = nil, pages: Int? = nil) {
+        self.lues = lues
+        self.deja = deja
+        self.montant = montant
+        self.pages = pages
+    }
 
     public var nouvelles: Int { lues - deja.count }
 }

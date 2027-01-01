@@ -32,7 +32,7 @@ struct EnTeteAccueil: View {
         // Une phrase seule prend la place des deux lignes.
         let longue = e.sous.isEmpty && e.titre.count > 24, lignes = taille > .xLarge ? 3 : 2
         return VStack(alignment: .leading, spacing: 1) {
-            Text(Typo.afficher(e.titre)).texte(longue ? 16.5 : m.etroit ? 19 : 20.5, .bold, .white).lineLimit(lignes).minimumScaleFactor(0.78)
+            titre(Text(Typo.afficher(e.titre)), longue ? 16.5 : m.etroit ? 19 : 20.5, lignes)
             if !e.sous.isEmpty { Text(Typo.afficher(e.sous)).texte(m.etroit ? 14.5 : 15.5, .medium, .white).lineLimit(lignes).minimumScaleFactor(0.8) }
         }
         .shadow(color: .black.opacity(0.55), radius: 5, y: 1)
@@ -44,6 +44,20 @@ struct EnTeteAccueil: View {
         .onChange(of: e.titre) {
             // Sous une pochette, il ne parle pas de ce que voit l'appareil.
             if espace.pochette == nil { AccessibilityNotification.Announcement(e.sous.isEmpty ? e.titre : e.titre + ". " + e.sous).post() }
+        }
+    }
+
+    /// En grand texte, un titre se serre un peu pour tenir sur sa ligne : sur deux, le détail descendait dans le cadre.
+    @ViewBuilder private func titre(_ mots: Text, _ corps: CGFloat, _ lignes: Int) -> some View {
+        let entier = mots.texte(corps, .bold, .white).lineLimit(lignes).minimumScaleFactor(0.78)
+        if taille > .xLarge {
+            ViewThatFits(in: .horizontal) {
+                mots.texte(corps, .bold, .white).lineLimit(1)
+                mots.texte(corps * 0.84, .bold, .white).lineLimit(1)
+                entier
+            }
+        } else {
+            entier
         }
     }
 
@@ -81,6 +95,6 @@ struct BoutonDuQuai: ButtonStyle {
 }
 
 extension Espace {
-    /// Tout est fait, et il y avait quelque chose à faire ce mois-ci.
-    var moisFini: Bool { etat == .pret && mois.map { !$0.vide } == true && carteDevant == nil }
+    /// Tout est fait, et il y avait quelque chose à faire ce mois-ci. Ses achats pas encore lus, on ne sait pas.
+    var moisFini: Bool { etat == .pret && !enPreparation && mois.map { !$0.vide } == true && carteDevant == nil }
 }

@@ -19,6 +19,9 @@ extension Espace {
         if !voitTout { m.bilan = nil }
         if mois != m.mois { mois = m.mois }
         if bilan != m.bilan { bilan = m.bilan }
+        if enPreparation != (m.enPreparation == true) { enPreparation.toggle() }
+        // Tout est arrivé chez ce fournisseur, et pas par lui : sa page n'a plus rien à montrer.
+        if case .fournisseur(let clef)? = chemins[.achats]?.last, chez(clef) == nil { _ = chemins[.achats]?.popLast() }
         var g = baseGestion
         for r in carnet where ici(r.societe) { g?.appliquer(r) }
         if gestion != g { gestion = g }
@@ -191,9 +194,10 @@ extension Espace {
     }
 
     /// Tous ses papiers, tels que le cabinet les voit maintenant. Celui qui vient de partir n'y est pas encore : il garde sa place.
+    /// Deux tickets sur la même photo : le cabinet en fait deux papiers, et la photo s'en va.
     func recevoir(_ liste: [Papier]) {
         for p in liste { changer(p) }
-        let connus = Set(liste.map(\.id)), partent = papiers.filter { !connus.contains($0.id) }
+        let connus = Set(liste.map(\.id) + liste.compactMap(\.parent)), partent = papiers.filter { !connus.contains($0.id) }
         withAnimation(mouvement(.route)) { papiers = partent + liste }
     }
 

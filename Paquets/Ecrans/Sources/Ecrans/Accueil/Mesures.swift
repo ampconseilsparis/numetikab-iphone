@@ -12,15 +12,18 @@ struct Mesures {
     let clavier: CGFloat
     /// Le client a choisi un très grand texte : les cartes prennent plus de place.
     let grandTexte: Bool
+    /// L'une des deux plus grandes tailles ordinaires : l'en-tête et la petite carte ont une ligne de plus.
+    let texteLarge: Bool
 
-    init(_ g: GeometryProxy, grandTexte: Bool) {
+    init(_ g: GeometryProxy, _ taille: DynamicTypeSize) {
         let marges = g.safeAreaInsets
         ecran = CGSize(width: g.size.width, height: g.size.height + marges.top + marges.bottom)
         haut = max(24, marges.top)
         // Le clavier pousse la marge du bas : le trait de l'iPhone, lui, ne dépasse jamais 40.
         clavier = marges.bottom > 60 ? marges.bottom : 0
         bas = clavier > 0 ? 34 : max(16, marges.bottom)
-        self.grandTexte = grandTexte
+        grandTexte = taille.isAccessibilitySize
+        texteLarge = taille >= .xxLarge
     }
 
     /// Un iPhone étroit, ou peu haut.
@@ -59,7 +62,7 @@ struct Mesures {
 
     /// La petite carte, au-dessus du quai.
     var petite: CGRect {
-        let h: CGFloat = grandTexte ? 134 : 86
+        let h: CGFloat = grandTexte ? 134 : texteLarge ? 110 : 86
         return CGRect(x: 12, y: quai - 14 - h, width: ecran.width - 24, height: h)
     }
 
@@ -81,7 +84,8 @@ struct Mesures {
 
     /// Le cadre pointillé où poser un papier.
     var vide: CGRect {
-        let y = haut + 82, h = max(120, petite.minY - 26 - y), l = min(ecran.width * 0.78, h * 0.72)
+        // En grand texte, l'en-tête a jusqu'à trois lignes.
+        let y = haut + (grandTexte ? 104 : texteLarge ? 98 : 82), h = max(120, petite.minY - 26 - y), l = min(ecran.width * 0.78, h * 0.72)
         return CGRect(x: (ecran.width - l) / 2, y: y, width: l, height: h)
     }
     /// Le papier lui-même, entre ses coins.

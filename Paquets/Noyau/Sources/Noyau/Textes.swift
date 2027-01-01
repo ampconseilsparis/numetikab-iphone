@@ -129,7 +129,8 @@ public enum Textes {
         /// « Payée par carte »
         public static func payee(_ n: Nature, _ moyen: String) -> String { t("\(n.estFeminin ? "Payée" : "Payé") \(moyen)") }
         public static let photo = "Prendre une photo"
-        public static func photos(_ n: Int) -> String { t("Prendre les \(n) en photo") }
+        /// « Prendre les 3 en photo ». Au-delà de neuf, elles se prennent une par une, pas d'un coup.
+        public static func photos(_ n: Int) -> String { (2...9).contains(n) ? t("Prendre les \(n) en photo") : photo }
         public static let autrement = "Autrement"
         public static let aujourdhui = "Aujourd’hui"
         public static let hier = "Hier"
@@ -266,9 +267,6 @@ public enum Textes {
         public static let chercher = "Un fournisseur, un montant"
         public static let rienTrouve = t("Rien ne correspond. Essayez un montant.")
 
-        public static let videTitre = "Rien à envoyer"
-        public static func vide(_ prenom: String) -> String { t("\(prenom) prépare votre liste. Vous pouvez déjà envoyer vos factures.") }
-        public static let videRecu = "Vos papiers arriveront ici"
         public static let videRecuSous = t("Prenez le premier en photo, vous verrez où il en est.")
         public static func attendReseau(_ n: Int) -> String { t(n > 1 ? "\(n) papiers attendent le réseau" : "1 papier attend le réseau") }
         public static let partiraSeul = t("Rien à refaire. Ils partiront tout seuls.")
@@ -449,6 +447,27 @@ public enum Textes {
         public static func estReconnu(_ p: Papier) -> Bool { p.nature == .document && p.etat == etape(.recue, .document) }
         /// Où il en est, au bout de sa ligne.
         public static func ou(_ p: Papier) -> String { p.etat ?? (p.nature == .document ? "Je le trie" : etape(p.etape, p.nature)) }
+        /// Un document que personne n'attendait porte le nom de ce qu'il est.
+        public static func nom(_ d: SorteDeDocument) -> String {
+            switch d {
+            case .kbis: "Kbis"
+            case .carteGrise: "Carte grise"
+            case .rib: "RIB"
+            case .vigilance: "Attestation de vigilance"
+            case .fiscale: "Attestation fiscale"
+            case .assurance: "Attestation d’assurance"
+            case .location: "Contrat de location"
+            case .pret: "Contrat de prêt"
+            case .bail: "Bail"
+            case .identite: "Pièce d’identité"
+            case .statuts: "Statuts"
+            case .assemblee: "Procès-verbal"
+            case .cfe: "Avis de CFE"
+            case .fonciere: "Avis de taxe foncière"
+            case .contrat: "Contrat"
+            case .attestation: "Attestation"
+            }
+        }
         public static let enCours = "en cours"
         public static func quand(_ m: Moment, aujourdhui: Jour) -> String { Textes.quand(m, aujourdhui: aujourdhui, court: true) }
         public static func du(_ nature: Nature, _ jour: Jour) -> String { t("\(Factures.nom(nature)) du \(jour.long)") }
@@ -629,22 +648,27 @@ public enum Textes {
             t(p.nombre > 0 ? "Ensuite viendra \(p.annee), avec \(Textes.nombre(p.nombre, "facture", "factures")) à retrouver." : "Ensuite viendra \(p.annee).")
         }
 
-        /// « 12 mois, un seul relevé », « 28 factures à télécharger »
+        /// « 12 mois, un seul relevé », « 28 factures à télécharger », « 36 factures à photographier »
         public static func resume(_ g: Geste) -> String {
             switch (g.piece, g.genre) {
             case (.releve, _): t("\(g.nombre) mois, un seul relevé")
             case (.echeancier, _): t("\(g.nombre) mois, l’échéancier suffit")
             case (.chiffres, _): t("Deux chiffres à donner")
-            case (_, .fichier): t("\(Textes.nombre(g.manquent, "facture", "factures")) à télécharger")
+            case (_, .fichier) where !g.unParUn: t("\(Textes.nombre(g.manquent, "facture", "factures")) à télécharger")
+            case (_, .fichier) where g.nombre > 1: t("\(Textes.nombre(g.manquent, "facture", "factures")) à photographier")
             case (_, _) where g.nombre > 1: t("\(Textes.nombre(g.manquent, "facture", "factures")), un seul mail")
             default: g.jour.map { t("Facture du \($0.long)") } ?? "Une facture"
             }
         }
 
         public static func combien(_ g: Geste) -> String {
-            switch g.piece {
-            case .releve, .echeancier: Textes.nombre(g.nombre, "loyer", "loyers")
-            case .factures, .facture: Textes.nombre(g.etat == .recu ? g.nombre : g.manquent, "facture", "factures")
+            combien([.releve, .echeancier].contains(g.piece) || g.etat == .recu ? g.nombre : g.manquent, g.piece)
+        }
+        /// « 12 loyers », « 17 factures »
+        public static func combien(_ n: Int, _ p: Geste.Piece) -> String {
+            switch p {
+            case .releve, .echeancier: Textes.nombre(n, "loyer", "loyers")
+            case .factures, .facture: Textes.nombre(n, "facture", "factures")
             case .chiffres: ""
             }
         }

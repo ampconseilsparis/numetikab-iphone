@@ -156,7 +156,9 @@ private struct BoutonReponse: ButtonStyle {
         configuration.label
             .texte(16.5, .semibold, .encre)
             .multilineTextAlignment(.center)
-            .minimumScaleFactor(0.85)
+            // « Un remboursement » rapetisse au lieu de se couper.
+            .lineLimit(2)
+            .minimumScaleFactor(0.7)
             .padding(.horizontal, 8)
             .padding(.vertical, 6)
             .frame(maxWidth: .infinity, minHeight: 62)

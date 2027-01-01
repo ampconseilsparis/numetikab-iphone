@@ -13,14 +13,15 @@ public enum Vitrine: String, CaseIterable, Sendable {
     case dosLesquelles, dosPourquoi, dosMotif
     case ticketCarte, ticketForce, doute, mauvaisMois, unSoir, refuse, coupe
     case releves, relevesRecus, sansTicketZ, ouTrouver
-    case achats, achatsToutes, achatsNovembre, ligne, ligneArrivee, ligneSans, sans, sansForce, retrouvee, sansVous, papier
+    case achats, achatsToutes, achatsNovembre, achatsDemandees, ligne, ligneSeule, ligneArrivee, ligneSans, sans, sansForce, retrouvee, sansVous, papier
+    case achatsPrepare, achatsBeaucoup, achatsCherche, achatsSomme, fournisseur, fournisseurBeaucoup, fournisseurReste, fournisseurTickets, photoFournisseur, anneeBeaucoup
     case documents, demandes, demandePhoto, demandePage, demandeSans, demandeRecue, rayon, lot, reserve
     case cabinet, reponse, courrier, equipe, salarie, bulletins, embauche
     case signature, signatureLue, signer, signee
     case annee, anneeMail, anneeSans, anneeEnvoye, anneeFichier, fichier, anneeChiffres, anneeDemandee, anneeTicket, anneeBonne, anneeCommence
     case autrement, rappel, rappelBloque, espace, fermer, fermee
     case partage, partagePlusieurs, partageEnRoute, partageParti, partageSansAcces, partageRefus, partageFerme
-    case ouverture, rien, enAttente, horsLigne, panne, miseAJour
+    case ouverture, rien, prepare, enAttente, horsLigne, panne, miseAJour
 
     /// La porte où l'application commence pour cet écran.
     public var porte: Porte {
@@ -40,7 +41,7 @@ public enum Vitrine: String, CaseIterable, Sendable {
     private var tableVide: Bool {
         switch self {
         case .photoVide, .photoBouton, .rangee, .pasDansLaListe, .dejaRecue, .garde, .promisPhoto, .toutEstLa, .fini, .finiNovembre, .demandePhoto, .anneeCommence,
-             .ouverture, .rien, .enAttente, .horsLigne, .panne: true
+             .ouverture, .rien, .prepare, .enAttente, .horsLigne, .panne: true
         default: false
         }
     }
@@ -103,7 +104,7 @@ public enum Vitrine: String, CaseIterable, Sendable {
         case .pastille, .rangee: await prendre(e, .papier(nil))
         case .pasDansLaListe, .dejaRecue:
             await viser(e, .papier(nil))
-            e.partance = Partance(cliches: [Cliche(lecture: a.pile.factureRetrouvee)], deja: self == .dejaRecue, inconnu: self == .pasDansLaListe)
+            e.partance = Partance(cliches: [Cliche(lecture: a.pile.factureRetrouvee)], deja: self == .dejaRecue, renvoyable: self == .dejaRecue, inconnu: self == .pasDansLaListe)
         case .garde, .enAttente:
             e.reseau = false
             for _ in 0..<(self == .garde ? 1 : 2) { await prendre(e, .papier(nil)) }
@@ -113,11 +114,8 @@ public enum Vitrine: String, CaseIterable, Sendable {
         case .panne:
             e.etat = .panne
             await viser(e, .papier(nil))
-        case .rien:
-            e.base = Manque()
-            e.baseGestion = nil
-            e.recalculer()
-            e.papiers = []
+        case .rien, .prepare:
+            vide(e, prepare: self == .prepare)
             await viser(e, .papier(nil))
 
         // Les cartes
@@ -214,13 +212,51 @@ public enum Vitrine: String, CaseIterable, Sendable {
         case .achats, .achatsToutes:
             e.toucher(.achats)
             e.toutes = self == .achatsToutes
+        case .achatsPrepare:
+            vide(e, prepare: true)
+            e.toucher(.achats)
         case .achatsNovembre:
-            // Une est arrivée, il n'a pas une autre : le compte les garde toutes.
+            // Rien d'autre dans l'année. Une est arrivée, il n'a pas une autre : le compte les garde toutes.
             reculer(e)
+            e.base.bilan = nil
+            e.recalculer()
             e.toucher(.achats)
+        case .achatsDemandees:
+            e.toucher(.achats)
+            // Un fournisseur dont tout est demandé, un autre dont il reste celles du mois.
+            for g in (e.bilan?.gestes ?? []).filter({ $0.genre == .mail }).prefix(2) { e.noter(g, .demande) }
+        case .ligneSeule:
+            e.toucher(.achats)
+            if case .une(let a)? = e.lignes(e.parFournisseur).aEnvoyer.last { e.ligne = a.id }
+        case .achatsBeaucoup, .achatsCherche, .achatsSomme:
+            beaucoup(e, a)
+            e.toucher(.achats)
+            if self == .achatsCherche { e.recherche = "du" }
+            if self == .achatsSomme, let une = e.achats.first(where: \.aEnvoyer)?.montant { e.recherche = String(une.centimes / 100) }
+        case .fournisseur, .fournisseurReste, .photoFournisseur:
+            // Trois factures de décembre et dix-sept plus anciennes, qu'un seul mail peut demander.
+            guard let f = e.mois?.fournisseurs.first(where: { $0.nature.estAchat && $0.paiements.count > 1 }) else { return }
+            e.ouvrir(chez: f.clef)
+            if self == .fournisseurReste, let g = e.chez(f.clef)?.geste { e.noter(g, .demande) }
+            guard self == .photoFournisseur else { break }
+            e.photographier(.papier(nil), chez: f.clef)
+            await calme(e)
+        case .fournisseurBeaucoup:
+            beaucoup(e, a)
+            if let c = e.parFournisseur.first { e.ouvrir(chez: c.id) }
+        case .fournisseurTickets:
+            // Le carburant : on ne sait pas qui a vendu, et chaque ligne dit sa station.
+            beaucoup(e, a)
+            guard let c = e.parFournisseur.first(where: { $0.geste?.unParUn == true && $0.manquent > 1 }) else { return }
+            e.ouvrir(chez: c.id)
+            e.ligne = e.montres(c).first?.achats.first?.id
+        case .anneeBeaucoup:
+            beaucoup(e, a)
+            e.ouvrir(.annee, dans: .achats)
         case .ligne, .ligneArrivee, .ligneSans, .sans, .sansForce, .retrouvee:
-            guard let la = e.achats.last(where: \.aEnvoyer), let (_, p) = e.fournisseur(de: la.id) else { return }
-            e.toucher(.achats)
+            // Il en manque plusieurs chez ce fournisseur : la ligne s'ouvre sur sa page.
+            guard let la = e.achats.last(where: \.aEnvoyer), let (f, p) = e.fournisseur(de: la.id) else { return }
+            e.ouvrir(chez: f.clef)
             e.ligne = p.id
             switch self {
             case .ligneArrivee: await prendre(e, .papier(p.id))
@@ -310,11 +346,17 @@ public enum Vitrine: String, CaseIterable, Sendable {
             if self == .anneeSans { await e.passerOutre(g) }
             if self == .anneeEnvoye { e.noter(g, .demande) }
         case .anneeTicket, .anneeBonne, .anneeCommence:
-            // Une seule facture à retrouver, ou dix-sept.
-            guard let g = e.geste(self == .anneeCommence ? "primeurs" : "froid") else { return }
+            // Une ancienne facture à retrouver, ou vingt à la suite.
+            guard let g = e.geste(self == .anneeCommence ? "primeurs" : "froid"), let p = g.paiements?.first else { return }
             e.ouvrir(.annee, dans: .achats)
-            e.ouvrir(.geste(g.id))
-            await prendre(e, .geste(g.id))
+            e.ouvrir(e.page(de: g))
+            guard self != .anneeCommence else {
+                e.photographier(.papier(nil), chez: g.clef)
+                await calme(e)
+                return await declencher(e)
+            }
+            e.ligne = p.id
+            await prendre(e, .papier(p.id))
             guard self == .anneeBonne else { break }
             // D'abord le ticket de carte, puis la vraie facture.
             e.reprendrePhoto()
@@ -419,12 +461,27 @@ public enum Vitrine: String, CaseIterable, Sendable {
     /// Le papier qui manque, de cette nature.
     private func premier(_ e: Espace, _ n: Nature) -> Paiement? { e.mois?.fournisseurs.first { $0.nature == n }?.manquants.first }
 
-    /// Ouvre ce geste de l'année.
+    /// Ouvre ce geste de l'année : ses factures une par une, ou le stock et la caisse.
     private func geste(_ e: Espace, _ genre: Geste.Genre) -> Geste? {
         guard let g = e.bilan?.gestes.first(where: { $0.genre == genre }) else { return nil }
         e.ouvrir(.annee, dans: .achats)
-        e.ouvrir(.geste(g.id))
+        e.ouvrir(e.page(de: g))
         return g
+    }
+
+    /// Une société qu'on vient d'ouvrir : aucun papier, aucune demande. Ses achats sont peut-être encore à lire.
+    private func vide(_ e: Espace, prepare: Bool) {
+        e.base = Manque(enPreparation: prepare)
+        e.baseGestion = nil
+        e.recalculer()
+        e.papiers = []
+    }
+
+    /// La même société, à qui il manque plus de quatre cents factures.
+    private func beaucoup(_ e: Espace, _ a: AppareilExemple) {
+        guard let m = a.pile.beaucoup else { return }
+        e.base = m
+        e.recalculer()
     }
 
     /// Le panneau « Je ne l'ai pas », avec la réponse qu'il touche.

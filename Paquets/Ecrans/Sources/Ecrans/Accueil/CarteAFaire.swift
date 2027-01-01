@@ -65,7 +65,7 @@ struct CarteAFaire: View {
             .contentShape(.rect)
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isButton)
-            .accessibilityAction { espace.aller(.cartes) }
+            .accessibilityAction { espace.agrandir(carte) }
             Button(mots.bouton) { agir(mots) }
                 .buttonStyle(BoutonDePetiteCarte(fort: mots.ouvre, etroit: m.etroit))
         }
@@ -79,7 +79,7 @@ struct CarteAFaire: View {
         ViewThatFits(in: .horizontal) {
             mots.texte(taille, .regular, .gris).lineLimit(1)
             mots.texte(taille - 1, .regular, .gris).lineLimit(1)
-            mots.texte(taille - 1, .regular, .gris).lineLimit(2).minimumScaleFactor(0.85)
+            mots.texte(taille - 1, .regular, .gris).lineLimit(2).minimumScaleFactor(m.grandTexte ? 0.7 : 0.85)
         }
     }
 

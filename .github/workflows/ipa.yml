@@ -14,7 +14,11 @@ concurrency:
 
 jobs:
   regard:
-    runs-on: macos-26
+    runs-on: ${{ matrix.machine }}
+    strategy:
+      fail-fast: false
+      matrix:
+        machine: [macos-26, macos-15-intel]
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -28,6 +32,6 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: regard
+          name: regard-${{ matrix.machine }}
           path: scenes
           retention-days: 3

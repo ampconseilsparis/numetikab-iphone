@@ -261,6 +261,51 @@ func suivre(_ nom: String, _ etapes: [(String, CIImage, Int, Int, Bool?)]) {
     }
 }
 
+// MARK: Une page sur un écran
+
+/// Une page montrée par un écran, telle que la première découpe la laisse : du noir autour, de travers, et les rayures de l'écran. Coins depuis le haut à gauche.
+func surEcran(_ papiers: [(CGImage, [CGPoint])], _ w: Int, _ h: Int, autour: CGFloat = 0.13, mot: String? = nil) -> CGImage {
+    var i = CIImage(cgImage: toile(w, h) { c in
+        remplir(c, CGRect(x: 0, y: 0, width: w, height: h), gris(autour))
+        if let mot { ecrire(mot, CGFloat(w) * 0.04, CGFloat(h) * 0.5, CGFloat(w) * 0.03, blanc: 0.9) }
+    })
+    for (papier, coins) in papiers {
+        let f = CIFilter.perspectiveTransform(), p = coins.map { CGPoint(x: $0.x * CGFloat(w), y: (1 - $0.y) * CGFloat(h)) }
+        f.inputImage = CIImage(cgImage: papier)
+        (f.topLeft, f.topRight, f.bottomRight, f.bottomLeft) = (p[0], p[1], p[2], p[3])
+        i = f.outputImage!.composited(over: i)
+    }
+    let r = CGRect(x: 0, y: 0, width: w, height: h), rayures = CIFilter.stripesGenerator()
+    rayures.color0 = CIColor(red: 1, green: 0.7, blue: 0.8, alpha: 0.16)
+    rayures.color1 = CIColor(red: 0.7, green: 1, blue: 0.9, alpha: 0.16)
+    rayures.width = 23
+    rayures.sharpness = 0.2
+    let dessus = rayures.outputImage!.transformed(by: CGAffineTransform(rotationAngle: 0.5)).cropped(to: r)
+    return ci.createCGImage(dessus.composited(over: i).clampedToExtent().applyingGaussianBlur(sigma: 1.2).cropped(to: r), from: r)!
+}
+
+/// La part de l'image qui est noire.
+func noir(_ i: CIImage) -> Double {
+    let n = 100, e = i.extent, cadre = CGRect(x: 0, y: 0, width: n, height: n)
+    let petite = i.transformed(by: CGAffineTransform(scaleX: CGFloat(n) / e.width, y: CGFloat(n) / e.height).translatedBy(x: -e.minX, y: -e.minY))
+    let c = CGContext(data: nil, width: n, height: n, bitsPerComponent: 8, bytesPerRow: n, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue)!
+    c.draw(ci.createCGImage(petite, from: cadre)!, in: cadre)
+    let p = c.data!.assumingMemoryBound(to: UInt8.self)
+    return Double((0..<n * n).count { p[$0] < 90 }) / Double(n * n)
+}
+
+func resserrer(_ nom: String, _ image: CGImage, serre: Bool) {
+    let avant = CIImage(cgImage: image)
+    var apres = avant
+    let ms = duree { apres = Quadrilatere.resserrer(avant) }
+    let change = apres.extent.size != avant.extent.size, reste = noir(apres), forme = apres.extent.height / apres.extent.width
+    // Une page A4 ressort en A4, sans noir autour.
+    let bon = change == serre && (!serre || (reste < 0.05 && forme > 1.2 && forme < 1.7))
+    if !bon { fautes += 1 }
+    print("\(bon ? "bon  " : "FAUX ") \(nom) : \(change ? "resserrée" : "laissée"), noir \(Int(noir(avant) * 100)) puis \(Int(reste * 100)) %, hauteur sur largeur \(String(format: "%.2f", forme)), \(ms) ms")
+    garder(ci.createCGImage(apres, from: apres.extent)!, "ecran-" + nom.replacingOccurrences(of: " ", with: "-"))
+}
+
 // MARK: Les scènes
 
 let t = ticket(), long = ticket(lignes: 26), a4 = facture(), carte = ticketCarte()
@@ -299,6 +344,20 @@ do {
     if !bon { fautes += 1 }
     print("\(bon ? "bon  " : "FAUX ") portable : voit \(f.guet.nets), reconnu \(dit(f.guet.reconnus))")
 }
+
+let c = { (x: CGFloat, y: CGFloat) in CGPoint(x: x, y: y) }
+resserrer("page penchee", surEcran([(a4, [c(0.31, 0), c(0.995, 0), c(0.75, 0.985), c(0.24, 0.985)])], 2564, 2393), serre: true)
+resserrer("page vue d en bas", surEcran([(a4, [c(0.01, 0.01), c(0.99, 0.01), c(0.79, 0.96), c(0.26, 0.96)])], 1857, 2600), serre: true)
+resserrer("page au milieu", surEcran([(a4, [c(0.2, 0.06), c(0.82, 0.05), c(0.84, 0.95), c(0.18, 0.94)])], 2000, 2000), serre: true)
+// Un mot reste dehors, ou une seconde page : on garde tout.
+resserrer("deux tickets l un sous l autre", surEcran([(t, [c(0.04, 0), c(0.96, 0), c(0.84, 0.56), c(0.16, 0.56)]), (carte, [c(0.17, 0.58), c(0.83, 0.58), c(0.7, 0.96), c(0.3, 0.96)])], 900, 2600), serre: false)
+resserrer("un mot a cote", surEcran([(a4, [c(0.31, 0.02), c(0.99, 0.02), c(0.8, 0.98), c(0.26, 0.98)])], 2400, 2400, mot: "Total 214,60"), serre: false)
+// Déjà bien découpés : rien à refaire.
+resserrer("facture deja droite", a4, serre: false)
+resserrer("ticket deja droit", t, serre: false)
+resserrer("ticket long deja droit", long, serre: false)
+resserrer("ticket de carte deja droit", carte, serre: false)
+resserrer("livre deja droit", livre(), serre: false)
 
 let table = bois()
 suivre("deux papiers l'un apres l'autre", [

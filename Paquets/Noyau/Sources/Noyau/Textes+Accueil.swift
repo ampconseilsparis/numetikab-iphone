@@ -6,6 +6,8 @@ extension Textes {
         public static let fichier = "Fichier"
         public static func ilManque(_ n: Int) -> String { t(n > 1 ? "Il manque \(n) papiers" : "Il manque un papier") }
         public static func sansFacture(_ m: Montant) -> String { t("\(m.rond) payés sans facture") }
+        /// Le nombre d'au-dessus ne parle que de ce mois-là.
+        public static func pour(_ mois: Int) -> String { t("Pour \(Jour.nom(duMois: mois))") }
         public static let unParUn = t("Montrez-les-moi un par un")
         public static let montrezLe = t("Montrez-le-moi")
         public static let montrezCePapier = t("Montrez-moi ce papier")
@@ -46,6 +48,9 @@ extension Textes {
         }
         public static func merci(_ prenom: String) -> String { t(prenom.isEmpty ? "Merci" : "Merci \(prenom)") }
         public static let plusRien = t("Vous n’avez plus rien à envoyer")
+        /// Ses achats n'ont pas encore été lus : ni « merci », ni « tout est là ».
+        public static func bonjour(_ prenom: String) -> String { t(prenom.isEmpty ? "Bonjour" : "Bonjour \(prenom)") }
+        public static let jePrepare = t("Je prépare votre liste")
         public static let posezIci = t("Posez un papier ici.\nJe le prends tout seul.")
         public static let posezEtTouchez = t("Posez un papier ici,\npuis touchez le bouton blanc.")
         public static let prendre = t("Prendre la photo")
@@ -59,6 +64,8 @@ extension Textes {
         }
         public static func tva(_ m: Montant) -> String { t("\(m.rond) de TVA récupérés") }
         public static func deja(_ nature: Nature) -> String { t(nature.estFeminin ? "Vous l’aviez déjà envoyée" : "Vous l’aviez déjà envoyé") }
+        /// C'est pourtant bien celle-là qu'il veut envoyer.
+        public static let renvoyer = "Renvoyer"
         public static func pasDansLaListe(_ nature: Nature) -> String { t(nature.estFeminin ? "Elle n’était pas dans la liste" : "Il n’était pas dans la liste") }
         public static func garde(_ nature: Nature) -> String { t(nature.estFeminin ? "Elle partira avec le réseau" : "Il partira avec le réseau") }
 
@@ -116,6 +123,8 @@ extension Textes {
         public static func ilEnManque(_ n: Int) -> String { t("Il en manque \(n)") }
         public static func toutesArrivees(_ mois: Int?) -> String { t("Toutes vos factures \(mois.map { Textes.Factures.de($0) + " " } ?? "")sont arrivées") }
         public static let rienAchete = t("Aucune facture à envoyer pour le moment")
+        public static let listeSePrepare = t("Votre liste se prépare")
+        public static let envoyerDeja = t("Vous pouvez déjà envoyer vos factures.")
         public static let aEnvoyer = t("À envoyer")
         public static let toutes = "Toutes"
         public static func sur(_ n: Int, _ total: Int) -> String { t("\(n) sur \(total)") }

@@ -51,6 +51,9 @@ extension Espace {
             guard let g = geste(id) else { return Paroles.merci }
             if g.genre == .chiffres, g.etat == nil { return paroleDesChiffres }
             return force == id ? Paroles.sansFacture : Paroles.geste(g)
+        case .fournisseur(let clef):
+            guard let g = chez(clef)?.geste else { return Paroles.merci }
+            return force == g.id ? Paroles.sansFacture : Paroles.geste(g)
         case .rayon: return Paroles.rayon
         case .equipe: return equipe.map(Paroles.equipe) ?? Paroles.equipeVide
         case .salarie(let id): return salarie(id).map(Paroles.salarie) ?? Paroles.equipeVide
@@ -174,9 +177,12 @@ extension Espace {
         typealias T = Textes.Accueil
         let n = mois?.reste ?? 0
         if n > 0 {
-            let du = sansFacture
+            // Il en manque aussi plus tôt dans l'année : ce nombre-là ne parle que du mois.
+            if (bilan?.aEnvoyer ?? 0) > 0, let quand = mois?.moisDesPapiers { return EnTete(T.ilManque(n), T.pour(quand)) }
+            let du = sansFactureDuMois
             return EnTete(T.ilManque(n), du > .zero ? T.sansFacture(du) : n > 1 ? T.unParUn : T.montrezLe)
         }
+        if enPreparation { return EnTete(T.bonjour(prenom), T.jePrepare) }
         let cartes = jeu
         guard !cartes.isEmpty else { return EnTete(T.merci(prenom), T.plusRien, .content) }
         var questions = 0, signatures = 0
@@ -221,6 +227,7 @@ extension Espace {
         case .geste(let id):
             let etat = geste(id)?.etat
             return etat == .recu || etat == .attend || etat == .lecture ? .verte : .jaune
+        case .fournisseur(let clef): return (chez(clef)?.manquent ?? 0) > 0 ? .jaune : .verte
         case nil: return jeu.isEmpty ? .verte : .jaune
         }
     }

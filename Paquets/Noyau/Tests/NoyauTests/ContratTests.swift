@@ -36,6 +36,12 @@ struct ContratTests {
         #expect(try lu.mot == "Il date de 2023." && Contrat.lire(Fournisseur.self, Contrat.ecrire(lu)) == lu)
     }
 
+    /// Une société pas encore lue le dit. Un cabinet qui ne sait pas encore le dire se lit comme avant.
+    @Test func laListeSePrepare() throws {
+        let neuve = try Contrat.lire(Manque.self, Data(#"{"societe": "a", "en_preparation": true}"#.utf8)), lue: Manque = try Exemples.lire("contrat-v1/manque.json")
+        #expect(try neuve.enPreparation == true && neuve.mois == nil && Contrat.lire(Manque.self, Contrat.ecrire(neuve)) == neuve && lue.enPreparation == nil)
+    }
+
     /// Ce que l'étape 4 ajoute, chez un vrai client.
     @Test func lesVraiesDonneesSeLisent() throws {
         let annee: Manque = try Exemples.lire("contrat-v1/annee.json"), b = try #require(annee.bilan)

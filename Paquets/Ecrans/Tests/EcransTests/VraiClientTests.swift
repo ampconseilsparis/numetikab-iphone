@@ -66,6 +66,32 @@ struct VraiClientTests {
         #expect(e.porte == .fermee && e.documents == .aucun && e.gestion == nil && e.bilan == nil && e.jeu.isEmpty)
     }
 
+    /// Sa société vient d'être ouverte : la liste se prépare, puis elle arrive toute seule.
+    @Test func laListeSePrepare() async throws {
+        var m = Manque(societe: "boulangerie-lune", enPreparation: true)
+        let e = try await ouvrir(m)
+        e.baseGestion = nil
+        e.recalculer()
+        let prepare = Espace.EnTete(Textes.Accueil.bonjour(e.prenom), Textes.Accueil.jePrepare)
+        #expect(e.enPreparation && e.jeu.isEmpty && !e.moisFini && e.enTete == prepare)
+        // Il lui manque déjà un relevé : c'est lui qu'on demande.
+        var mois = try #require(try Self.lire("manque.json", Manque.self).mois)
+        mois.fournisseurs = mois.fournisseurs.filter { $0.nature == .releve }
+        mois.question = nil
+        m.mois = mois
+        e.base = m
+        e.recalculer()
+        #expect(e.enTete.titre == Textes.Accueil.ilManque(mois.reste) && mois.reste > 0)
+        // Il est arrivé, mais le mois n'est pas complet pour autant.
+        for p in mois.fournisseurs.flatMap(\.paiements) { e.base.mois?.noter(.recu(papier: p.id), pour: p.id) }
+        e.recalculer()
+        #expect(e.enTete == prepare && !e.moisFini)
+        // Ses achats sont lus : la phrase s'en va, et la carte du mois complet revient.
+        e.base.enPreparation = nil
+        e.recalculer()
+        #expect(!e.enPreparation && e.moisFini && e.enTete.titre == Textes.Accueil.merci(e.prenom))
+    }
+
     // MARK: L'année
 
     /// Rien ce mois-ci, mais l'année attend encore : il ne dit pas que c'est fini.
@@ -97,7 +123,8 @@ struct VraiClientTests {
         await source.lire(recu)
         let g = try #require(e.bilan?.gestes.first)
         e.ouvrir(.annee, dans: .achats)
-        e.ouvrir(.geste(g.id))
+        e.ouvrir(e.page(de: g))
+        #expect(e.page == .fournisseur(g.clef))
         e.choisir(.fichiers, pour: .geste(g.id))
         #expect(e.selecteur == .fichiers)
         e.selecteur = nil
@@ -135,6 +162,66 @@ struct VraiClientTests {
         #expect(e.bilan == nil && e.jeu.isEmpty && e.manquent(.documents) == 0)
     }
 
+    // MARK: Des centaines de factures
+
+    /// Quatre cent six factures chez soixante et un fournisseurs : la pastille, la pochette et la liste disent le même nombre.
+    @Test func desCentainesDeFactures() async throws {
+        let e = try await ouvrir(try Self.lire("../scenario/beaucoup.json", Manque.self))
+        let tous = e.parFournisseur, (ici, partis) = e.lignes(tous)
+        #expect(e.manquent(.achats) == 406 && e.sansFacture == Montant(centimes: 20_767_462))
+        #expect(tous.count == 61 && ici.count == 61 && partis.isEmpty)
+        #expect(tous.reduce(0) { $0 + $1.manquent } == 406 && tous.reduce(Montant.zero) { $0 + $1.montant } == e.sansFacture)
+        // Celles de décembre et celles d'avant sont ensemble, le plus gros en haut. Une seule facture garde sa ligne à elle.
+        #expect(tous[0].nom == "Halles Moreau" && tous[0].manquent == 55 && zip(tous, tous.dropFirst()).allSatisfy { $0.montant >= $1.montant })
+        #expect(Espace.gros(tous) == 3 && ici.count { if case .une = $0 { true } else { false } } == 27)
+        // L'appareil photo, lui, ne parle que du mois demandé.
+        #expect(e.mois?.reste == 28 && e.enTete == Espace.EnTete(Textes.Accueil.ilManque(28), Textes.Accueil.pour(12)))
+    }
+
+    /// Il en montre une, sans rien toucher avant : elle trouve sa place parmi les quatre cents. Puis toutes celles d'un fournisseur, d'un coup.
+    @Test func ellesSeRangentToutesSeules() async throws {
+        let e = try await ouvrir(try Self.lire("../scenario/beaucoup.json", Manque.self))
+        func facture(_ a: Espace.Achat) -> Cliche {
+            Cliche(fichier: Data(a.id.utf8), lecture: Lecture(nature: .facture, fournisseur: a.nom, jour: a.jour, montant: a.montant), origine: .fichier)
+        }
+        let une = try #require(e.achats.first { $0.chez == "boissons dorval" && $0.aEnvoyer })
+        e.choisir(.fichiers, pour: .papier(nil))
+        e.selecteur = nil
+        appareil.devant = [facture(une)]
+        await e.recevoirFichiers([Data("une".utf8)], origine: .fichier)
+        let depose = await source.deposes.last
+        #expect(depose?.paiement == une.id && e.manquent(.achats) == 405 && e.chez("boissons dorval")?.manquent == 54)
+
+        let siennes = e.achats.filter { $0.chez == "halles moreau" && $0.aEnvoyer }
+        e.ouvrir(chez: "halles moreau")
+        e.choisir(.fichiers, pour: .papier(nil), chez: "halles moreau")
+        e.selecteur = nil
+        appareil.devant = siennes.map(facture)
+        await e.recevoirFichiers([Data("toutes".utf8)], origine: .fichier)
+        #expect(siennes.count == 55 && e.chez("halles moreau")?.manquent == 0 && e.manquent(.achats) == 350)
+        // Plus rien chez lui : la liste revient, et le suivant est en haut.
+        #expect(e.page == nil && e.lignes(e.parFournisseur).aEnvoyer.first?.id == "chez-boissons dorval")
+    }
+
+    /// « Carburant » n'est pas un fournisseur : rien à lui écrire. Chaque ligne dit sa station, et un ticket la retrouve par sa somme et son jour.
+    @Test func leCarburantTicketParTicket() async throws {
+        let e = try await ouvrir(try Self.lire("../scenario/beaucoup.json", Manque.self))
+        let c = try #require(e.chez("carburant")), g = try #require(c.geste)
+        #expect(g.unParUn && g.corps == nil && c.manquent == 36 && e.resume(c) == Textes.Pochettes.factures(36, .facture, nil))
+        #expect(c.achats.allSatisfy { $0.moyen?.contains("chez") == true && !$0.ou.isEmpty } && Set(c.achats.map(\.moyen)).count == 3)
+        #expect(Textes.Bilan.resume(g) == Typo.afficher("33 factures à photographier") && Textes.Factures.photos(c.manquent) == Textes.Factures.photo)
+        let plein = try #require(c.achats.first { $0.aEnvoyer })
+        e.ouvrir(chez: c.id)
+        e.choisir(.fichiers, pour: .papier(nil), chez: c.id)
+        e.selecteur = nil
+        appareil.devant = [Cliche(fichier: Data("plein".utf8), lecture: Lecture(nature: .facture, fournisseur: "Station du Lac", jour: plein.jour, montant: plein.montant), origine: .fichier)]
+        await e.recevoirFichiers([Data("plein".utf8)], origine: .fichier)
+        #expect(await source.deposes.last?.paiement == plein.id && e.chez("carburant")?.manquent == 35)
+        // Un chèque non plus ne dit pas à qui : seule, sa facture garde sa ligne.
+        let cheque = try #require(e.parFournisseur.first { $0.nom.hasPrefix("Chèque") })
+        #expect(cheque.geste?.unParUn == true && cheque.manquent == 1 && cheque.achats.first?.moyen == nil && cheque.achats.first?.ou.isEmpty == false)
+    }
+
     // MARK: Le mois
 
     /// Fin décembre, le cabinet demande encore ceux de novembre : on parle de novembre, et le compte garde ceux qui sont arrivés.
@@ -149,7 +236,8 @@ struct VraiClientTests {
         mois.noter(.recu(papier: "un"), pour: "primeurs-1")
         mois.noter(.explique(.dejaEnvoyee), pour: "four-1")
         m.mois = mois
-        let e = try await ouvrir(m), tous = e.achatsDuMois
+        m.bilan = nil
+        let e = try await ouvrir(m), tous = e.achatsAttendus
         #expect(e.mois?.moisDesPapiers == 11)
         #expect(tous.map(\.id) == ["primeurs-1", "primeurs-2", "froid-1", "four-1", "primeurs-3"])
         #expect(tous.count { $0.etat == .recu(papier: "un") } == 1 && e.manquent(.achats) == 3)
