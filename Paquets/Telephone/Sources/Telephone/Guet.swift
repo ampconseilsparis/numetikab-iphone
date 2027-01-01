@@ -12,6 +12,13 @@ nonisolated struct Quadrilatere: Equatable, Sendable {
     var basDroite: CGPoint
     var basGauche: CGPoint
 
+    init(_ hautGauche: CGPoint, _ hautDroite: CGPoint, _ basDroite: CGPoint, _ basGauche: CGPoint) {
+        self.hautGauche = hautGauche
+        self.hautDroite = hautDroite
+        self.basDroite = basDroite
+        self.basGauche = basGauche
+    }
+
     /// Vision compte depuis le bas.
     init(_ o: VNRectangleObservation) {
         let r = { (p: CGPoint) in CGPoint(x: p.x, y: 1 - p.y) }
@@ -109,31 +116,53 @@ nonisolated struct Quadrilatere: Equatable, Sendable {
         return filtre.outputImage ?? image
     }
 
-    /// Une page photographiée sur un écran garde le noir qui l'entoure, et reste de travers : on la cherche une seconde fois, dans ce qui vient d'être
-    /// découpé. Dès qu'un mot resterait dehors, on n'y touche pas : ce sont peut-être deux tickets.
-    static func resserrer(_ image: CIImage) -> CIImage {
-        let demande = VNImageRequestHandler(ciImage: image)
-        guard let page = reperer(demande, plusieurs: false).first, page.aire > 0.25, page.aire < 0.93, page.entoureeDeNoir(image) else { return image }
-        let mots = Mot.lire(demande, vite: true)
-        return page.ecrit(mots) && page.siens(mots).count == mots.count ? page.redresser(image) : image
+    /// Le papier découpé. Une page photographiée sur un écran garde le noir qui l'entoure, et reste de travers : on la cherche une seconde fois, dans ce
+    /// qui vient d'être découpé. Dès qu'un mot resterait dehors, on n'y touche pas : ce sont peut-être deux tickets. L'horloge de l'ordinateur ne compte pas.
+    func decouper(_ image: CIImage) -> CIImage {
+        let coupe = redresser(image), demande = VNImageRequestHandler(ciImage: coupe)
+        guard let page = Self.reperer(demande, plusieurs: false).first, page.aire > 0.25, page.aire < 0.93, page.entoureeDeNoir(coupe) else { return coupe }
+        let mots = Mot.lire(demande, vite: true), siens = page.siens(mots)
+        // Depuis la photo, et pas depuis la découpe : sans la vraie perspective, la page ressortirait étirée.
+        return page.ecrit(mots) && mots.allSatisfy { siens.contains($0) || $0.horloge } ? dedans(page).redresser(image) : coupe
+    }
+
+    /// Ce qui a été trouvé dans la découpe, remis à sa place dans l'image entière.
+    func dedans(_ q: Quadrilatere) -> Quadrilatere {
+        let c = coins
+        let a = CGPoint(x: c[1].x - c[2].x, y: c[1].y - c[2].y), b = CGPoint(x: c[3].x - c[2].x, y: c[3].y - c[2].y)
+        let s = CGPoint(x: c[0].x - c[1].x + c[2].x - c[3].x, y: c[0].y - c[1].y + c[2].y - c[3].y)
+        let aire: CGFloat = a.x * b.y - b.x * a.y
+        guard abs(aire) > 1e-6 else { return self }
+        let g: CGFloat = (s.x * b.y - b.x * s.y) / aire, h: CGFloat = (a.x * s.y - s.x * a.y) / aire
+        let droite = CGPoint(x: c[1].x - c[0].x + g * c[1].x, y: c[1].y - c[0].y + g * c[1].y)
+        let bas = CGPoint(x: c[3].x - c[0].x + h * c[3].x, y: c[3].y - c[0].y + h * c[3].y)
+        let place = { (p: CGPoint) -> CGPoint in
+            let fuite: CGFloat = g * p.x + h * p.y + 1
+            return CGPoint(x: (droite.x * p.x + bas.x * p.y + c[0].x) / fuite, y: (droite.y * p.x + bas.y * p.y + c[0].y) / fuite)
+        }
+        return Quadrilatere(place(q.hautGauche), place(q.hautDroite), place(q.basDroite), place(q.basGauche))
     }
 
     /// Bien plus sombre dehors que dedans : c'est l'écran qu'on voit autour, pas le reste de la feuille.
     private func entoureeDeNoir(_ image: CIImage) -> Bool {
         let n = 48, e = image.extent, petite = CGAffineTransform(scaleX: CGFloat(n) / e.width, y: CGFloat(n) / e.height).translatedBy(x: -e.minX, y: -e.minY)
         let cadre = CGRect(x: 0, y: 0, width: n, height: n)
-        guard let vue = CIContext().createCGImage(image.transformed(by: petite), from: cadre),
-              let gris = CGContext(data: nil, width: n, height: n, bitsPerComponent: 8, bytesPerRow: n, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue)
-        else { return false }
-        gris.draw(vue, in: cadre)
-        guard let points = gris.data?.assumingMemoryBound(to: UInt8.self) else { return false }
+        var points = [UInt8](repeating: 0, count: n * n)
+        let vu = points.withUnsafeMutableBytes { place -> Bool in
+            guard let vue = CIContext().createCGImage(image.transformed(by: petite), from: cadre),
+                  let gris = CGContext(data: place.baseAddress, width: n, height: n, bitsPerComponent: 8, bytesPerRow: n, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue)
+            else { return false }
+            gris.draw(vue, in: cadre)
+            return true
+        }
+        guard vu else { return false }
         var dedans = (somme: 0, n: 0), dehors = (somme: 0, n: 0)
-        for i in 0..<n * n {
+        for (i, clair) in points.enumerated() {
             // La première ligne est celle du haut, comme nos coins.
             if couvre(CGPoint(x: (CGFloat(i % n) + 0.5) / CGFloat(n), y: (CGFloat(i / n) + 0.5) / CGFloat(n))) {
-                dedans = (dedans.somme + Int(points[i]), dedans.n + 1)
+                dedans = (dedans.somme + Int(clair), dedans.n + 1)
             } else {
-                dehors = (dehors.somme + Int(points[i]), dehors.n + 1)
+                dehors = (dehors.somme + Int(clair), dehors.n + 1)
             }
         }
         return dedans.n > 0 && dehors.n > 0 && dehors.somme * dedans.n * 10 < dedans.somme * dehors.n * 6
@@ -158,6 +187,13 @@ nonisolated struct Mot: Equatable, Sendable {
             guard let t = o.topCandidates(1).first else { return nil }
             let c = o.boundingBox
             return Mot(texte: t.string, cadre: CGRect(x: c.minX, y: 1 - c.maxY, width: c.width, height: c.height))
+        }
+    }
+
+    /// Une heure, une date, ou des icônes prises pour des lettres : rien qui vienne d'un papier.
+    var horloge: Bool {
+        texte.split(separator: " ").allSatisfy { m in
+            m.count < 2 || m.wholeMatch(of: #/\d{1,2}:\d{2}|\d{1,2}/\d{1,2}/\d{2,4}/#) != nil
         }
     }
 

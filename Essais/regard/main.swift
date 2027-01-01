@@ -264,123 +264,191 @@ func suivre(_ nom: String, _ etapes: [(String, CIImage, Int, Int, Bool?)]) {
     }
 }
 
-// MARK: Une page sur un écran
+// MARK: Une page sur un écran d'ordinateur
 
-/// Une page montrée par un écran, telle que la première découpe la laisse : du noir autour, de travers, et les rayures de l'écran. Coins depuis le haut à gauche.
-func surEcran(_ papiers: [(CGImage, [CGPoint])], _ w: Int, _ h: Int, autour: CGFloat = 0.13, mot: String? = nil) -> CGImage {
-    var i = CIImage(cgImage: toile(w, h) { c in
-        remplir(c, CGRect(x: 0, y: 0, width: w, height: h), gris(autour))
-        if let mot { ecrire(mot, CGFloat(w) * 0.04, CGFloat(h) * 0.5, CGFloat(w) * 0.03, blanc: 0.9) }
-    })
-    for (papier, coins) in papiers {
-        let f = CIFilter.perspectiveTransform(), lw = CGFloat(w), lh = CGFloat(h)
-        let p: [CGPoint] = coins.map { (q: CGPoint) -> CGPoint in CGPoint(x: q.x * lw, y: lh - q.y * lh) }
-        f.inputImage = CIImage(cgImage: papier)
-        f.topLeft = p[0]
-        f.topRight = p[1]
-        f.bottomRight = p[2]
-        f.bottomLeft = p[3]
-        i = f.outputImage!.composited(over: i)
+/// L'écran : le noir de la visionneuse, une page ou deux, et parfois la barre du bas avec l'heure, ou un mot à côté. Les pages se placent depuis le haut à gauche.
+func visionneuse(_ pages: [(CGImage, CGRect)], _ w: Int = 2400, _ h: Int = 1900, barre: Bool = false, mot: String? = nil) -> CGImage {
+    toile(w, h) { c in
+        let lw = CGFloat(w), lh = CGFloat(h)
+        remplir(c, CGRect(x: 0, y: 0, width: w, height: h), gris(0.12))
+        for (page, place) in pages {
+            // `draw` met le haut de l'image en bas quand la toile compte depuis le haut.
+            c.saveGState()
+            c.translateBy(x: place.minX, y: place.maxY)
+            c.scaleBy(x: 1, y: -1)
+            c.draw(page, in: CGRect(x: 0, y: 0, width: place.width, height: place.height))
+            c.restoreGState()
+        }
+        if let mot { ecrire(mot, lw * 0.03, lh * 0.5, 40, blanc: 0.92) }
+        if barre {
+            remplir(c, CGRect(x: 0, y: lh - 60, width: lw, height: 60), gris(0.86))
+            ecrire("17:45", lw - 40, lh - 56, 22, droite: true)
+            ecrire("01/01/2027", lw - 40, lh - 30, 22, droite: true)
+        }
     }
-    let r = CGRect(x: 0, y: 0, width: w, height: h), rayures = CIFilter.stripesGenerator()
-    rayures.color0 = CIColor(red: 1, green: 0.7, blue: 0.8, alpha: 0.16)
-    rayures.color1 = CIColor(red: 0.7, green: 1, blue: 0.9, alpha: 0.16)
-    rayures.width = 23
-    rayures.sharpness = 0.2
-    let dessus = rayures.outputImage!.transformed(by: CGAffineTransform(rotationAngle: 0.5)).cropped(to: r)
-    return ci.createCGImage(dessus.composited(over: i).clampedToExtent().applyingGaussianBlur(sigma: 1.2).cropped(to: r), from: r)!
+}
+
+let photoLarge = 2160, photoHaute = 2880
+
+/// Un plan pris en photo de biais, comme le voit vraiment un objectif : c'est ce qui permet de retrouver la forme d'une page. `part` : la largeur qu'il prend dans la photo.
+func prendre(_ plan: CGImage, penche: CGFloat = 0, tourne: CGFloat = 0, roule: CGFloat = 0, part: CGFloat = 1.25, rayures: Bool = true) -> CGImage {
+    let lw = CGFloat(plan.width), lh = CGFloat(plan.height), foyer: CGFloat = 2260, r = CGFloat.pi / 180
+    let loin: CGFloat = foyer * lw / (part * CGFloat(photoLarge))
+    let (cp, sp) = (cos(penche * r), sin(penche * r)), (ct, st) = (cos(tourne * r), sin(tourne * r)), (cr, sr) = (cos(roule * r), sin(roule * r))
+    func voir(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
+        let x1: CGFloat = x * cr - y * sr, y1: CGFloat = x * sr + y * cr
+        let y2: CGFloat = y1 * cp, z2: CGFloat = y1 * sp
+        let x3: CGFloat = x1 * ct + z2 * st, z3: CGFloat = z2 * ct - x1 * st
+        let d: CGFloat = loin + z3
+        return CGPoint(x: foyer * x3 / d + CGFloat(photoLarge) / 2, y: foyer * y2 / d + CGFloat(photoHaute) / 2)
+    }
+    let f = CIFilter.perspectiveTransform()
+    f.inputImage = CIImage(cgImage: plan)
+    f.topLeft = voir(-lw / 2, lh / 2)
+    f.topRight = voir(lw / 2, lh / 2)
+    f.bottomRight = voir(lw / 2, -lh / 2)
+    f.bottomLeft = voir(-lw / 2, -lh / 2)
+    let cadre = CGRect(x: 0, y: 0, width: photoLarge, height: photoHaute)
+    var i = f.outputImage!.composited(over: CIImage(color: CIColor(red: 0.2, green: 0.19, blue: 0.18)).cropped(to: cadre))
+    if rayures {
+        // Les rayures colorées d'un écran pris en photo.
+        let b = CIFilter.stripesGenerator()
+        b.color0 = CIColor(red: 1, green: 0.7, blue: 0.8, alpha: 0.14)
+        b.color1 = CIColor(red: 0.7, green: 1, blue: 0.9, alpha: 0.14)
+        b.width = 31
+        b.sharpness = 0.2
+        i = b.outputImage!.transformed(by: CGAffineTransform(rotationAngle: 0.5)).cropped(to: cadre).composited(over: i)
+    }
+    return ci.createCGImage(i.clampedToExtent().applyingGaussianBlur(sigma: 1).cropped(to: cadre), from: cadre)!
 }
 
 /// La part de l'image qui est noire.
 func noir(_ i: CIImage) -> Double {
     let n = 100, e = i.extent, cadre = CGRect(x: 0, y: 0, width: n, height: n)
     let petite = i.transformed(by: CGAffineTransform(scaleX: CGFloat(n) / e.width, y: CGFloat(n) / e.height).translatedBy(x: -e.minX, y: -e.minY))
-    let c = CGContext(data: nil, width: n, height: n, bitsPerComponent: 8, bytesPerRow: n, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue)!
-    c.draw(ci.createCGImage(petite, from: cadre)!, in: cadre)
-    let p = c.data!.assumingMemoryBound(to: UInt8.self)
-    return Double((0..<n * n).count { p[$0] < 90 }) / Double(n * n)
+    var points = [UInt8](repeating: 0, count: n * n)
+    points.withUnsafeMutableBytes { place in
+        let c = CGContext(data: place.baseAddress, width: n, height: n, bitsPerComponent: 8, bytesPerRow: n, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue)!
+        c.draw(ci.createCGImage(petite, from: cadre)!, in: cadre)
+    }
+    return Double(points.count { $0 < 90 }) / Double(n * n)
 }
 
-func resserrer(_ nom: String, _ image: CGImage, serre: Bool) {
-    let avant = CIImage(cgImage: image)
-    var apres = avant
-    let ms = duree { apres = Quadrilatere.resserrer(avant) }
-    let change = apres.extent.size != avant.extent.size, reste = noir(apres), forme = apres.extent.height / apres.extent.width
-    // Une page A4 ressort en A4, sans noir autour.
-    let bon = change == serre && (!serre || (reste < 0.05 && forme > 1.2 && forme < 1.7))
+/// `premier` : où la première recherche a cru voir le papier, quand on veut qu'elle se trompe. `garde` : ce qui doit encore se lire à la fin. `page` : une page A4 seule doit en sortir, à sa forme.
+func decouper(_ nom: String, _ photo: CGImage, premier: [CGPoint]? = nil, garde: [String], page: Bool) {
+    let image = CIImage(cgImage: photo)
+    let trouves = premier.map { [Quadrilatere($0[0], $0[1], $0[2], $0[3])] } ?? Quadrilatere.chercher(VNImageRequestHandler(ciImage: image), plusieurs: true)
+    var droits: [CIImage] = []
+    let ms = duree { droits = trouves.isEmpty ? [image] : trouves.map { $0.decouper(image) } }
+    let avant = trouves.map { $0.redresser(image) }
+    let lus = droits.map { d in Mot.lire(VNImageRequestHandler(ciImage: d), vite: false).map(\.texte).joined(separator: " ") }.joined(separator: " ").replacingOccurrences(of: " ", with: "")
+    let perdus = garde.filter { !lus.contains($0.replacingOccurrences(of: " ", with: "")) }
+    let formes = droits.map { Double($0.extent.height / $0.extent.width) }, noirs = droits.map(noir)
+    let bon = perdus.isEmpty && (!page || (droits.count == 1 && noirs[0] < 0.06 && formes[0] > 1.27 && formes[0] < 1.56))
     if !bon { fautes += 1 }
-    print("\(bon ? "bon  " : "FAUX ") \(nom) : \(change ? "resserrée" : "laissée"), noir \(Int(noir(avant) * 100)) puis \(Int(reste * 100)) %, hauteur sur largeur \(String(format: "%.2f", forme)), \(ms) ms")
-    garder(ci.createCGImage(apres, from: apres.extent)!, "ecran-" + nom.replacingOccurrences(of: " ", with: "-"))
+    let dit = { (v: [Double], f: String) in v.map { String(format: f, $0) }.joined(separator: " ") }
+    print("\(bon ? "bon  " : "FAUX ") \(nom) : \(droits.count) image(s), forme \(dit(avant.map { Double($0.extent.height / $0.extent.width) }, "%.2f")) puis \(dit(formes, "%.2f")), noir \(dit(avant.map(noir), "%.2f")) puis \(dit(noirs, "%.2f"))\(perdus.isEmpty ? "" : ", PERDU : " + perdus.joined(separator: ", ")), \(ms) ms")
+    garder(photo, "photo-" + nom.replacingOccurrences(of: " ", with: "-"))
+    for (n, d) in droits.enumerated() { garder(ci.createCGImage(d, from: d.extent)!, "decoupe-" + nom.replacingOccurrences(of: " ", with: "-") + "-\(n + 1)") }
 }
 
 // MARK: Les scènes
 
 let t = ticket(), long = ticket(lignes: 26), a4 = facture(), carte = ticketCarte()
 let carnet = unie(1480, 2100, NSColor(red: 0.15, green: 0.3, blue: 0.5, alpha: 1), rayon: 40), telephone = unie(720, 1480, gris(0.06), rayon: 90)
+let c = { (x: CGFloat, y: CGFloat) in CGPoint(x: x, y: y) }
+let partie = CommandLine.arguments.count > 2 ? CommandLine.arguments[2] : "tout"
 
-regarder("ticket sur bois", poser(t, bois(), 540, 700, largeur: 520), papiers: 1, connus: true, coupes: 1)
-regarder("ticket de loin", poser(t, bois(), 600, 760, largeur: 320, degres: -8), papiers: 1, connus: true, coupes: 1)
-regarder("ticket long", poser(long, bois(0.35), 540, 720, largeur: 420), papiers: 1, connus: true, coupes: 1)
-regarder("facture A4", poser(a4, bois(), 540, 720, largeur: 880, degres: 2), papiers: 1, connus: true, coupes: 1)
-regarder("facture A4 table claire", poser(a4, claire(), 540, 720, largeur: 860, degres: -3), papiers: 1, connus: true, coupes: 1)
-regarder("facture A4 de loin", poser(a4, bois(0.3), 540, 760, largeur: 600, degres: 6), papiers: 1, connus: true, coupes: 1)
-regarder("ticket de carte", poser(carte, bois(), 540, 720, largeur: 430), papiers: 1, connus: true, coupes: 1)
-regarder("ticket table claire", poser(t, claire(), 540, 720, largeur: 500, degres: 5), papiers: 1, connus: true, coupes: 1)
-regarder("ticket sur carrelage", poser(t, carrelage(), 540, 700, largeur: 480), papiers: 1, connus: true, coupes: 1)
-regarder("deux tickets", poser(t, poser(carte, bois(), 800, 760, largeur: 330, degres: 4), 310, 700, largeur: 400, degres: -3), papiers: 2, connus: true, coupes: 2)
-regarder("ticket a cote d'un carnet", poser(t, poser(carnet, bois(), 830, 740, largeur: 400, degres: 3), 300, 700, largeur: 420, degres: -2), papiers: 1, connus: true, coupes: 1)
-regarder("ticket sur un bureau", poser(t, poser(telephone, poser(clavier(), bois(), 540, 280, largeur: 960, degres: -2), 860, 980, largeur: 250, degres: -5), 340, 920, largeur: 440, degres: 3), papiers: 1, connus: true, coupes: 1)
-regarder("ticket pas net", poser(t, bois(), 540, 700, largeur: 520).clampedToExtent().applyingGaussianBlur(sigma: 2.5), papiers: 1, connus: true, coupes: 1)
-// Couché : il le voit, et attend qu'on appuie.
-regarder("facture en travers", poser(facture(paysage: true), bois(), 540, 720, largeur: 980, degres: 2), papiers: 1, connus: false, coupes: 1)
-regarder("livre", poser(livre(), bois(), 540, 720, largeur: 760), papiers: 1, connus: false, coupes: 1)
-regarder("ecran", poser(ecran(), bois(0.6), 540, 640, largeur: 1040, degres: 0), papiers: 1, connus: false)
-regarder("table", bois(), papiers: 0, coupes: 0)
-regarder("table claire", claire(), papiers: 0)
-regarder("carrelage", carrelage(), papiers: 0, coupes: 0)
-regarder("feuille blanche", poser(unie(2100, 2970, gris(0.97)), bois(), 540, 720, largeur: 800), papiers: 0, coupes: 1)
-regarder("carnet", poser(carnet, bois(), 540, 720, largeur: 640), papiers: 0)
-regarder("telephone", poser(telephone, bois(), 540, 720, largeur: 420), papiers: 0)
-regarder("clavier", poser(clavier(), bois(), 540, 760, largeur: 1000, degres: 1), papiers: 0)
-regarder("bureau", poser(telephone, poser(clavier(), poser(unie(1480, 2100, NSColor(red: 0.6, green: 0.2, blue: 0.2, alpha: 1)), bois(), 250, 1050, largeur: 400, degres: 7), 540, 380, largeur: 960, degres: -2), 800, 1050, largeur: 260, degres: -5), papiers: 0)
-// L'ordinateur ouvert : ni l'un ni l'autre ne part tout seul.
-do {
-    var f = Film()
-    f.montrer(finir(poser(portable(), bois(), 540, 720, largeur: 940, degres: 0)), 26)
-    let bon = f.guet.reconnus != true
-    if !bon { fautes += 1 }
-    print("\(bon ? "bon  " : "FAUX ") portable : voit \(f.guet.nets), reconnu \(dit(f.guet.reconnus))")
+func pagesSurUnEcran() {
+    let feuille = CGRect(x: 620, y: 40, width: 1160, height: 1640), dedans = ["214,60", "203,41", "Primeurs Lacroix"]
+    let seule = visionneuse([(a4, feuille)]), barre = visionneuse([(a4, feuille)], 2400, 1760, barre: true), mot = visionneuse([(a4, feuille)], mot: "Solde 812,35")
+    let suite = visionneuse([(a4, CGRect(x: 620, y: -820, width: 1160, height: 1640)), (t, CGRect(x: 820, y: 860, width: 640, height: 992))])
+    decouper("page de face", prendre(seule), garde: dedans, page: true)
+    decouper("page de biais", prendre(seule, penche: 10, tourne: 18, roule: 3), garde: dedans, page: true)
+    decouper("page vue d en bas", prendre(seule, penche: -22), garde: dedans, page: true)
+    decouper("page et horloge", prendre(barre, penche: 12, tourne: -10), garde: dedans, page: true)
+    // La première recherche a pris tout l'écran, et de travers.
+    decouper("tout l ecran, de face", prendre(seule), premier: [c(0.02, 0.12), c(0.98, 0.09), c(0.97, 0.9), c(0.03, 0.93)], garde: dedans, page: true)
+    decouper("tout l ecran, de biais", prendre(seule, penche: 10, tourne: 18, roule: 3), premier: [c(0.01, 0.1), c(0.99, 0.13), c(0.98, 0.93), c(0.02, 0.88)], garde: dedans, page: true)
+    decouper("tout l ecran, d en bas", prendre(seule, penche: -22), premier: [c(0.01, 0.1), c(0.99, 0.08), c(0.97, 0.94), c(0.03, 0.92)], garde: dedans, page: true)
+    decouper("tout l ecran et l horloge", prendre(barre, penche: 12, tourne: -10), premier: [c(0.01, 0.1), c(0.99, 0.12), c(0.98, 0.95), c(0.02, 0.9)], garde: dedans, page: true)
+    // Autre chose à lire à côté : rien ne se perd.
+    decouper("deux pages qui se suivent", prendre(suite, penche: 8), garde: ["214,60", "64,80"], page: false)
+    decouper("deux pages, tout l ecran", prendre(suite, penche: 8), premier: [c(0.01, 0.08), c(0.99, 0.08), c(0.97, 0.94), c(0.03, 0.94)], garde: ["214,60", "64,80"], page: false)
+    decouper("un mot a cote", prendre(mot, tourne: 10), premier: [c(0.01, 0.08), c(0.99, 0.08), c(0.97, 0.94), c(0.03, 0.94)], garde: ["214,60", "812,35"], page: false)
+    // De vrais papiers, sur une table sombre.
+    let nuit = unie(2400, 3200, gris(0.1))
+    func table(_ papiers: [(CGImage, CGRect)]) -> CGImage {
+        toile(2400, 3200) { x in
+            x.draw(nuit, in: CGRect(x: 0, y: 0, width: 2400, height: 3200))
+            for (p, r) in papiers {
+                x.saveGState()
+                x.translateBy(x: r.minX, y: r.maxY)
+                x.scaleBy(x: 1, y: -1)
+                x.draw(p, in: CGRect(x: 0, y: 0, width: r.width, height: r.height))
+                x.restoreGState()
+            }
+        }
+    }
+    decouper("facture sur table noire", prendre(table([(a4, CGRect(x: 420, y: 500, width: 1560, height: 2206))]), penche: 14, tourne: 6, part: 1, rayures: false), garde: dedans, page: true)
+    decouper("deux tickets sur table noire", prendre(table([(t, CGRect(x: 240, y: 600, width: 900, height: 1395)), (carte, CGRect(x: 1360, y: 900, width: 760, height: 1066))]), penche: 10, part: 1, rayures: false), garde: ["64,80", "240,00"], page: false)
+    decouper("deux tickets, un seul contour", prendre(table([(t, CGRect(x: 640, y: 300, width: 900, height: 1395)), (carte, CGRect(x: 720, y: 1760, width: 760, height: 1066))]), penche: 10, part: 1, rayures: false),
+             premier: [c(0.15, 0.08), c(0.85, 0.08), c(0.85, 0.94), c(0.15, 0.94)], garde: ["64,80", "240,00"], page: false)
 }
 
-let c = { (x: CGFloat, y: CGFloat) in CGPoint(x: x, y: y) }
-resserrer("page penchee", surEcran([(a4, [c(0.31, 0), c(0.995, 0), c(0.75, 0.985), c(0.24, 0.985)])], 2564, 2393), serre: true)
-resserrer("page vue d en bas", surEcran([(a4, [c(0.01, 0.01), c(0.99, 0.01), c(0.79, 0.96), c(0.26, 0.96)])], 1857, 2600), serre: true)
-resserrer("page au milieu", surEcran([(a4, [c(0.2, 0.06), c(0.82, 0.05), c(0.84, 0.95), c(0.18, 0.94)])], 2000, 2000), serre: true)
-// Un mot reste dehors, ou une seconde page : on garde tout.
-resserrer("deux tickets l un sous l autre", surEcran([(t, [c(0.04, 0), c(0.96, 0), c(0.84, 0.56), c(0.16, 0.56)]), (carte, [c(0.17, 0.58), c(0.83, 0.58), c(0.7, 0.96), c(0.3, 0.96)])], 900, 2600), serre: false)
-resserrer("un mot a cote", surEcran([(a4, [c(0.31, 0.02), c(0.99, 0.02), c(0.8, 0.98), c(0.26, 0.98)])], 2400, 2400, mot: "Total 214,60"), serre: false)
-// Déjà bien découpés : rien à refaire.
-resserrer("facture deja droite", a4, serre: false)
-resserrer("ticket deja droit", t, serre: false)
-resserrer("ticket long deja droit", long, serre: false)
-resserrer("ticket de carte deja droit", carte, serre: false)
-resserrer("livre deja droit", livre(), serre: false)
+if partie != "guet" { pagesSurUnEcran() }
+if partie != "ecran" {
 
-let table = bois()
-suivre("deux papiers l'un apres l'autre", [
-    ("le premier", poser(t, table, 540, 700, largeur: 520), 5, 1, true),
-    ("la table vide", table, 6, 0, nil),
-    ("le second", poser(a4, table, 540, 720, largeur: 800), 5, 1, true),
-])
-suivre("il remplace l'un par l'autre", [
-    ("le premier", poser(t, table, 420, 640, largeur: 420), 5, 1, true),
-    ("le livre", poser(livre(), table, 560, 760, largeur: 760), 5, 1, false),
-])
-suivre("la main bouge", [
-    ("immobile", poser(t, table, 500, 700, largeur: 520), 5, 1, true),
-    ("un peu", poser(t, table, 545, 700, largeur: 520), 1, 0, true),
-    ("encore un peu", poser(t, table, 590, 700, largeur: 520), 1, 0, true),
-    ("de nouveau immobile", poser(t, table, 590, 700, largeur: 520), 3, 1, true),
-])
+    regarder("ticket sur bois", poser(t, bois(), 540, 700, largeur: 520), papiers: 1, connus: true, coupes: 1)
+    regarder("ticket de loin", poser(t, bois(), 600, 760, largeur: 320, degres: -8), papiers: 1, connus: true, coupes: 1)
+    regarder("ticket long", poser(long, bois(0.35), 540, 720, largeur: 420), papiers: 1, connus: true, coupes: 1)
+    regarder("facture A4", poser(a4, bois(), 540, 720, largeur: 880, degres: 2), papiers: 1, connus: true, coupes: 1)
+    regarder("facture A4 table claire", poser(a4, claire(), 540, 720, largeur: 860, degres: -3), papiers: 1, connus: true, coupes: 1)
+    regarder("facture A4 de loin", poser(a4, bois(0.3), 540, 760, largeur: 600, degres: 6), papiers: 1, connus: true, coupes: 1)
+    regarder("ticket de carte", poser(carte, bois(), 540, 720, largeur: 430), papiers: 1, connus: true, coupes: 1)
+    regarder("ticket table claire", poser(t, claire(), 540, 720, largeur: 500, degres: 5), papiers: 1, connus: true, coupes: 1)
+    regarder("ticket sur carrelage", poser(t, carrelage(), 540, 700, largeur: 480), papiers: 1, connus: true, coupes: 1)
+    regarder("deux tickets", poser(t, poser(carte, bois(), 800, 760, largeur: 330, degres: 4), 310, 700, largeur: 400, degres: -3), papiers: 2, connus: true, coupes: 2)
+    regarder("ticket a cote d'un carnet", poser(t, poser(carnet, bois(), 830, 740, largeur: 400, degres: 3), 300, 700, largeur: 420, degres: -2), papiers: 1, connus: true, coupes: 1)
+    regarder("ticket sur un bureau", poser(t, poser(telephone, poser(clavier(), bois(), 540, 280, largeur: 960, degres: -2), 860, 980, largeur: 250, degres: -5), 340, 920, largeur: 440, degres: 3), papiers: 1, connus: true, coupes: 1)
+    regarder("ticket pas net", poser(t, bois(), 540, 700, largeur: 520).clampedToExtent().applyingGaussianBlur(sigma: 2.5), papiers: 1, connus: true, coupes: 1)
+    // Couché : il le voit, et attend qu'on appuie.
+    regarder("facture en travers", poser(facture(paysage: true), bois(), 540, 720, largeur: 980, degres: 2), papiers: 1, connus: false, coupes: 1)
+    regarder("livre", poser(livre(), bois(), 540, 720, largeur: 760), papiers: 1, connus: false, coupes: 1)
+    regarder("ecran", poser(ecran(), bois(0.6), 540, 640, largeur: 1040, degres: 0), papiers: 1, connus: false)
+    regarder("table", bois(), papiers: 0, coupes: 0)
+    regarder("table claire", claire(), papiers: 0)
+    regarder("carrelage", carrelage(), papiers: 0, coupes: 0)
+    regarder("feuille blanche", poser(unie(2100, 2970, gris(0.97)), bois(), 540, 720, largeur: 800), papiers: 0, coupes: 1)
+    regarder("carnet", poser(carnet, bois(), 540, 720, largeur: 640), papiers: 0)
+    regarder("telephone", poser(telephone, bois(), 540, 720, largeur: 420), papiers: 0)
+    regarder("clavier", poser(clavier(), bois(), 540, 760, largeur: 1000, degres: 1), papiers: 0)
+    regarder("bureau", poser(telephone, poser(clavier(), poser(unie(1480, 2100, NSColor(red: 0.6, green: 0.2, blue: 0.2, alpha: 1)), bois(), 250, 1050, largeur: 400, degres: 7), 540, 380, largeur: 960, degres: -2), 800, 1050, largeur: 260, degres: -5), papiers: 0)
+    // L'ordinateur ouvert : ni l'un ni l'autre ne part tout seul.
+    do {
+        var f = Film()
+        f.montrer(finir(poser(portable(), bois(), 540, 720, largeur: 940, degres: 0)), 26)
+        let bon = f.guet.reconnus != true
+        if !bon { fautes += 1 }
+        print("\(bon ? "bon  " : "FAUX ") portable : voit \(f.guet.nets), reconnu \(dit(f.guet.reconnus))")
+    }
+
+    let table = bois()
+    suivre("deux papiers l'un apres l'autre", [
+        ("le premier", poser(t, table, 540, 700, largeur: 520), 5, 1, true),
+        ("la table vide", table, 6, 0, nil),
+        ("le second", poser(a4, table, 540, 720, largeur: 800), 5, 1, true),
+    ])
+    suivre("il remplace l'un par l'autre", [
+        ("le premier", poser(t, table, 420, 640, largeur: 420), 5, 1, true),
+        ("le livre", poser(livre(), table, 560, 760, largeur: 760), 5, 1, false),
+    ])
+    suivre("la main bouge", [
+        ("immobile", poser(t, table, 500, 700, largeur: 520), 5, 1, true),
+        ("un peu", poser(t, table, 545, 700, largeur: 520), 1, 0, true),
+        ("encore un peu", poser(t, table, 590, 700, largeur: 520), 1, 0, true),
+        ("de nouveau immobile", poser(t, table, 590, 700, largeur: 520), 3, 1, true),
+    ])
+}
 print(fautes == 0 ? "Tout est jugé comme prévu." : "\(fautes) scène(s) à revoir.")
 exit(fautes == 0 ? 0 : 1)

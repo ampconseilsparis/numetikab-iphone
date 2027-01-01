@@ -18,7 +18,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        machine: [macos-26, macos-15-intel]
+        include:
+          - { machine: macos-15-intel, partie: ecran, vitesse: -Onone }
+          - { machine: macos-15-intel, partie: guet, vitesse: -O }
+          - { machine: macos-26, partie: guet, vitesse: -O }
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -26,12 +29,12 @@ jobs:
           persist-credentials: false
       - run: |
           mkdir -p /tmp/n
-          swiftc -O -wmo -parse-as-library -swift-version 6 -module-name Noyau -emit-module -emit-module-path /tmp/n/Noyau.swiftmodule -emit-library -static -o /tmp/n/libNoyau.a Paquets/Noyau/Sources/Noyau/*.swift
-          swiftc -O -swift-version 5 -I /tmp/n -L /tmp/n -lNoyau Essais/regard/main.swift Paquets/Telephone/Sources/Telephone/Guet.swift -o /tmp/voir
-      - run: /tmp/voir scenes
+          swiftc ${{ matrix.vitesse }} -wmo -parse-as-library -swift-version 6 -module-name Noyau -emit-module -emit-module-path /tmp/n/Noyau.swiftmodule -emit-library -static -o /tmp/n/libNoyau.a Paquets/Noyau/Sources/Noyau/*.swift
+          swiftc ${{ matrix.vitesse }} -swift-version 5 -I /tmp/n -L /tmp/n -lNoyau Essais/regard/main.swift Paquets/Telephone/Sources/Telephone/Guet.swift -o /tmp/voir
+      - run: /tmp/voir scenes ${{ matrix.partie }}
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: regard-${{ matrix.machine }}
+          name: regard-${{ matrix.partie }}-${{ matrix.machine }}
           path: scenes
           retention-days: 3
