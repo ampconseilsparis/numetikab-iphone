@@ -1,5 +1,4 @@
 import CoreImage
-import CoreImage.CIFilterBuiltins
 import ImageIO
 import Noyau
 import PDFKit
@@ -28,25 +27,13 @@ nonisolated enum Lecteur {
     @concurrent static func tirer(_ photo: Data, plusieurs: Bool, connus: [String]) async -> [Tire] {
         guard let image = CIImage(data: photo, options: [.applyOrientationProperty: true]) else { return [Tire(fichier: photo, image: photo, lecture: rien, refus: .illisible)] }
         let papiers = Quadrilatere.chercher(VNImageRequestHandler(ciImage: image), plusieurs: plusieurs)
-        let droits = papiers.isEmpty ? [image] : papiers.map { redresser(image, $0) }
+        let droits = papiers.isEmpty ? [image] : papiers.map { Quadrilatere.resserrer($0.redresser(image)) }
         var tires: [Tire] = []
         for d in droits {
             let jpeg = encoder(d)
             tires.append(await lireImage(jpeg, fichier: jpeg, connus: connus))
         }
         return tires
-    }
-
-    private static func redresser(_ image: CIImage, _ q: Quadrilatere) -> CIImage {
-        let e = image.extent
-        let place = { (p: CGPoint) in CGPoint(x: e.minX + p.x * e.width, y: e.maxY - p.y * e.height) }
-        let filtre = CIFilter.perspectiveCorrection()
-        filtre.inputImage = image
-        filtre.topLeft = place(q.hautGauche)
-        filtre.topRight = place(q.hautDroite)
-        filtre.bottomRight = place(q.basDroite)
-        filtre.bottomLeft = place(q.basGauche)
-        return filtre.outputImage ?? image
     }
 
     /// Assez grand pour lire les petites lignes, assez léger pour partir en 4G.

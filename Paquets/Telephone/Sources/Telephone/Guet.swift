@@ -1,4 +1,6 @@
 import CoreGraphics
+import CoreImage
+import CoreImage.CIFilterBuiltins
 import Foundation
 import Noyau
 import Vision
@@ -91,6 +93,51 @@ nonisolated struct Quadrilatere: Equatable, Sendable {
         let mots = Mot.lire(image, vite: true), ecrits = formes.filter { $0.ecrit(mots) }
         return ecrits.isEmpty ? [grand] : ecrits
     }
+
+    // MARK: Découper
+
+    /// Le papier tout seul, remis droit.
+    func redresser(_ image: CIImage) -> CIImage {
+        let e = image.extent
+        let place = { (p: CGPoint) in CGPoint(x: e.minX + p.x * e.width, y: e.maxY - p.y * e.height) }
+        let filtre = CIFilter.perspectiveCorrection()
+        filtre.inputImage = image
+        filtre.topLeft = place(hautGauche)
+        filtre.topRight = place(hautDroite)
+        filtre.bottomRight = place(basDroite)
+        filtre.bottomLeft = place(basGauche)
+        return filtre.outputImage ?? image
+    }
+
+    /// Une page photographiée sur un écran garde le noir qui l'entoure, et reste de travers : on la cherche une seconde fois, dans ce qui vient d'être
+    /// découpé. Dès qu'un mot resterait dehors, on n'y touche pas : ce sont peut-être deux tickets. L'horloge de l'ordinateur ne compte pas.
+    static func resserrer(_ image: CIImage) -> CIImage {
+        let demande = VNImageRequestHandler(ciImage: image)
+        guard let page = reperer(demande, plusieurs: false).first, page.aire > 0.25, page.aire < 0.93, page.entoureeDeNoir(image) else { return image }
+        let mots = Mot.lire(demande, vite: true), siens = page.siens(mots)
+        return page.ecrit(mots) && mots.allSatisfy { siens.contains($0) || $0.horloge } ? page.redresser(image) : image
+    }
+
+    /// Bien plus sombre dehors que dedans : c'est l'écran qu'on voit autour, pas le reste de la feuille.
+    private func entoureeDeNoir(_ image: CIImage) -> Bool {
+        let n = 48, e = image.extent, petite = CGAffineTransform(scaleX: CGFloat(n) / e.width, y: CGFloat(n) / e.height).translatedBy(x: -e.minX, y: -e.minY)
+        let cadre = CGRect(x: 0, y: 0, width: n, height: n)
+        guard let vue = CIContext().createCGImage(image.transformed(by: petite), from: cadre),
+              let gris = CGContext(data: nil, width: n, height: n, bitsPerComponent: 8, bytesPerRow: n, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue)
+        else { return false }
+        gris.draw(vue, in: cadre)
+        guard let points = gris.data?.assumingMemoryBound(to: UInt8.self) else { return false }
+        var dedans = (somme: 0, n: 0), dehors = (somme: 0, n: 0)
+        for i in 0..<n * n {
+            // La première ligne est celle du haut, comme nos coins.
+            if couvre(CGPoint(x: (CGFloat(i % n) + 0.5) / CGFloat(n), y: (CGFloat(i / n) + 0.5) / CGFloat(n))) {
+                dedans = (dedans.somme + Int(points[i]), dedans.n + 1)
+            } else {
+                dehors = (dehors.somme + Int(points[i]), dehors.n + 1)
+            }
+        }
+        return dedans.n > 0 && dehors.n > 0 && dehors.somme * dedans.n * 10 < dedans.somme * dehors.n * 6
+    }
 }
 
 /// Un mot, ou un bout de ligne, et sa place : entre 0 et 1, depuis le haut à gauche.
@@ -111,6 +158,13 @@ nonisolated struct Mot: Equatable, Sendable {
             guard let t = o.topCandidates(1).first else { return nil }
             let c = o.boundingBox
             return Mot(texte: t.string, cadre: CGRect(x: c.minX, y: 1 - c.maxY, width: c.width, height: c.height))
+        }
+    }
+
+    /// Une heure, une date, ou des icônes prises pour des lettres : rien qui vienne d'un papier.
+    var horloge: Bool {
+        texte.split(separator: " ").allSatisfy { m in
+            m.count < 2 || m.wholeMatch(of: #/\d{1,2}:\d{2}|\d{1,2}/\d{1,2}/\d{2,4}/#) != nil
         }
     }
 
