@@ -1,6 +1,7 @@
 """Un écran qui a bougé sans qu'on l'ait voulu arrête le contrôle.
 Usage, sur un Mac : comparer.py PHOTOS REFERENCE [LISTE]
 LISTE reçoit le nom des écrans qui ont bougé : iOS pose parfois un message par-dessus, ils se photographient une seconde fois.
+REFERENCE/autre : le même écran quand iOS écrit la date d'une autre façon, « 18 janv. 2027 » ou « 18/01/2027 ». Les deux vont.
 On compare la couleur moyenne de petits carrés : la façon de réduire ou de compresser une photo n'y change rien."""
 import os
 import struct
@@ -46,8 +47,10 @@ def bouges(avant, apres):
     )
 
 
-def compter(paire):
-    return bouges(*map(carres, paire))
+def compter(images):
+    """Depuis celle de ses références qui lui ressemble le plus."""
+    photo, *references = map(carres, images)
+    return min(bouges(reference, photo) for reference in references)
 
 
 def main():
@@ -56,8 +59,10 @@ def main():
     vus = {n for n in os.listdir(photos) if n.endswith(".jpg")}
     problemes = [n[:-4] + " : pas de référence" for n in sorted(vus - connus)] + [n[:-4] + " : pas photographié" for n in sorted(connus - vus)]
     communs = sorted(vus & connus)
+    dossiers = (photos, reference, os.path.join(reference, "autre"))
+    images = [[i for i in (os.path.join(dossier, nom) for dossier in dossiers) if os.path.exists(i)] for nom in communs]
     with ProcessPoolExecutor() as plusieurs:
-        nombres = list(plusieurs.map(compter, [(os.path.join(reference, nom), os.path.join(photos, nom)) for nom in communs]))
+        nombres = list(plusieurs.map(compter, images))
     bouge = [nom[:-4] for nom, nombre in zip(communs, nombres) if nombre >= CARRES]
     problemes += [f"{nom[:-4]} : {nombre} petits carrés ont changé" for nom, nombre in zip(communs, nombres) if nombre >= CARRES]
     print("\n".join(problemes) or f"{len(vus)} écrans, rien n'a bougé")

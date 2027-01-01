@@ -21,6 +21,8 @@ public final class Espace {
     var societe: Societe?
     var mois: MoisEnCours?
     var bilan: BilanEnCours?
+    /// Le cabinet n'a pas encore lu ses achats : rien ne dit que tout est arrivé.
+    var enPreparation = false
     var papiers: [Papier] = []
     var documents = Documents.aucun
     /// L'équipe, ce qu'on lui demande, ce qu'il signe. Ses réponses y sont déjà, même pas encore parties.
@@ -445,6 +447,7 @@ public final class Espace {
         rouverts = []
         mois = nil
         bilan = nil
+        enPreparation = false
         papiers = []
         documents = .aucun
         baseGestion = nil
