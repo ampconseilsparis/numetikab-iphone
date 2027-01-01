@@ -66,6 +66,32 @@ struct VraiClientTests {
         #expect(e.porte == .fermee && e.documents == .aucun && e.gestion == nil && e.bilan == nil && e.jeu.isEmpty)
     }
 
+    /// Sa société vient d'être ouverte : la liste se prépare, puis elle arrive toute seule.
+    @Test func laListeSePrepare() async throws {
+        var m = Manque(societe: "boulangerie-lune", enPreparation: true)
+        let e = try await ouvrir(m)
+        e.baseGestion = nil
+        e.recalculer()
+        let prepare = Espace.EnTete(Textes.Accueil.bonjour(e.prenom), Textes.Accueil.jePrepare)
+        #expect(e.enPreparation && e.jeu.isEmpty && !e.moisFini && e.enTete == prepare)
+        // Il lui manque déjà un relevé : c'est lui qu'on demande.
+        var mois = try #require(try Self.lire("manque.json", Manque.self).mois)
+        mois.fournisseurs = mois.fournisseurs.filter { $0.nature == .releve }
+        mois.question = nil
+        m.mois = mois
+        e.base = m
+        e.recalculer()
+        #expect(e.enTete.titre == Textes.Accueil.ilManque(mois.reste) && mois.reste > 0)
+        // Il est arrivé, mais le mois n'est pas complet pour autant.
+        for p in mois.fournisseurs.flatMap(\.paiements) { e.base.mois?.noter(.recu(papier: p.id), pour: p.id) }
+        e.recalculer()
+        #expect(e.enTete == prepare && !e.moisFini)
+        // Ses achats sont lus : la phrase s'en va, et la carte du mois complet revient.
+        e.base.enPreparation = nil
+        e.recalculer()
+        #expect(!e.enPreparation && e.moisFini && e.enTete.titre == Textes.Accueil.merci(e.prenom))
+    }
+
     // MARK: L'année
 
     /// Rien ce mois-ci, mais l'année attend encore : il ne dit pas que c'est fini.

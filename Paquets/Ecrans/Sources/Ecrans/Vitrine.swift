@@ -14,14 +14,14 @@ public enum Vitrine: String, CaseIterable, Sendable {
     case ticketCarte, ticketForce, doute, mauvaisMois, unSoir, refuse, coupe
     case releves, relevesRecus, sansTicketZ, ouTrouver
     case achats, achatsToutes, achatsNovembre, achatsDemandees, ligne, ligneSeule, ligneArrivee, ligneSans, sans, sansForce, retrouvee, sansVous, papier
-    case achatsBeaucoup, achatsCherche, achatsSomme, fournisseur, fournisseurBeaucoup, fournisseurReste, fournisseurTickets, photoFournisseur, anneeBeaucoup
+    case achatsPrepare, achatsBeaucoup, achatsCherche, achatsSomme, fournisseur, fournisseurBeaucoup, fournisseurReste, fournisseurTickets, photoFournisseur, anneeBeaucoup
     case documents, demandes, demandePhoto, demandePage, demandeSans, demandeRecue, rayon, lot, reserve
     case cabinet, reponse, courrier, equipe, salarie, bulletins, embauche
     case signature, signatureLue, signer, signee
     case annee, anneeMail, anneeSans, anneeEnvoye, anneeFichier, fichier, anneeChiffres, anneeDemandee, anneeTicket, anneeBonne, anneeCommence
     case autrement, rappel, rappelBloque, espace, fermer, fermee
     case partage, partagePlusieurs, partageEnRoute, partageParti, partageSansAcces, partageRefus, partageFerme
-    case ouverture, rien, enAttente, horsLigne, panne, miseAJour
+    case ouverture, rien, prepare, enAttente, horsLigne, panne, miseAJour
 
     /// La porte où l'application commence pour cet écran.
     public var porte: Porte {
@@ -41,7 +41,7 @@ public enum Vitrine: String, CaseIterable, Sendable {
     private var tableVide: Bool {
         switch self {
         case .photoVide, .photoBouton, .rangee, .pasDansLaListe, .dejaRecue, .garde, .promisPhoto, .toutEstLa, .fini, .finiNovembre, .demandePhoto, .anneeCommence,
-             .ouverture, .rien, .enAttente, .horsLigne, .panne: true
+             .ouverture, .rien, .prepare, .enAttente, .horsLigne, .panne: true
         default: false
         }
     }
@@ -114,11 +114,8 @@ public enum Vitrine: String, CaseIterable, Sendable {
         case .panne:
             e.etat = .panne
             await viser(e, .papier(nil))
-        case .rien:
-            e.base = Manque()
-            e.baseGestion = nil
-            e.recalculer()
-            e.papiers = []
+        case .rien, .prepare:
+            vide(e, prepare: self == .prepare)
             await viser(e, .papier(nil))
 
         // Les cartes
@@ -215,6 +212,9 @@ public enum Vitrine: String, CaseIterable, Sendable {
         case .achats, .achatsToutes:
             e.toucher(.achats)
             e.toutes = self == .achatsToutes
+        case .achatsPrepare:
+            vide(e, prepare: true)
+            e.toucher(.achats)
         case .achatsNovembre:
             // Rien d'autre dans l'année. Une est arrivée, il n'a pas une autre : le compte les garde toutes.
             reculer(e)
@@ -467,6 +467,14 @@ public enum Vitrine: String, CaseIterable, Sendable {
         e.ouvrir(.annee, dans: .achats)
         e.ouvrir(e.page(de: g))
         return g
+    }
+
+    /// Une société qu'on vient d'ouvrir : aucun papier, aucune demande. Ses achats sont peut-être encore à lire.
+    private func vide(_ e: Espace, prepare: Bool) {
+        e.base = Manque(enPreparation: prepare)
+        e.baseGestion = nil
+        e.recalculer()
+        e.papiers = []
     }
 
     /// La même société, à qui il manque plus de quatre cents factures.

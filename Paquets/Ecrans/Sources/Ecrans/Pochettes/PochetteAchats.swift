@@ -67,8 +67,8 @@ struct PochetteAchats: View {
                 rien(Textes.Factures.rienTrouve)
             } else if espace.etat == .pret {
                 VStack(spacing: 14) {
-                    Tete(.content).frame(width: 110)
-                    Text(Textes.Accueil.plusRienIci(espace.prenom)).texte(18, .semibold, .encre).multilineTextAlignment(.center)
+                    Tete(espace.enPreparation ? .yeux() : .content).frame(width: 110)
+                    Text(espace.enPreparation ? Textes.Accueil.envoyerDeja : Textes.Accueil.plusRienIci(espace.prenom)).texte(18, .semibold, .encre).multilineTextAlignment(.center)
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.top, 30)
@@ -203,6 +203,7 @@ private struct HautAchats: View {
 
     private func titre(_ n: Int, _ siens: [Espace.Achat]) -> String {
         if n > 0 { return Textes.Accueil.ilEnManque(n) }
+        if espace.enPreparation { return Textes.Accueil.listeSePrepare }
         guard !siens.isEmpty else { return Textes.Accueil.rienAchete }
         return siens.allSatisfy { $0.arrive } ? Textes.Accueil.toutesArrivees(Jour.moisCommun(siens.compactMap(\.jour))) : Textes.Pochettes.rienDePlus
     }
