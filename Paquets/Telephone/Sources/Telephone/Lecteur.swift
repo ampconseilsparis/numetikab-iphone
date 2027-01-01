@@ -26,7 +26,7 @@ nonisolated enum Lecteur {
     /// Chaque papier de la photo, découpé et remis droit.
     @concurrent static func tirer(_ photo: Data, plusieurs: Bool, connus: [String]) async -> [Tire] {
         guard let image = CIImage(data: photo, options: [.applyOrientationProperty: true]) else { return [Tire(fichier: photo, image: photo, lecture: rien, refus: .illisible)] }
-        let papiers = Quadrilatere.chercher(VNImageRequestHandler(ciImage: image), plusieurs: plusieurs)
+        let papiers = Quadrilatere.chercher(image, plusieurs: plusieurs)
         let droits = papiers.isEmpty ? [image] : papiers.map { $0.decouper(image) }
         var tires: [Tire] = []
         for d in droits {
