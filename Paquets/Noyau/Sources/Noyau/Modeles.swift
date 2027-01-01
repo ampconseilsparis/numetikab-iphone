@@ -323,6 +323,8 @@ public struct Geste: Codable, Hashable, Sendable, Identifiable {
     public var objet: String?
     public var corps: String?
     public var etapes: [String]?
+    /// Où trouver une de ses factures, en une phrase.
+    public var ou: String?
     public var ensuite: String?
     public var etat: Etat?
     public var demandeLe: Moment?

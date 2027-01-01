@@ -69,7 +69,7 @@ private struct BoutonsFournisseur: View {
             VStack(spacing: 2) {
                 CoteACote {
                     Button(Textes.Accueil.fichier) { espace.choisir(.fichiers, pour: .papier(nil), chez: chez.id) }.buttonStyle(BoutonSecond())
-                    Button(chez.manquent > 1 ? Textes.Factures.photos(chez.manquent) : Textes.Factures.photo) { espace.photographier(.papier(nil), chez: chez.id) }
+                    Button(Textes.Factures.photos(chez.manquent)) { espace.photographier(.papier(nil), chez: chez.id) }
                         .buttonStyle(BoutonPrincipal())
                 }
                 if let g = chez.geste, g.etat == .demande { lien(Textes.Bilan.pasEnvoye, g) }
