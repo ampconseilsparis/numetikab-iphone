@@ -64,6 +64,8 @@ extension Textes {
         }
         public static func tva(_ m: Montant) -> String { t("\(m.rond) de TVA récupérés") }
         public static func deja(_ nature: Nature) -> String { t(nature.estFeminin ? "Vous l’aviez déjà envoyée" : "Vous l’aviez déjà envoyé") }
+        /// C'est pourtant bien celle-là qu'il veut envoyer.
+        public static let renvoyer = "Renvoyer"
         public static func pasDansLaListe(_ nature: Nature) -> String { t(nature.estFeminin ? "Elle n’était pas dans la liste" : "Il n’était pas dans la liste") }
         public static func garde(_ nature: Nature) -> String { t(nature.estFeminin ? "Elle partira avec le réseau" : "Il partira avec le réseau") }
 

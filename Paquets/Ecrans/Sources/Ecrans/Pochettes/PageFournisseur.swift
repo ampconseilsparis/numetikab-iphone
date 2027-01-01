@@ -22,7 +22,8 @@ struct PageFournisseur: View {
                     if c.manquent + c.demandees > 1 { carte(c) }
                     if let g = c.geste { SuiteDuGeste(espace: espace, geste: g, court: true) }
                     ForEach(espace.montres(c)) { m in
-                        TitreGroupe(m.jour.map { Textes.Pochettes.mois($0, aujourdhui: espace.aujourdhui) } ?? Textes.Pochettes.jour(nil, aujourdhui: espace.aujourdhui)).padding(.bottom, -5)
+                        TitreGroupe(m.jour.map { Textes.Pochettes.mois($0, aujourdhui: espace.aujourdhui, apres: m.apres) } ?? Textes.Pochettes.jour(nil, aujourdhui: espace.aujourdhui))
+                            .padding(.bottom, -5)
                         Carte {
                             ForEach(m.achats) { a in
                                 if a.id != m.achats.first?.id { Trait() }

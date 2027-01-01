@@ -585,9 +585,9 @@ struct GestesTests {
         let lacroix = try #require(e.chez("primeurs lacroix")), loyer = try #require(e.chez("loyer"))
         #expect(e.resume(lacroix) == Textes.Pochettes.factures(20, .facture, "par carte") && e.combien(lacroix) == Textes.Accueil.factures(20, .facture, nil))
         #expect(loyer.geste.map(Textes.Bilan.resume) == e.resume(loyer) && e.combien(loyer) == Textes.Bilan.combien(12, .releve))
-        // Sa page : le plus récent en haut, un mois à la fois.
+        // Sa page : un mois à la fois, janvier d'abord et décembre au bout.
         let mois = e.montres(lacroix)
-        #expect(mois.first?.jour?.mois == 12 && mois.first?.achats.map(\.id) == ["primeurs-3", "primeurs-2", "primeurs-1"] && mois.count == 12)
+        #expect(mois.compactMap(\.jour?.mois) == Array(1...12) && mois.last?.achats.map(\.id) == ["primeurs-1", "primeurs-2", "primeurs-3"])
         #expect(e.colonnes(lacroix).map(\.nombre) == [2, 1, 2, 2, 1, 2, 1, 2, 1, 1, 2, 3])
     }
 
@@ -1196,6 +1196,38 @@ struct GestesTests {
         #expect(deposes.count == 1 && e.partance?.deja == true && !e.rattrapable && e.mois?.reste == 6)
     }
 
+    /// Le cabinet l'a déjà, d'une autre photo : rien ne part. S'il y tient, « Renvoyer ».
+    @Test(arguments: [0, 2.5]) func laMemeFactureUneAutrePhoto(delai: Double) async throws {
+        let e = await ouvrir(delai: delai), connue = try #require(e.papiers.first { $0.id == "halles-1222" })
+        let autre = Cliche(fichier: Data("une autre photo".utf8), lecture: Lecture(nature: .facture, fournisseur: "HALLES MOREAU", jour: connue.jour, montant: connue.montant, numero: "HM-1222"))
+        await prendre([autre], e)
+        let rien = await arrives()
+        #expect(rien.isEmpty && e.partance?.deja == true && e.partance?.renvoyable == true && !e.rattrapable && e.mois?.reste == 7 && e.file.enAttente == 0)
+        await e.renvoyer()
+        #expect(e.partance?.deja == false && e.partance?.renvoyable == false && e.rattrapable == (delai > 0))
+        if delai > 0 { e.annulerDepart() }
+        let deposes = await arrives()
+        #expect(deposes == (delai > 0 ? [] : [nil]))
+    }
+
+    /// Un papier que le cabinet a déjà, au milieu des autres : il part avec eux, et ne prend pas leur paiement.
+    @Test func laMemeFactureAuMilieuDesAutres() async throws {
+        let e = await ouvrir(), connue = try #require(e.papiers.first { $0.id == "halles-1222" })
+        let autre = Cliche(fichier: Data("une autre photo".utf8), lecture: Lecture(nature: .facture, fournisseur: "Halles Moreau", jour: connue.jour, montant: connue.montant))
+        await prendreEnsemble([autre, try facture("froid-1", e)], e)
+        let deposes = await arrives()
+        #expect(deposes.count == 2 && deposes.contains("froid-1") && deposes.contains(nil) && e.mois?.reste == 6)
+    }
+
+    /// Deux tickets sur la même photo : le cabinet en fait deux papiers, et la photo quitte la liste.
+    @Test func laPhotoDeDeuxTickets() async throws {
+        let e = await ouvrir(), photo = try #require(e.papiers.first)
+        var (un, deux) = (photo, photo)
+        (un.id, un.parent, deux.id, deux.parent) = ("un", photo.id, "deux", photo.id)
+        e.recevoir([un, deux] + e.papiers.dropFirst())
+        #expect(e.papiers.prefix(2).map(\.id) == ["un", "deux"] && !e.papiers.contains { $0.id == photo.id })
+    }
+
     /// La même page, photographiée deux fois : la deuxième s'en va, que la première attende sa suite ou soit déjà partie.
     @Test(arguments: [true, false]) func laMemePageNeComptePasDeuxFois(attend: Bool) async throws {
         let e = await ouvrir()
@@ -1419,8 +1451,8 @@ struct GestesTests {
     }
 
     /// Le cabinet demande une carte grise.
-    private func demander(_ e: Espace) throws {
-        let f = try Contrat.lire(Fournisseur.self, Data(#"{"id": "document-carte-grise", "nom": "Carte grise", "nature": "document", "ou": "", "paiements": [{"id": "carte-grise"}]}"#.utf8))
+    private func demander(_ e: Espace, _ id: String = "carte-grise", _ nom: String = "Carte grise") throws {
+        let f = try Contrat.lire(Fournisseur.self, Data(#"{"id": "document-\#(id)", "nom": "\#(nom)", "nature": "document", "ou": "", "paiements": [{"id": "\#(id)"}]}"#.utf8))
         e.base.mois?.fournisseurs.append(f)
         e.base.mois?.attendus += 1
         e.recalculer()
@@ -1458,6 +1490,33 @@ struct GestesTests {
         #expect(deposes.count == 1 && seul.paiement == "carte-grise" && PDFDocument(data: seul.fichier)?.pageCount == 2)
         #expect(seul.lecture.nature == .document && seul.lecture.fournisseur == "Carte grise" && seul.lecture.montant == nil && seul.lecture.jour == nil)
         #expect(e.mois?.reste == 7 && e.mois?.documents.isEmpty == true)
+    }
+
+    /// Il ne dit rien : le titre du papier suffit à trouver qui l'a demandé, et une seule feuille n'attend pas la suite.
+    @Test func unDocumentTrouveSaDemandeToutSeul() async throws {
+        let e = await ouvrir()
+        try demander(e, "vigilance", "Attestation de vigilance")
+        let lignes = ["Urssaf", "ATTESTATION DE VIGILANCE", "Délivrée le 4 janvier 2027", "Masse salariale 284,17 €"]
+        await prendre([Cliche(fichier: image(1), lecture: Lecture(lignes: lignes, connus: e.nomsConnus), lignes: lignes)], e)
+        let deposes = await source.deposes, seul = try #require(deposes.first)
+        #expect(deposes.count == 1 && seul.paiement == "vigilance" && seul.lecture == Lecture(nature: .document, fournisseur: "Attestation de vigilance"))
+        #expect(e.mois?.reste == 7 && e.partance?.ou == .documents && e.partance?.inconnu == false)
+    }
+
+    /// Un avis de CFE part comme une lettre. Si le cabinet le demande, il répond à sa demande.
+    @Test(arguments: [false, true]) func unAvisDImpot(demande: Bool) async throws {
+        let e = await ouvrir()
+        if demande { try demander(e, "cfe", "Avis de CFE") }
+        let lignes = ["FINANCES PUBLIQUES", "AVIS D'IMPOT", "CFE 2026", "Montant à payer 612,00 €"]
+        await prendre([Cliche(fichier: image(1), lecture: Lecture(lignes: lignes, connus: e.nomsConnus), lignes: lignes)], e)
+        if demande {
+            await cEstTout(e)
+            let deposes = await arrives()
+            #expect(deposes == ["cfe"] && e.mois?.reste == 7)
+        } else {
+            let deposes = await source.deposes
+            #expect(deposes.allSatisfy { $0.paiement == nil } && e.mois?.reste == 7)
+        }
     }
 
     /// Il va plus vite que la lecture : la page 2 retrouve sa facture toute seule.

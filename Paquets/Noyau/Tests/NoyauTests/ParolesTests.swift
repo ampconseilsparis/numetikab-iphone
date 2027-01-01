@@ -39,6 +39,17 @@ struct ParolesTests {
         #expect(net(Paroles.toutLu(1)) == "Votre facture y est." && net(Paroles.sansVous(1, mois: 12, encore: 3, aPrendre: 3)) == "En décembre, 1 papier est venu tout seul.")
     }
 
+    /// Janvier en premier. L'année ne se dit que si elle n'est pas celle d'à côté.
+    @Test func leTitreDUnMois() {
+        let aujourdhui = Jour(annee: 2027, mois: 1, jour: 13), mois = { (a: Int, m: Int) in Jour(annee: a, mois: m, jour: 1) }
+        func titres(_ liste: [Jour]) -> [String] {
+            liste.indices.map { net(Parole(Textes.Pochettes.mois(liste[$0], aujourdhui: aujourdhui, apres: $0 > 0 ? liste[$0 - 1] : nil))) }
+        }
+        #expect(titres([mois(2026, 1), mois(2026, 2), mois(2026, 12), mois(2027, 1)]) == ["Janvier 2026", "Février", "Décembre", "Janvier 2027"])
+        #expect(titres([mois(2026, 11), mois(2026, 12)]) == ["Novembre", "Décembre"])
+        #expect(titres([mois(2025, 12), mois(2026, 1), mois(2026, 2)]) == ["Décembre 2025", "Janvier 2026", "Février"])
+    }
+
     @Test func unFournisseurAuBonGenre() throws {
         let m = try Exemples.mois(), dit = { (id: String) in net(Paroles.fournisseur(m.fournisseurs.first { $0.id == id }!)) }
         #expect(dit("primeurs") == "Il en manque 3 chez Primeurs Lacroix.")

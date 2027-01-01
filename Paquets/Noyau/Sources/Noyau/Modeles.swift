@@ -349,6 +349,7 @@ public struct Papier: Codable, Hashable, Sendable, Identifiable {
     public var jour: Jour
     public var montant: Montant?
     public var tva: Montant?
+    public var numero: String?
     public var origine: Origine
     public var sens: Sens
     /// Un mot par étape franchie : l'heure, le jour, ou l'endroit où il est rangé.
@@ -363,14 +364,19 @@ public struct Papier: Codable, Hashable, Sendable, Identifiable {
     public var etat: String?
     /// Ce que dit le robot quand on ouvre ce papier.
     public var dit: Parole?
+    /// La photo ou le fichier d'où le cabinet l'a tiré, quand il y en avait plusieurs dedans. Lui ne se montre plus.
+    public var parent: Papier.ID?
 
     public var etape: Etape { Etape(rawValue: suivi.count) ?? .recue }
+    /// Le cabinet n'arrive pas à le lire : il en attend une autre photo.
+    public var aReprendre: Bool { etat == "À reprendre" }
     /// Le jour où le cabinet l'a reçu.
     public var arrivee: Jour { suivi.first?.quand?.jour ?? jour }
 
     public init(
-        id: String, fournisseur: String, nature: Nature, debut: Jour? = nil, jour: Jour, montant: Montant? = nil, tva: Montant? = nil, origine: Origine,
-        sens: Sens = .achat, suivi: [Suivi], prevuLe: Jour? = nil, comptee: String? = nil, reglement: String? = nil, reglementNom: String? = nil, etat: String? = nil, dit: Parole? = nil
+        id: String, fournisseur: String, nature: Nature, debut: Jour? = nil, jour: Jour, montant: Montant? = nil, tva: Montant? = nil, numero: String? = nil, origine: Origine,
+        sens: Sens = .achat, suivi: [Suivi], prevuLe: Jour? = nil, comptee: String? = nil, reglement: String? = nil, reglementNom: String? = nil, etat: String? = nil, dit: Parole? = nil,
+        parent: Papier.ID? = nil
     ) {
         self.id = id
         self.fournisseur = fournisseur
@@ -379,6 +385,7 @@ public struct Papier: Codable, Hashable, Sendable, Identifiable {
         self.jour = jour
         self.montant = montant
         self.tva = tva
+        self.numero = numero
         self.origine = origine
         self.sens = sens
         self.suivi = suivi
@@ -388,6 +395,7 @@ public struct Papier: Codable, Hashable, Sendable, Identifiable {
         self.reglementNom = reglementNom
         self.etat = etat
         self.dit = dit
+        self.parent = parent
     }
 }
 

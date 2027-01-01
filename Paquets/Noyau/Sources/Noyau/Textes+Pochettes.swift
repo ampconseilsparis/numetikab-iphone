@@ -8,9 +8,10 @@ extension Textes {
             guard let j else { return t("Sans date") }
             return t("\(semaine[j.jourDeSemaine - 1]) \(aujourdhui.depuis(j) > 300 ? j.complet : j.long)")
         }
-        /// « Novembre », « Novembre 2025 »
-        public static func mois(_ j: Jour, aujourdhui: Jour) -> String {
-            t(Jour.nom(duMois: j.mois).majuscule + (aujourdhui.depuis(j) > 300 ? " \(j.annee)" : ""))
+        /// « Novembre », « Novembre 2025 ». `apres` : le mois écrit au-dessus. L'année ne se redit pas tant qu'elle ne change pas.
+        public static func mois(_ j: Jour, aujourdhui: Jour, apres: Jour? = nil) -> String {
+            let annee = apres.map { $0.annee != j.annee } ?? (aujourdhui.depuis(j) > 300)
+            return t(Jour.nom(duMois: j.mois).majuscule + (annee ? " \(j.annee)" : ""))
         }
 
         // MARK: Les achats

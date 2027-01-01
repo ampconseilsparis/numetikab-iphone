@@ -85,7 +85,7 @@ struct PochetteAchats: View {
 
     // MARK: Toutes
 
-    /// Jour par jour, le plus récent en haut. Ses propres factures au bout.
+    /// Jour par jour, janvier d'abord. Ses propres factures au bout.
     @ViewBuilder private func parJour(_ achats: [Espace.Achat]) -> some View {
         let jours = LigneDuJour.ranger(espace.trouves(achats)), ventes = espace.trouves(espace.ventes)
         LazyVStack(alignment: .leading, spacing: 0) {
@@ -117,7 +117,7 @@ struct PochetteAchats: View {
     /// La ligne touchée, ou celle du fournisseur qui la réunit aux autres. `enHaut` : elle est déjà sous les yeux.
     private var ancre: (id: String, enHaut: Bool)? {
         guard let ligne = espace.ligne else { return nil }
-        if espace.toutes { return (ligne, espace.achats.suffix(2).contains { $0.id == ligne }) }
+        if espace.toutes { return (ligne, espace.achats.prefix(2).contains { $0.id == ligne }) }
         let ids = espace.lignes(espace.parFournisseur).aEnvoyer.map(\.id)
         let id = ids.contains(ligne) ? ligne : espace.fournisseur(de: ligne).map { Espace.LigneDAchat.id(chez: $0.0.clef) } ?? ligne
         return (id, ids.prefix(3).contains(id))
@@ -153,10 +153,10 @@ private enum LigneDuJour: Identifiable {
         }
     }
 
-    /// Le plus récent en haut.
+    /// Un jour après l'autre, dans l'ordre du calendrier.
     static func ranger(_ achats: [Espace.Achat]) -> [LigneDuJour] {
         var jours: [(jour: Jour?, achats: [Espace.Achat])] = [], rang: [Jour?: Int] = [:]
-        for a in achats.reversed() {
+        for a in achats {
             if let i = rang[a.jour] {
                 jours[i].achats.append(a)
             } else {

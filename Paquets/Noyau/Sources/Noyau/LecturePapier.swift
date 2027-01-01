@@ -10,6 +10,9 @@ public struct Lecture: Codable, Hashable, Sendable {
     public var numero: String?
     /// Où en est le papier, s'il a plusieurs pages.
     public var folio = Folio()
+    /// Quel document c'est, et les mots qu'il porte : de quoi retrouver la demande du cabinet. Vide pour un achat.
+    public var sorte: SorteDeDocument?
+    var dits: Set<String> = []
 
     private enum CodingKeys: String, CodingKey {
         case nature, fournisseur, debut, jour, montant, tva, numero
@@ -60,20 +63,23 @@ extension Lecture {
     public init(lignes: [String], connus: [String] = []) {
         // Les vieilles caisses écrivent encore T.V.A. et T.T.C.
         let plates = lignes.map { $0.simplifie.replacing("t.v.a", with: "tva").replacing("t.t.c", with: "ttc") }
-        let tout = plates.joined(separator: "\n")
+        let tout = plates.joined(separator: "\n"), mots = plates.map(\.mots)
         let dit = { (mots: [String]) in mots.contains { tout.contains($0) } }
 
         tva = Self.tva(plates)
         numero = Self.numero(lignes)
         jour = lignes.lazy.compactMap { Jour(lu: $0) }.first
         let total = Self.total(plates)
-        montant = total ?? plates.flatMap(Self.sommes).max()
+        if let lu = total ?? plates.flatMap(Self.sommes).max() { montant = Self.verifier(lu, tva, plates) }
         fournisseur = Self.fournisseur(lignes, connus: connus)
+        let titre = SorteDeDocument.lire(mots)
 
         nature = if dit(["releve de compte", "releve bancaire", "releve de votre compte", "extrait de compte", "extrait de votre compte"]) {
             .releve
         } else if Self.estTicketZ(plates) {
             .ticketZ
+        } else if let titre, !titre.sorte.estUneLettre, tva ?? .zero == .zero, !Self.estUnAchat(mots, avant: titre.rang) {
+            .document
         } else if dit(["impots", "finances publiques", "urssaf"]), dit(["rappel", "avis", "mise en demeure", "relance"]) {
             .courrier
         } else if dit(["facture"]) {
@@ -87,10 +93,20 @@ extension Lecture {
         }
 
         folio = Folio(lignes: plates, sansTotal: nature == .facture && total == nil)
+        if let titre, nature == .document || (nature == .courrier && titre.sorte.estUneLettre) { (sorte, dits) = (titre.sorte, Set(mots.joined())) }
+        // Ni la date ni le montant d'un document ne se lisent : sur un Kbis, ce sont ceux d'une naissance et d'un capital.
+        if nature == .document, let sorte { (fournisseur, jour, montant, tva, numero) = (Textes.Envoi.nom(sorte), nil, nil, nil, nil) }
         guard nature.duMois else { return }
         if let p = Self.periode(plates, releve: nature == .releve) { (debut, jour) = (p.debut, p.fin) }
         // Un relevé n'a pas de total à lui, et un ticket Z porte le nom du client.
         if nature == .releve { (montant, tva) = (nil, nil) } else { fournisseur = nil }
+    }
+
+    /// Une facture parle aussi d'un contrat ou d'une attestation : elle a dit son nom avant. Un avis d'échéance, une quittance se paient.
+    private static func estUnAchat(_ lignes: [[String]], avant titre: Int) -> Bool {
+        let dits = lignes.map { " " + $0.joined(separator: " ") + " " }
+        return dits.prefix(titre + 1).contains { l in ["facture", " devis "].contains { l.contains($0) } }
+            || dits.contains { l in [" net a payer ", " avis d echeance ", " quittance ", " appel de "].contains { l.contains($0) } }
     }
 
     // MARK: Tout un mois
@@ -170,6 +186,27 @@ extension Lecture {
             }
         }
         return nil
+    }
+
+    /// Le bord du papier se lit parfois comme un « 1 » collé au total : 13 822,40 pour 3 822,40. On ne l'enlève que si tout le reste du papier le dit.
+    private static func verifier(_ lu: Montant, _ tva: Montant?, _ lignes: [String]) -> Montant {
+        let euros = String(lu.centimes / 100), sommes = lignes.flatMap(Self.sommes)
+        guard euros.hasPrefix("1"), let reste = Int(euros.dropFirst()), reste > 0, String(reste).count == euros.count - 1,
+              sommes.count(where: { $0 == lu }) < 2, !tient(lu, tva, lignes, sommes) else { return lu }
+        let sans = Montant(centimes: reste * 100 + lu.centimes % 100)
+        return tient(sans, tva, lignes, sommes) ? sans : lu
+    }
+
+    /// Ce total va avec sa taxe, ou avec ce qui a été payé.
+    private static func tient(_ total: Montant, _ tva: Montant?, _ lignes: [String], _ sommes: [Montant]) -> Bool {
+        if let tva, tva > .zero {
+            // À 20, 10, 5,5 et 2,1 %. Une taxe arrondie au centime ne rend pas son total au centime près.
+            let taux = [(6, 1, 3), (11, 1, 6), (211, 11, 10), (1_021, 21, 25)]
+            if sommes.contains(where: { $0 + tva == total }) || taux.contains(where: { abs(tva.centimes * $0.0 / $0.1 - total.centimes) <= $0.2 }) { return true }
+        }
+        let moyens: Set = ["carte", "cb", "especes", "cheque", "cheques", "titres", "virement"]
+        let payes = lignes.filter { !$0.contains("total") && !moyens.isDisjoint(with: $0.mots) }.compactMap { Self.sommes($0).last }
+        return payes.count > 1 && payes.reduce(.zero, +) == total
     }
 
     private static func tva(_ lignes: [String]) -> Montant? {
@@ -258,13 +295,16 @@ extension Lecture {
 
     private static func fournisseur(_ lignes: [String], connus: [String]) -> String? {
         // Un fournisseur attendu, si tous les mots de son nom sont sur le papier. En haut d'abord : c'est là qu'il s'écrit.
-        let enHaut = Set(lignes.prefix(4).flatMap(\.mots)), presents = Set(lignes.flatMap(\.mots))
+        let noms = lignes.map(sansAdresse), enHaut = Set(noms.prefix(4).joined()), presents = Set(noms.joined())
         // « Total », « Point P » : ces mots-là s'écrivent sur toutes les factures. Un tel nom ne se reconnaît que tout en haut, au début de sa ligne.
         let partout: Set = ["total", "carte", "facture", "client", "prix", "date", "service", "services", "paiement", "montant", "banque", "point"]
         let titres = lignes.prefix(2).filter { !$0.contains(where: \.isNumber) }.map(\.mots)
         var hauts: [String] = [], ailleurs: [String] = []
         for nom in connus {
-            let mots = Regroupement.clef(nom).split(separator: " ").map(String.init), forts = mots.filter { $0.count > 2 }
+            var mots = Regroupement.clef(nom).split(separator: " ").map(String.init)
+            // « SCI des Lilas » garde sa forme : la « Banque des Lilas » est une autre maison.
+            if let premier = mots.first, articles.contains(premier) { mots = nom.mots }
+            let forts = mots.filter { $0.count > 2 }
             if forts.isEmpty { continue }
             if forts.allSatisfy(partout.contains) {
                 if titres.contains(where: { $0.starts(with: mots) }) { hauts.append(nom) }
@@ -281,5 +321,26 @@ extension Lecture {
             let mots = ligne.mots
             return ligne.filter(\.isLetter).count >= 3 && !ligne.contains(where: \.isNumber) && !mots.contains(where: entetes.contains)
         }.map { $0.split(whereSeparator: \.isWhitespace).joined(separator: " ") }
+    }
+
+    private static let articles: Set = ["de", "du", "des", "d"]
+    private static let voies: Set = [
+        "rue", "r", "avenue", "av", "ave", "boulevard", "bd", "bld", "blvd", "quai", "place", "pl", "chemin", "che", "allee", "allees", "all", "impasse", "imp", "route", "rte",
+        "cours", "square", "sq", "passage", "faubourg", "fbg", "fg", "esplanade", "promenade", "sentier", "villa", "cite", "hameau", "parvis", "rond", "voie", "ruelle", "residence", "galerie",
+    ]
+
+    /// Les mots d'une ligne, jusqu'à son adresse : « 14 rue des Lilas » ne parle pas de la SCI des Lilas.
+    static func sansAdresse(_ ligne: String) -> [String] {
+        let mots = ligne.mots, bis: Set = ["bis", "ter", "quater", "a", "b", "c", "d"]
+        // Après l'un d'eux, cinq chiffres sont un numéro, pas un code postal.
+        let numeros: Set = ["facture", "n", "no", "numero", "num", "ticket", "commande", "client", "ref", "reference", "bl", "devis", "piece"]
+        let fin = mots.indices.dropLast().first { i in
+            let mot = mots[i], suite = mots[i + 1], chiffres = mot.prefix(while: \.isNumber).count, reste = String(mot.dropFirst(chiffres))
+            if ["za", "zi", "zac"].contains(mot) { return articles.contains(suite) || ["la", "le", "les", "l"].contains(suite) }
+            if chiffres == 5, reste.isEmpty { return !mot.hasPrefix("00") && !suite.contains(where: \.isNumber) && (i == 0 || !numeros.contains(mots[i - 1])) }
+            guard (1...4).contains(chiffres), reste.isEmpty || bis.contains(reste) else { return false }
+            return voies.contains(suite) || (bis.contains(suite) && i + 2 < mots.count && voies.contains(mots[i + 2]))
+        }
+        return Array(mots[..<(fin ?? mots.endIndex)])
     }
 }

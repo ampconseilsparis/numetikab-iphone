@@ -178,7 +178,7 @@ public actor SourceExemple: Source {
         let moyen = ligne?.paiements.first { $0.id == depot.paiement }?.moyen
         let lieu = l.nature == .releve ? "Banque " : l.nature == .ticketZ ? "Ventes " : "Achats "
         return Papier(
-            id: id, fournisseur: (l.nature.duMois ? ligne?.nom : nil) ?? l.fournisseur ?? "Papier", nature: l.nature, debut: l.debut, jour: jour, montant: l.montant, tva: l.tva,
+            id: id, fournisseur: (l.nature.duMois ? ligne?.nom : nil) ?? l.fournisseur ?? "Papier", nature: l.nature, debut: l.debut, jour: jour, montant: l.montant, tva: l.tva, numero: l.numero,
             origine: depot.origine, sens: l.nature == .ticketZ ? .vente : .achat,
             suivi: [Suivi(quand: scenario.maintenant), Suivi(lieu: lieu + String(jour.annee))],
             comptee: depot.paiement.flatMap { scenario.comptes[$0] },

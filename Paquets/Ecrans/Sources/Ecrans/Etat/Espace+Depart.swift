@@ -17,6 +17,8 @@ struct Partance: Hashable, Identifiable {
     var ou = Pochette.achats
     /// Le cabinet l'avait déjà : rien ne part.
     var deja = false
+    /// Le même papier, mais une autre photo : il peut quand même la renvoyer.
+    var renvoyable = false
     /// Il n'était pas dans la liste : le cabinet s'en occupe.
     var inconnu = false
 
@@ -60,9 +62,10 @@ extension Espace {
     // MARK: Ranger
 
     /// Chaque papier part tout seul dès qu'il est rangé. « Annuler » le rattrape tant qu'il n'est pas parti.
-    func deposer(_ pieces: [Piece], geste: Geste.ID? = nil, inconnu: Bool = false) async {
+    /// `deja` : le cabinet a le même, d'une autre photo. Rien ne part, sauf s'il touche « Renvoyer ».
+    func deposer(_ pieces: [Piece], geste: Geste.ID? = nil, inconnu: Bool = false, deja: Bool = false) async {
         guard let premiere = pieces.first else { return suivante() }
-        let id = prise.id, but = prise.but, chez = prise.chez, photos = prise.tenues, garde = garder(pieces, geste: geste, dans: delai)
+        let id = prise.id, but = prise.but, chez = prise.chez, photos = prise.tenues, garde = deja ? Garde() : garder(pieces, geste: geste, dans: delai)
         // La réserve l'a : ses photos n'ont plus à attendre.
         prise.tenues = []
         garderPile()
@@ -73,25 +76,40 @@ extension Espace {
         }
 
         let p = Partance(envois: garde.envois, photos: photos, but: but, chez: chez, cliches: pieces.map(\.cliche), ou: Pochette(premiere.cliche.lecture.nature),
-                         deja: garde.envois.isEmpty, inconnu: inconnu)
+                         deja: garde.envois.isEmpty, renvoyable: deja, inconnu: inconnu)
         if !p.deja { reussites += 1 }
         withAnimation(mouvement(.glisse)) {
             partance = p
             if vue == .photo { envol = Envol(cliche: premiere.cliche, ou: p.ou) }
             promis.removeAll { !manque($0) }
         }
-        montrerPartance(p.id)
-        if delai > 0 {
-            programmer()
-        } else if let raison = await porter(garde.envois).refus.first {
-            withAnimation(mouvement(.glisse)) {
-                partance = nil
-                envol = nil
-            }
-            dire(Paroles.refuse(raison), pendant: 4.2)
-        }
+        await lancer(p)
         guard estLa(id) else { return }
         suivante()
+    }
+
+    /// Tout de suite, ou après le temps qu'il a pour changer d'avis.
+    private func lancer(_ p: Partance) async {
+        montrerPartance(p.id)
+        if delai > 0 { return programmer() }
+        guard let raison = await porter(p.envois).refus.first else { return }
+        withAnimation(mouvement(.glisse)) {
+            partance = nil
+            envol = nil
+        }
+        dire(Paroles.refuse(raison), pendant: 4.2)
+    }
+
+    /// « Renvoyer » : le cabinet a déjà le même, et il tient à celui-ci.
+    func renvoyer() async {
+        guard var p = partance, p.renvoyable else { return }
+        let garde = garder(p.cliches.map { Piece($0) }, dans: delai)
+        if let raison = garde.refus.first { return dire(Paroles.refuse(raison), pendant: 4.2) }
+        retenirPages(p.photos)
+        (p.envois, p.deja, p.renvoyable) = (garde.envois, garde.envois.isEmpty, false)
+        if !p.deja { reussites += 1 }
+        withAnimation(mouvement(.glisse)) { partance = p }
+        await lancer(p)
     }
 
     /// La pastille reste le temps de la lire.
