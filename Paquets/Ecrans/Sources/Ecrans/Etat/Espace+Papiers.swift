@@ -189,7 +189,7 @@ extension Espace {
 
     private func recevoirChoix(_ cliches: [Cliche]) async {
         // Un fichier pour toute l'année d'un fournisseur : un relevé, un échéancier, ses factures réunies. Le cabinet l'ouvre et range.
-        if let g = gesteVise, g.genre == .fichier || (g.genre == .mail && prise.origine == .fichier) { return await lireFichier(g, cliches) }
+        if let g = gesteVise, !g.unParUn, g.genre == .fichier || (g.genre == .mail && prise.origine == .fichier) { return await lireFichier(g, cliches) }
         lire(cliches.count)
         await recevoir(cliches)
     }
