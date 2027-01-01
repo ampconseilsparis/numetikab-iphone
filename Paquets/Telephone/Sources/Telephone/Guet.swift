@@ -71,6 +71,17 @@ nonisolated struct Quadrilatere: Equatable, Sendable {
     /// Un papier de comptes est écrit. Un carnet fermé, un téléphone, un carreau, non : au plus une ombre sur leur bord.
     func ecrit(_ mots: [Mot]) -> Bool { siens(mots).count >= 3 }
 
+    /// Des lignes dépassent du bord : le papier est mal découpé. Une seule, c'est peut-être celle du papier d'à côté.
+    func coupe(_ mots: [Mot]) -> Bool { depassent(mots) > 1 }
+
+    func depassent(_ mots: [Mot]) -> Int {
+        mots.count { m in
+            let marge = m.cadre.width / 10
+            let debut = CGPoint(x: m.cadre.minX + marge, y: m.cadre.midY), fin = CGPoint(x: m.cadre.maxX - marge, y: m.cadre.midY)
+            return m.texte.count > 3 && couvre(debut) != couvre(fin)
+        }
+    }
+
     // MARK: Chercher
 
     /// Ce qui a la forme d'un papier. Devant une table vide, Vision en montre un quand même : on ne le croit que s'il en est sûr.
@@ -94,11 +105,23 @@ nonisolated struct Quadrilatere: Equatable, Sendable {
     }
 
     /// Les papiers d'une photo, à découper. Ce qui est posé à côté sans rien d'écrit dessus n'en est pas un.
-    static func chercher(_ image: VNImageRequestHandler, plusieurs: Bool) -> [Quadrilatere] {
-        let formes = reperer(image, plusieurs: plusieurs)
-        guard formes.count > 1, let grand = formes.max(by: { $0.aire < $1.aire }) else { return formes }
-        let mots = Mot.lire(image, vite: true), ecrits = formes.filter { $0.ecrit(mots) }
-        return ecrits.isEmpty ? [grand] : ecrits
+    static func chercher(_ image: CIImage, plusieurs: Bool) -> [Quadrilatere] {
+        let demande = VNImageRequestHandler(ciImage: image), formes = reperer(demande, plusieurs: plusieurs)
+        guard let grand = formes.max(by: { $0.aire < $1.aire }) else { return [] }
+        let mots = Mot.lire(demande, vite: true), ecrits = formes.filter { $0.ecrit(mots) }
+        let papiers = (ecrits.isEmpty ? [grand] : ecrits).map { $0.coupe(mots) ? $0.dePres(image) : $0 }
+        // Il en resterait un coupé : la photo part entière, rien ne se perd.
+        return papiers.contains { $0.coupe(mots) } ? [] : papiers
+    }
+
+    /// Le même papier, cherché de plus près.
+    private func dePres(_ image: CIImage) -> Quadrilatere {
+        let points = coins.reduce(CGRect(origin: centre, size: .zero)) { $0.union(CGRect(origin: $1, size: .zero)) }
+        let c = points.insetBy(dx: -0.12, dy: -0.12).intersection(CGRect(x: 0, y: 0, width: 1, height: 1))
+        let cadre = Quadrilatere(CGPoint(x: c.minX, y: c.minY), CGPoint(x: c.maxX, y: c.minY), CGPoint(x: c.maxX, y: c.maxY), CGPoint(x: c.minX, y: c.maxY))
+        guard let trouve = Self.reperer(VNImageRequestHandler(ciImage: cadre.redresser(image)), plusieurs: false).first else { return self }
+        let mieux = cadre.dedans(trouve)
+        return mieux.couvre(centre) ? mieux : self
     }
 
     // MARK: Découper
@@ -123,7 +146,7 @@ nonisolated struct Quadrilatere: Equatable, Sendable {
         guard let page = Self.reperer(demande, plusieurs: false).first, page.aire > 0.25, page.aire < 0.93, page.entoureeDeNoir(coupe) else { return coupe }
         let mots = Mot.lire(demande, vite: true), siens = page.siens(mots)
         // Depuis la photo, et pas depuis la découpe : sans la vraie perspective, la page ressortirait étirée.
-        return page.ecrit(mots) && mots.allSatisfy { siens.contains($0) || $0.horloge } ? dedans(page).redresser(image) : coupe
+        return page.ecrit(mots) && !page.coupe(mots) && mots.allSatisfy { siens.contains($0) || $0.horloge } ? dedans(page).redresser(image) : coupe
     }
 
     /// Ce qui a été trouvé dans la découpe, remis à sa place dans l'image entière.

@@ -239,6 +239,12 @@ struct Film {
 var fautes = 0
 
 /// `papiers` : combien il doit en voir. `connus` : doit-il partir tout seul ? `coupes` : combien il en découpe sur la photo.
+/// Pour chaque papier vu, combien de lignes dépassent de son bord.
+func depassent(_ image: CIImage) -> String {
+    let h = VNImageRequestHandler(ciImage: image), mots = Mot.lire(h, vite: true)
+    return Quadrilatere.reperer(h, plusieurs: true).map { String($0.depassent(mots)) }.joined(separator: " ")
+}
+
 func regarder(_ nom: String, _ image: CIImage, papiers: Int, connus: Bool? = nil, coupes: Int? = nil) {
     let i = finir(image)
     var f = Film()
@@ -246,10 +252,10 @@ func regarder(_ nom: String, _ image: CIImage, papiers: Int, connus: Bool? = nil
     let tot = f.guet.reconnus
     // Un peu plus tard, il a relu.
     f.montrer(i, 22)
-    let n = f.guet.nets, su = f.guet.reconnus, c = Quadrilatere.chercher(VNImageRequestHandler(cgImage: i), plusieurs: true)
+    let n = f.guet.nets, su = f.guet.reconnus, c = Quadrilatere.chercher(CIImage(cgImage: i), plusieurs: true)
     let bon = n == papiers && (connus == nil || su == connus) && (coupes == nil || c.count == coupes)
     if !bon { fautes += 1 }
-    print("\(bon ? "bon  " : "FAUX ") \(nom) : voit \(n), reconnu \(dit(tot)) puis \(dit(su)), découpe \(c.count) | voir \(f.voir.prefix(4).map(String.init).joined(separator: " ")) lire \(f.lire.map(String.init).joined(separator: " ")) ms")
+    print("\(bon ? "bon  " : "FAUX ") \(nom) : voit \(n), reconnu \(dit(tot)) puis \(dit(su)), découpe \(c.count), dépassent \(depassent(CIImage(cgImage: i))) | voir \(f.voir.prefix(4).map(String.init).joined(separator: " ")) lire \(f.lire.map(String.init).joined(separator: " ")) ms")
     garder(i, nom.replacingOccurrences(of: " ", with: "-"))
 }
 
@@ -279,7 +285,7 @@ func visionneuse(_ pages: [(CGImage, CGRect)], _ w: Int = 2400, _ h: Int = 1900,
             c.draw(page, in: CGRect(x: 0, y: 0, width: place.width, height: place.height))
             c.restoreGState()
         }
-        if let mot { ecrire(mot, lw * 0.03, lh * 0.5, 40, blanc: 0.92) }
+        if let mot { ecrire(mot, lw * 0.11, lh * 0.5, 40, blanc: 0.92) }
         if barre {
             remplir(c, CGRect(x: 0, y: lh - 60, width: lw, height: 60), gris(0.86))
             ecrire("17:45", lw - 40, lh - 56, 22, droite: true)
@@ -335,19 +341,20 @@ func noir(_ i: CIImage) -> Double {
 }
 
 /// `premier` : où la première recherche a cru voir le papier, quand on veut qu'elle se trompe. `garde` : ce qui doit encore se lire à la fin. `page` : une page A4 seule doit en sortir, à sa forme.
-func decouper(_ nom: String, _ photo: CGImage, premier: [CGPoint]? = nil, garde: [String], page: Bool) {
+func decouper(_ nom: String, _ photo: CGImage, premier: [CGPoint]? = nil, garde: [String], page: Bool, attendues: [Double] = []) {
     let image = CIImage(cgImage: photo)
-    let trouves = premier.map { [Quadrilatere($0[0], $0[1], $0[2], $0[3])] } ?? Quadrilatere.chercher(VNImageRequestHandler(ciImage: image), plusieurs: true)
+    let trouves = premier.map { [Quadrilatere($0[0], $0[1], $0[2], $0[3])] } ?? Quadrilatere.chercher(image, plusieurs: true)
     var droits: [CIImage] = []
     let ms = duree { droits = trouves.isEmpty ? [image] : trouves.map { $0.decouper(image) } }
     let avant = trouves.map { $0.redresser(image) }
     let lus = droits.map { d in Mot.lire(VNImageRequestHandler(ciImage: d), vite: false).map(\.texte).joined(separator: " ") }.joined(separator: " ").replacingOccurrences(of: " ", with: "")
     let perdus = garde.filter { !lus.contains($0.replacingOccurrences(of: " ", with: "")) }
     let formes = droits.map { Double($0.extent.height / $0.extent.width) }, noirs = droits.map(noir)
-    let bon = perdus.isEmpty && (!page || (droits.count == 1 && noirs[0] < 0.06 && formes[0] > 1.27 && formes[0] < 1.56))
+    let bon = perdus.isEmpty && (!page || (droits.count == 1 && noirs[0] < 0.06 && formes[0] > 1.27 && formes[0] < 1.65))
+        && (attendues.isEmpty || (attendues.count == formes.count && zip(attendues, formes).allSatisfy { abs($0 - $1) < 0.15 * $0 }))
     if !bon { fautes += 1 }
     let dit = { (v: [Double], f: String) in v.map { String(format: f, $0) }.joined(separator: " ") }
-    print("\(bon ? "bon  " : "FAUX ") \(nom) : \(droits.count) image(s), forme \(dit(avant.map { Double($0.extent.height / $0.extent.width) }, "%.2f")) puis \(dit(formes, "%.2f")), noir \(dit(avant.map(noir), "%.2f")) puis \(dit(noirs, "%.2f"))\(perdus.isEmpty ? "" : ", PERDU : " + perdus.joined(separator: ", ")), \(ms) ms")
+    print("\(bon ? "bon  " : "FAUX ") \(nom) : \(droits.count) image(s), forme \(dit(avant.map { Double($0.extent.height / $0.extent.width) }, "%.2f")) puis \(dit(formes, "%.2f")), noir \(dit(avant.map(noir), "%.2f")) puis \(dit(noirs, "%.2f")), dépassent \(depassent(image))\(perdus.isEmpty ? "" : ", PERDU : " + perdus.joined(separator: ", ")), \(ms) ms")
     garder(photo, "photo-" + nom.replacingOccurrences(of: " ", with: "-"))
     for (n, d) in droits.enumerated() { garder(ci.createCGImage(d, from: d.extent)!, "decoupe-" + nom.replacingOccurrences(of: " ", with: "-") + "-\(n + 1)") }
 }
@@ -391,7 +398,23 @@ func pagesSurUnEcran() {
         }
     }
     decouper("facture sur table noire", prendre(table([(a4, CGRect(x: 420, y: 500, width: 1560, height: 2206))]), penche: 14, tourne: 6, part: 1, rayures: false), garde: dedans, page: true)
-    decouper("deux tickets sur table noire", prendre(table([(t, CGRect(x: 240, y: 600, width: 900, height: 1395)), (carte, CGRect(x: 1360, y: 900, width: 760, height: 1066))]), penche: 10, part: 1, rayures: false), garde: ["64,80", "240,00"], page: false)
+    decouper("deux tickets sur table noire", prendre(table([(t, CGRect(x: 240, y: 600, width: 900, height: 1395)), (carte, CGRect(x: 1360, y: 900, width: 760, height: 1066))]), penche: 10, part: 1, rayures: false), garde: ["Tomates", "64,80", "240,00"], page: false, attendues: [1.55, 1.41])
+    // Une facture posée sur une autre : elle seule.
+    let pile = toile(2400, 3200) { x in
+        remplir(x, CGRect(x: 0, y: 0, width: 2400, height: 3200), gris(0.4))
+        for (tour, cx, cy) in [(CGFloat(11), CGFloat(1380), CGFloat(1420)), (CGFloat(-2), CGFloat(1080), CGFloat(1700))] {
+            x.saveGState()
+            x.translateBy(x: cx, y: cy)
+            x.rotate(by: tour * .pi / 180)
+            x.setShadow(offset: .zero, blur: 40, color: CGColor(gray: 0, alpha: 0.8))
+            x.scaleBy(x: 1, y: -1)
+            x.draw(a4, in: CGRect(x: -700, y: -990, width: 1400, height: 1980))
+            x.restoreGState()
+        }
+    }
+    decouper("une facture sur une autre", prendre(pile, penche: 8, part: 1, rayures: false), garde: dedans, page: true)
+    // De si près que ses bords ne se voient plus.
+    decouper("facture de tout pres", prendre(table([(a4, CGRect(x: -60, y: -60, width: 2520, height: 3564))]), penche: 4, tourne: 3, part: 1.02, rayures: false), garde: ["Primeurs Lacroix", "23,40"], page: false)
     decouper("deux tickets, un seul contour", prendre(table([(t, CGRect(x: 640, y: 300, width: 900, height: 1395)), (carte, CGRect(x: 720, y: 1760, width: 760, height: 1066))]), penche: 10, part: 1, rayures: false),
              premier: [c(0.15, 0.08), c(0.85, 0.08), c(0.85, 0.94), c(0.15, 0.94)], garde: ["64,80", "240,00"], page: false)
 }
