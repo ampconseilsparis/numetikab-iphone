@@ -185,8 +185,11 @@ func carrelage() -> CIImage {
 /// Posé à plat, un peu de travers, un peu plus loin en haut qu'en bas.
 func poser(_ papier: CGImage, _ fond: CIImage, _ x: CGFloat, _ y: CGFloat, largeur w: CGFloat, degres: CGFloat = 3) -> CIImage {
     let h = w * CGFloat(papier.height) / CGFloat(papier.width), a = degres * .pi / 180
-    let coins = [CGPoint(x: -w * 0.485, y: -h / 2), CGPoint(x: w * 0.485, y: -h / 2), CGPoint(x: w / 2, y: h / 2), CGPoint(x: -w / 2, y: h / 2)].map { p in
-        CGPoint(x: x + p.x * cos(a) - p.y * sin(a), y: CGFloat(haut) - (y + p.x * sin(a) + p.y * cos(a)))
+    let haute: CGFloat = w * 0.485, basse: CGFloat = w / 2, moitie: CGFloat = h / 2, c: CGFloat = cos(a), s: CGFloat = sin(a)
+    let plats: [CGPoint] = [CGPoint(x: -haute, y: -moitie), CGPoint(x: haute, y: -moitie), CGPoint(x: basse, y: moitie), CGPoint(x: -basse, y: moitie)]
+    let coins: [CGPoint] = plats.map { (p: CGPoint) -> CGPoint in
+        let dx: CGFloat = p.x * c - p.y * s, dy: CGFloat = p.x * s + p.y * c
+        return CGPoint(x: x + dx, y: CGFloat(haut) - y - dy)
     }
     let f = CIFilter.perspectiveTransform()
     f.inputImage = CIImage(cgImage: papier)
@@ -270,9 +273,13 @@ func surEcran(_ papiers: [(CGImage, [CGPoint])], _ w: Int, _ h: Int, autour: CGF
         if let mot { ecrire(mot, CGFloat(w) * 0.04, CGFloat(h) * 0.5, CGFloat(w) * 0.03, blanc: 0.9) }
     })
     for (papier, coins) in papiers {
-        let f = CIFilter.perspectiveTransform(), p = coins.map { CGPoint(x: $0.x * CGFloat(w), y: (1 - $0.y) * CGFloat(h)) }
+        let f = CIFilter.perspectiveTransform(), lw = CGFloat(w), lh = CGFloat(h)
+        let p: [CGPoint] = coins.map { (q: CGPoint) -> CGPoint in CGPoint(x: q.x * lw, y: lh - q.y * lh) }
         f.inputImage = CIImage(cgImage: papier)
-        (f.topLeft, f.topRight, f.bottomRight, f.bottomLeft) = (p[0], p[1], p[2], p[3])
+        f.topLeft = p[0]
+        f.topRight = p[1]
+        f.bottomRight = p[2]
+        f.bottomLeft = p[3]
         i = f.outputImage!.composited(over: i)
     }
     let r = CGRect(x: 0, y: 0, width: w, height: h), rayures = CIFilter.stripesGenerator()
