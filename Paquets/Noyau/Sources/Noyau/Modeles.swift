@@ -107,11 +107,14 @@ public struct Manque: Codable, Hashable, Sendable {
     public var societe: Societe.ID?
     public var mois: MoisEnCours?
     public var bilan: BilanEnCours?
+    /// Ses achats n'ont encore jamais été lus : une liste vide ne veut pas dire que tout est arrivé.
+    public var enPreparation: Bool?
 
-    public init(societe: Societe.ID? = nil, mois: MoisEnCours? = nil, bilan: BilanEnCours? = nil) {
+    public init(societe: Societe.ID? = nil, mois: MoisEnCours? = nil, bilan: BilanEnCours? = nil, enPreparation: Bool? = nil) {
         self.societe = societe
         self.mois = mois
         self.bilan = bilan
+        self.enPreparation = enPreparation
     }
 }
 
