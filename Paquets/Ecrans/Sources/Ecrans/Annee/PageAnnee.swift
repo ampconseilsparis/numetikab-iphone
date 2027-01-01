@@ -94,7 +94,7 @@ private struct LigneGeste: View {
         case .demande: .attente
         case .attend: .nuage
         case .lecture: .fichier
-        case nil: geste.genre == .mail ? .mail : geste.genre == .fichier ? .fichier : .calcul
+        case nil: geste.genre == .mail ? .mail : geste.unParUn ? .camera : geste.genre == .fichier ? .fichier : .calcul
         }
     }
 

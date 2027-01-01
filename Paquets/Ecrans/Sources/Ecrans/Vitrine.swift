@@ -14,7 +14,7 @@ public enum Vitrine: String, CaseIterable, Sendable {
     case ticketCarte, ticketForce, doute, mauvaisMois, unSoir, refuse, coupe
     case releves, relevesRecus, sansTicketZ, ouTrouver
     case achats, achatsToutes, achatsNovembre, achatsDemandees, ligne, ligneSeule, ligneArrivee, ligneSans, sans, sansForce, retrouvee, sansVous, papier
-    case achatsBeaucoup, achatsCherche, achatsSomme, fournisseur, fournisseurBeaucoup, fournisseurReste, photoFournisseur, anneeBeaucoup
+    case achatsBeaucoup, achatsCherche, achatsSomme, fournisseur, fournisseurBeaucoup, fournisseurReste, fournisseurTickets, photoFournisseur, anneeBeaucoup
     case documents, demandes, demandePhoto, demandePage, demandeSans, demandeRecue, rayon, lot, reserve
     case cabinet, reponse, courrier, equipe, salarie, bulletins, embauche
     case signature, signatureLue, signer, signee
@@ -244,6 +244,12 @@ public enum Vitrine: String, CaseIterable, Sendable {
         case .fournisseurBeaucoup:
             beaucoup(e, a)
             if let c = e.parFournisseur.first { e.ouvrir(chez: c.id) }
+        case .fournisseurTickets:
+            // Le carburant : on ne sait pas qui a vendu, et chaque ligne dit sa station.
+            beaucoup(e, a)
+            guard let c = e.parFournisseur.first(where: { $0.geste?.unParUn == true && $0.manquent > 1 }) else { return }
+            e.ouvrir(chez: c.id)
+            e.ligne = e.montres(c).first?.achats.first?.id
         case .anneeBeaucoup:
             beaucoup(e, a)
             e.ouvrir(.annee, dans: .achats)

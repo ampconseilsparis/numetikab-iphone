@@ -74,6 +74,7 @@ struct BoutonsGeste: View {
             case nil:
                 switch geste.genre {
                 case .mail: aFaire(Textes.Bilan.envoyerMail, chez == nil ? Textes.Bilan.jaDeja(geste.piece) : Textes.Accueil.photo, principal: ecrire, second: photographier)
+                case .fichier where geste.unParUn: aFaire(Textes.Factures.photos(combien), Textes.Accueil.fichier, principal: photographier, second: fichiers)
                 // Sans mail tout prêt, il envoie celles qu'il a, en photo.
                 case .fichier:
                     let mail = geste.corps != nil
@@ -127,6 +128,10 @@ struct BoutonsGeste: View {
     private func ecrire() { Task { await espace.ecrire(geste) } }
     private func outre() { Task { await espace.passerOutre(geste) } }
     private func choisir() { espace.choisir(.fichiers, pour: .geste(geste.id)) }
+    /// Un ou plusieurs fichiers : chacun trouve sa ligne.
+    private func fichiers() { if let chez { espace.choisir(.fichiers, pour: .papier(nil), chez: chez) } else { choisir() } }
+    /// Celles de ce mois avec les plus anciennes.
+    private var combien: Int { chez.flatMap { espace.chez($0)?.manquent } ?? geste.aTrouver }
 
     /// Un relevé, un échéancier : un seul papier répond pour toute l'année. Des factures, il les faut toutes, et chacune trouve sa ligne.
     private func photographier() {
@@ -136,6 +141,7 @@ struct BoutonsGeste: View {
     /// Le papier est là, finalement : le fichier d'un fournisseur, ou une photo.
     private func reprendre() {
         switch geste.genre {
+        case .fichier where geste.unParUn: photographier()
         case .fichier: choisir()
         case .mail: photographier()
         case .chiffres: espace.redonnerChiffres(geste)

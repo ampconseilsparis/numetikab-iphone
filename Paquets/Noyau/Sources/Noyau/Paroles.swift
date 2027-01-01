@@ -242,7 +242,8 @@ public enum Paroles {
         case nil: break
         }
         return switch (g.genre, g.piece) {
-        case (.fichier, _): Parole(t(g.manquent > 1 ? "Voici où trouver les \(g.manquent) factures." : "Il n’en manque plus qu’une."), .page)
+        case (.fichier, _) where g.manquent <= 1: Parole(t("Il n’en manque plus qu’une."), .page)
+        case (.fichier, _): Parole(t(g.unParUn ? "Montrez-les-moi, une par une." : "Voici où trouver les \(g.manquent) factures."), .page)
         case (.chiffres, _): Parole(t("Il me faut encore deux chiffres."), .yeux(.bas))
         case (.mail, .echeancier): Parole(t("L’échéancier du contrat suffit pour l’année."), .mail)
         case (.mail, .facture): Parole(t("Je lui demande un double. Relisez, envoyez."), .mail)
