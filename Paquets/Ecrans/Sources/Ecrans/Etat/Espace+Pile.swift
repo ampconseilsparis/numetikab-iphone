@@ -32,10 +32,11 @@ extension Espace {
         return (prise.tas.last?.count ?? 0) + 1
     }
 
-    /// Un relevé, un contrat : rien ne dit combien de pages il a.
+    /// Un relevé, un contrat : rien ne dit combien de pages il a. Une attestation, un RIB tiennent sur une feuille.
     private var sansFin: Bool {
-        let lue = prise.pile.last?.cliches.last?.lecture.nature ?? natureVisee
-        return [natureVisee, lue].contains { $0 == .releve || $0 == .document }
+        let lue = prise.pile.last?.cliches.last?.lecture
+        if lue?.sorte?.tientSurUnePage == true { return false }
+        return [natureVisee, lue?.nature ?? natureVisee].contains { $0 == .releve || $0 == .document }
     }
 
     /// Le dernier papier attend une autre page, ou qu'il dise « C'est tout ».

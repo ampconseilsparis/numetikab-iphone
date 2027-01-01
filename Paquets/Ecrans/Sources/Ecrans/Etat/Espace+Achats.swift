@@ -30,7 +30,7 @@ extension Espace {
         /// Son nom sans accent ni forme juridique : c'est lui qui réunit.
         var id: String
         var nom: String
-        /// Le plus récent en haut.
+        /// Janvier d'abord, puis février : l'ordre du calendrier.
         var achats: [Achat] = []
         /// De quoi tout demander d'un coup.
         var geste: Geste?
@@ -63,16 +63,18 @@ extension Espace {
     struct MoisDAchats: Hashable, Identifiable {
         /// Vide : le cabinet n'a pas leur date.
         var jour: Jour?
+        /// Celui d'au-dessus.
+        var apres: Jour?
         var achats: [Achat]
         var id: String { jour.map { "\($0.annee)-\($0.mois)" } ?? "" }
     }
 
     /// Ses propres factures, quand il en a envoyé. Ce ne sont pas des achats : elles se retrouvent au bout de la liste.
     var ventes: [Achat] {
-        papiers.filter { Pochette($0.nature) == .achats && $0.sens == .vente }.sorted { $0.jour > $1.jour }.map { Achat($0) }
+        papiers.filter { Pochette($0.nature) == .achats && $0.sens == .vente }.sorted { $0.jour < $1.jour }.map { Achat($0) }
     }
 
-    /// Tous les achats, du plus ancien au plus récent : le mois demandé, le reste de l'année, et ce qui est arrivé en plus.
+    /// Tous les achats, janvier d'abord : le mois demandé, le reste de l'année, et ce qui est arrivé en plus. Ceux sans date sont au bout.
     var achats: [Achat] {
         let jour = aujourdhui, connus = Dictionary(papiers.map { ($0.id, $0) }) { a, _ in a }
         var lignes: [Achat] = [], ranges: Set<Papier.ID> = []
@@ -116,7 +118,7 @@ extension Espace {
             tous.append(Chez(id: clef, nom: nom))
             return tous.count - 1
         }
-        for a in achats.reversed() where !a.chez.isEmpty {
+        for a in achats where !a.chez.isEmpty {
             let i = place(a.chez, a.nom), m = a.montant ?? .zero
             tous[i].achats.append(a)
             if a.manque || a.id == tenue { tous[i].poids = tous[i].poids + m }
@@ -198,11 +200,11 @@ extension Espace {
         return (debut...bout).map { r in CarteMois.Colonne(id: r, lettre: Textes.Bilan.lettres[r % 12], nombre: rangs.count { $0 == r }) }
     }
 
-    /// Le plus récent en haut, comme dans la liste. Une facture sans date a sa place à elle, où qu'elle tombe.
+    /// Un mois après l'autre, dans l'ordre de la liste. Une facture sans date a sa place à elle, où qu'elle tombe.
     static func parMois(_ achats: [Achat]) -> [MoisDAchats] {
         var mois: [MoisDAchats] = [], rang: [String: Int] = [:]
         for a in achats {
-            let m = MoisDAchats(jour: a.jour, achats: [a])
+            let m = MoisDAchats(jour: a.jour, apres: mois.last?.jour, achats: [a])
             if let i = rang[m.id] {
                 mois[i].achats.append(a)
             } else {
