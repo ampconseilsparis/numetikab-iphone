@@ -48,6 +48,9 @@ extension Textes {
         }
         public static func merci(_ prenom: String) -> String { t(prenom.isEmpty ? "Merci" : "Merci \(prenom)") }
         public static let plusRien = t("Vous n’avez plus rien à envoyer")
+        /// Ses achats n'ont pas encore été lus : ni « merci », ni « tout est là ».
+        public static func bonjour(_ prenom: String) -> String { t(prenom.isEmpty ? "Bonjour" : "Bonjour \(prenom)") }
+        public static let jePrepare = t("Je prépare votre liste")
         public static let posezIci = t("Posez un papier ici.\nJe le prends tout seul.")
         public static let posezEtTouchez = t("Posez un papier ici,\npuis touchez le bouton blanc.")
         public static let prendre = t("Prendre la photo")
@@ -118,6 +121,8 @@ extension Textes {
         public static func ilEnManque(_ n: Int) -> String { t("Il en manque \(n)") }
         public static func toutesArrivees(_ mois: Int?) -> String { t("Toutes vos factures \(mois.map { Textes.Factures.de($0) + " " } ?? "")sont arrivées") }
         public static let rienAchete = t("Aucune facture à envoyer pour le moment")
+        public static let listeSePrepare = t("Votre liste se prépare")
+        public static let envoyerDeja = t("Vous pouvez déjà envoyer vos factures.")
         public static let aEnvoyer = t("À envoyer")
         public static let toutes = "Toutes"
         public static func sur(_ n: Int, _ total: Int) -> String { t("\(n) sur \(total)") }

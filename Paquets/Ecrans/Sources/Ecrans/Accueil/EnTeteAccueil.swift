@@ -95,6 +95,6 @@ struct BoutonDuQuai: ButtonStyle {
 }
 
 extension Espace {
-    /// Tout est fait, et il y avait quelque chose à faire ce mois-ci.
-    var moisFini: Bool { etat == .pret && mois.map { !$0.vide } == true && carteDevant == nil }
+    /// Tout est fait, et il y avait quelque chose à faire ce mois-ci. Ses achats pas encore lus, on ne sait pas.
+    var moisFini: Bool { etat == .pret && !enPreparation && mois.map { !$0.vide } == true && carteDevant == nil }
 }
