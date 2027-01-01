@@ -177,6 +177,8 @@ struct LectureTests {
     @Test(arguments: [
         (["NORD ASCENSEURS", "FACTURE N° 88", "Contrat de maintenance 2027", "Total TTC 240,00 €"], .facture),
         (["Contrat de maintenance 2027", "TVA 20 % 40,00", "Total 240,00 €"], .ticket), (["LE VERGER", "RIB FR76 3000 4000 0100", "TOTAL 64,80"], .ticket),
+        (["Cabinet du Port", "Note d'honoraires", "RIB", "FR76 3000 4000", "Total 240,00 €"], .ticket),
+        (["AVIS DE CONTRAVENTION", "Procès-verbal n° 88", "Amende forfaitaire 90,00 €"], .ticket),
         (["AGENCE DU PARC", "AVIS D'ECHEANCE", "Bail commercial du 3 quai du Nord", "Loyer 1 200,00 €"], .ticket),
         (["MAISON VULCANO", "DEVIS N° 2027-014", "Contrat d'entretien", "Total TTC 9 800,00 €"], .devis),
         (["BANQUE DES LILAS", "RELEVE DE COMPTE", "RIB", "du 01/12/2026 au 31/12/2026"], .releve),

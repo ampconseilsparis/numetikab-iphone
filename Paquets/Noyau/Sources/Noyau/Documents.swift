@@ -47,6 +47,9 @@ public enum SorteDeDocument: Hashable, Sendable, CaseIterable {
     /// Une seule feuille : il part sans attendre la suivante, et « Page 2 » reste à portée de main.
     public var tientSurUnePage: Bool { [.rib, .carteGrise, .vigilance, .fiscale, .assurance, .attestation].contains(self) }
 
+    /// Un RIB en haut d'une note à payer n'est pas le papier : celui qui a un total est un achat.
+    var naPasDeTotal: Bool { self == .rib || self == .identite }
+
     /// Un avis d'impôt se paie : sans demande du cabinet, il part comme une lettre.
     var estUneLettre: Bool { self == .cfe || self == .fonciere }
 
