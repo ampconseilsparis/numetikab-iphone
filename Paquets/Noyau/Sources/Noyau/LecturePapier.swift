@@ -102,11 +102,12 @@ extension Lecture {
         if nature == .releve { (montant, tva) = (nil, nil) } else { fournisseur = nil }
     }
 
-    /// Une facture parle aussi d'un contrat ou d'une attestation : elle a dit son nom avant. Un avis d'échéance, une quittance se paient.
+    /// Une facture parle aussi d'un contrat ou d'une attestation : elle a dit son nom avant. Un avis d'échéance, une quittance, une amende se paient.
     private static func estUnAchat(_ lignes: [[String]], avant titre: Int) -> Bool {
+        let aPayer = [" net a payer ", " avis d echeance ", " quittance ", " appel de ", " contravention ", " amende forfaitaire ", " post stationnement "]
         let dits = lignes.map { " " + $0.joined(separator: " ") + " " }
         return dits.prefix(titre + 1).contains { l in ["facture", " devis "].contains { l.contains($0) } }
-            || dits.contains { l in [" net a payer ", " avis d echeance ", " quittance ", " appel de "].contains { l.contains($0) } }
+            || dits.contains { l in aPayer.contains { l.contains($0) } }
     }
 
     // MARK: Tout un mois
