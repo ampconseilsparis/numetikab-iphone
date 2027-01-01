@@ -177,6 +177,25 @@ struct VraiClientTests {
         #expect(e.page == nil && e.lignes(e.parFournisseur).aEnvoyer.first?.id == "chez-boissons dorval")
     }
 
+    /// « Carburant » n'est pas un fournisseur : rien à lui écrire. Chaque ligne dit sa station, et un ticket la retrouve par sa somme et son jour.
+    @Test func leCarburantTicketParTicket() async throws {
+        let e = try await ouvrir(try Self.lire("../scenario/beaucoup.json", Manque.self))
+        let c = try #require(e.chez("carburant")), g = try #require(c.geste)
+        #expect(g.unParUn && g.corps == nil && c.manquent == 36 && e.resume(c) == Textes.Pochettes.factures(36, .facture, nil))
+        #expect(c.achats.allSatisfy { $0.moyen?.contains("chez") == true && !$0.ou.isEmpty } && Set(c.achats.map(\.moyen)).count == 3)
+        #expect(Textes.Bilan.resume(g) == Typo.afficher("33 factures à photographier") && Textes.Factures.photos(c.manquent) == Textes.Factures.photo)
+        let plein = try #require(c.achats.first { $0.aEnvoyer })
+        e.ouvrir(chez: c.id)
+        e.choisir(.fichiers, pour: .papier(nil), chez: c.id)
+        e.selecteur = nil
+        appareil.devant = [Cliche(fichier: Data("plein".utf8), lecture: Lecture(nature: .facture, fournisseur: "Station du Lac", jour: plein.jour, montant: plein.montant), origine: .fichier)]
+        await e.recevoirFichiers([Data("plein".utf8)], origine: .fichier)
+        #expect(await source.deposes.last?.paiement == plein.id && e.chez("carburant")?.manquent == 35)
+        // Un chèque non plus ne dit pas à qui : seule, sa facture garde sa ligne.
+        let cheque = try #require(e.parFournisseur.first { $0.nom.hasPrefix("Chèque") })
+        #expect(cheque.geste?.unParUn == true && cheque.manquent == 1 && cheque.achats.first?.moyen == nil && cheque.achats.first?.ou.isEmpty == false)
+    }
+
     // MARK: Le mois
 
     /// Fin décembre, le cabinet demande encore ceux de novembre : on parle de novembre, et le compte garde ceux qui sont arrivés.

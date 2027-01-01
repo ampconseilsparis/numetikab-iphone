@@ -198,7 +198,7 @@ private struct PanneauRefus: View {
                 Text(Textes.Envoi.refusSuite(refus)).texte(15.5, .regular, .encreDouce).lineSpacing(2)
             }
         } boutons: {
-            if let g = espace.gesteVise, g.genre == .fichier {
+            if let g = espace.gesteVise, g.genre == .fichier, !g.unParUn {
                 Button(Textes.Bilan.choisir) { espace.choisir(.fichiers, pour: .geste(g.id)) }.buttonStyle(BoutonPrincipal())
             } else if espace.prise.origine == .fichier {
                 Button(Textes.Envoi.autreFichier) { espace.autreFichier() }.buttonStyle(BoutonPrincipal())

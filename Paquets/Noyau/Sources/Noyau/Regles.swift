@@ -197,6 +197,8 @@ public struct Rampe: Hashable, Sendable {
 extension Geste {
     /// Un relevé couvre l'année, un double suffit. Des factures, il les faut toutes.
     public var suffitDUn: Bool { piece != .factures || nombre <= 1 }
+    /// Ni mail à envoyer, ni marche à suivre : le carburant d'une année, un chèque, on ne sait pas qui a vendu. Chaque ticket se montre à part.
+    public var unParUn: Bool { genre == .fichier && corps == nil && (etapes ?? []).isEmpty }
     /// Celles que le cabinet n'a pas encore.
     public var manquent: Int { max(0, nombre - (recus ?? 0)) }
     /// Celles que le client doit encore trouver : les autres sont prises, et attendent le réseau.
@@ -351,7 +353,7 @@ extension BilanEnCours {
 extension BilanEnCours {
     /// Les paiements d'avant ce mois, fournisseur par fournisseur. Vide quand le cabinet n'en donne que le nombre.
     public var fournisseurs: [Fournisseur] {
-        gestes.compactMap { g in g.paiements.map { Fournisseur(id: g.id, nom: g.nom, nature: .facture, ou: "", paiements: $0) } }
+        gestes.compactMap { g in g.paiements.map { Fournisseur(id: g.id, nom: g.nom, nature: .facture, ou: g.ou ?? "", paiements: $0) } }
     }
 
     /// Un paiement de l'année avance, ou revient dans la liste.
