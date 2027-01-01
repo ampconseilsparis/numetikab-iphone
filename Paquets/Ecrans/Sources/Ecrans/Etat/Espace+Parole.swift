@@ -182,6 +182,7 @@ extension Espace {
             let du = sansFactureDuMois
             return EnTete(T.ilManque(n), du > .zero ? T.sansFacture(du) : n > 1 ? T.unParUn : T.montrezLe)
         }
+        if enPreparation { return EnTete(T.bonjour(prenom), T.jePrepare) }
         let cartes = jeu
         guard !cartes.isEmpty else { return EnTete(T.merci(prenom), T.plusRien, .content) }
         var questions = 0, signatures = 0

@@ -769,6 +769,11 @@ struct GestesTests {
         e.baseGestion = nil
         e.recalculer()
         #expect(e.jeu.isEmpty && e.enTete == EnTete(T.merci("Nadia"), T.plusRien, .content) && e.antenne == .verte)
+        #expect(e.moisFini)
+        // Ses achats n'ont pas encore été lus : personne ne sait si tout est là.
+        e.base.enPreparation = true
+        e.recalculer()
+        #expect(e.enTete == EnTete(T.bonjour("Nadia"), T.jePrepare) && !e.moisFini && e.antenne == .verte)
     }
 
     @Test func lEnTeteQuandIlVoitEtQuandIlLit() async throws {

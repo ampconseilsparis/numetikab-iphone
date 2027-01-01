@@ -267,9 +267,6 @@ public enum Textes {
         public static let chercher = "Un fournisseur, un montant"
         public static let rienTrouve = t("Rien ne correspond. Essayez un montant.")
 
-        public static let videTitre = "Rien à envoyer"
-        public static func vide(_ prenom: String) -> String { t("\(prenom) prépare votre liste. Vous pouvez déjà envoyer vos factures.") }
-        public static let videRecu = "Vos papiers arriveront ici"
         public static let videRecuSous = t("Prenez le premier en photo, vous verrez où il en est.")
         public static func attendReseau(_ n: Int) -> String { t(n > 1 ? "\(n) papiers attendent le réseau" : "1 papier attend le réseau") }
         public static let partiraSeul = t("Rien à refaire. Ils partiront tout seuls.")
