@@ -189,7 +189,7 @@ extension Espace {
         // Un Kbis n'a pas de total. S'il annonce ses pages, on les attend quand même.
         if document, reste == .total { return .rien }
         // Il manque seulement le mot « Total » : si son paiement se trouve quand même, on ne demande rien.
-        if reste == .total, case .sur = Rapprochement.chercher(derniere, dans: mois?.fournisseurs ?? []) { return .rien }
+        if reste == .total, case .sur = Rapprochement.chercher(derniere, dans: dus) { return .rien }
         return reste
     }
 
@@ -269,7 +269,7 @@ extension Espace {
 
     /// Il commence autre chose : ce qui attendait une page ou une réponse part tel quel, sans rien lui demander.
     func laisser() {
-        let restees = prise.tenues + prise.pile, but = prise.but, id = prise.id, chez = societe?.id
+        let restees = prise.tenues + prise.pile, but = prise.but, clef = clefVisee, id = prise.id, chez = societe?.id
         guard !restees.isEmpty, !fige else { return }
         // Les dernières se lisent encore.
         let enCours = restees.map { lectures[$0.id] }
@@ -278,19 +278,19 @@ extension Espace {
             for i in photos.indices where photos[i].cliches.isEmpty {
                 if let lecture = enCours[i] { photos[i].cliches = await lecture.value }
             }
-            await confier(reunir(Self.separer(photos)), but, chez: chez)
+            await confier(reunir(Self.separer(photos)), but, de: clef, chez: chez)
             reserve?.lever(id)
         }
     }
 
-    /// Ces papiers partent tels quels, chez la société où il les a pris : le cabinet leur trouvera leur place.
-    func confier(_ papiers: [Cliche], _ but: Prise.But, chez: Societe.ID?) async {
+    /// Ces papiers partent tels quels, chez la société où il les a pris : le cabinet leur trouvera leur place. `clef` : le fournisseur dont il les montrait.
+    func confier(_ papiers: [Cliche], _ but: Prise.But, de clef: String? = nil, chez: Societe.ID?) async {
         let lisibles = papiers.filter { $0.refus == nil }
         guard !lisibles.isEmpty else { return }
         switch but {
         case .geste(let g): _ = await envoyer(lisibles.map { Piece($0) }, geste: g, chez: chez)
         case .courrier: _ = await envoyer(lisibles.map { Piece($0, genre: .courrier) }, chez: chez)
-        case .papier, .stock: _ = await envoyer(ici(chez) ? places(lisibles, but) : lisibles.map { Piece($0) }, chez: chez)
+        case .papier, .stock: _ = await envoyer(ici(chez) ? places(lisibles, but, chez: clef) : lisibles.map { Piece($0) }, chez: chez)
         }
     }
 

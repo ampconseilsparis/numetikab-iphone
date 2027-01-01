@@ -129,7 +129,8 @@ public enum Textes {
         /// « Payée par carte »
         public static func payee(_ n: Nature, _ moyen: String) -> String { t("\(n.estFeminin ? "Payée" : "Payé") \(moyen)") }
         public static let photo = "Prendre une photo"
-        public static func photos(_ n: Int) -> String { t("Prendre les \(n) en photo") }
+        /// « Prendre les 3 en photo ». Au-delà de neuf, elles se prennent une par une, pas d'un coup.
+        public static func photos(_ n: Int) -> String { (2...9).contains(n) ? t("Prendre les \(n) en photo") : photo }
         public static let autrement = "Autrement"
         public static let aujourdhui = "Aujourd’hui"
         public static let hier = "Hier"
@@ -629,22 +630,27 @@ public enum Textes {
             t(p.nombre > 0 ? "Ensuite viendra \(p.annee), avec \(Textes.nombre(p.nombre, "facture", "factures")) à retrouver." : "Ensuite viendra \(p.annee).")
         }
 
-        /// « 12 mois, un seul relevé », « 28 factures à télécharger »
+        /// « 12 mois, un seul relevé », « 28 factures à télécharger », « 36 factures à photographier »
         public static func resume(_ g: Geste) -> String {
             switch (g.piece, g.genre) {
             case (.releve, _): t("\(g.nombre) mois, un seul relevé")
             case (.echeancier, _): t("\(g.nombre) mois, l’échéancier suffit")
             case (.chiffres, _): t("Deux chiffres à donner")
-            case (_, .fichier): t("\(Textes.nombre(g.manquent, "facture", "factures")) à télécharger")
+            case (_, .fichier) where !g.unParUn: t("\(Textes.nombre(g.manquent, "facture", "factures")) à télécharger")
+            case (_, .fichier) where g.nombre > 1: t("\(Textes.nombre(g.manquent, "facture", "factures")) à photographier")
             case (_, _) where g.nombre > 1: t("\(Textes.nombre(g.manquent, "facture", "factures")), un seul mail")
             default: g.jour.map { t("Facture du \($0.long)") } ?? "Une facture"
             }
         }
 
         public static func combien(_ g: Geste) -> String {
-            switch g.piece {
-            case .releve, .echeancier: Textes.nombre(g.nombre, "loyer", "loyers")
-            case .factures, .facture: Textes.nombre(g.etat == .recu ? g.nombre : g.manquent, "facture", "factures")
+            combien([.releve, .echeancier].contains(g.piece) || g.etat == .recu ? g.nombre : g.manquent, g.piece)
+        }
+        /// « 12 loyers », « 17 factures »
+        public static func combien(_ n: Int, _ p: Geste.Piece) -> String {
+            switch p {
+            case .releve, .echeancier: Textes.nombre(n, "loyer", "loyers")
+            case .factures, .facture: Textes.nombre(n, "facture", "factures")
             case .chiffres: ""
             }
         }

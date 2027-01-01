@@ -48,7 +48,7 @@ public final class Espace {
     var chemins: [Pochette: [Page]] = [:]
     /// Le paiement déplié dans la pochette Achats.
     var ligne: Paiement.ID?
-    /// Achats montre toutes les factures du mois, pas seulement celles qui manquent.
+    /// Achats montre toutes les factures, pas seulement celles qui manquent.
     var toutes = false
     var panneau: Panneau?
     var lampe: Lampe?
@@ -304,10 +304,12 @@ public final class Espace {
     var chemin: [Page] { pochette.flatMap { chemins[$0] } ?? [] }
     var page: Page? { chemin.last }
 
+    /// Tout ce dont on a la liste : le mois demandé, puis le reste de l'année.
+    var dus: [Fournisseur] { (mois?.fournisseurs ?? []) + (bilan?.fournisseurs ?? []) }
+    /// Une ligne du mois, comme les cartes la montrent.
     func fournisseur(_ id: Fournisseur.ID) -> Fournisseur? { mois.flatMap { Regroupement.ranger($0.fournisseurs).first { $0.id == id } } }
     func fournisseur(de paiement: Paiement.ID) -> (Fournisseur, Paiement)? {
-        guard let mois else { return nil }
-        for f in mois.fournisseurs {
+        for f in dus {
             if let p = f.paiements.first(where: { $0.id == paiement }) { return (f, p) }
         }
         return nil
@@ -332,7 +334,7 @@ public final class Espace {
             vue = v
             panneau = nil
             // Il n'a finalement rien montré : l'appareil prend de nouveau tout ce qui vient.
-            if prise.but != .papier(nil), prise.repose { prise = Prise(but: .papier(nil)) }
+            if prise.but != .papier(nil) || prise.chez != nil, prise.repose { prise = Prise(but: .papier(nil)) }
         }
         mot = nil
         veiller()

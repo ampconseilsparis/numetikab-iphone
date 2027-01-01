@@ -20,7 +20,7 @@ nonisolated final class Messages: Essai {
         toucher(Textes.Acces.entrer(.visage))
 
         // Un premier papier part. Ensuite seulement, le robot demande quand rappeler les autres.
-        manquent(5, Textes.Accueil.achats)
+        manquent(75, Textes.Accueil.achats)
         attendre(2)
         toucher(Textes.Accueil.prendre)
         voir(Textes.Rappels.titre, application)
@@ -57,7 +57,7 @@ nonisolated final class Messages: Essai {
         voir(Paroles.arrive(.reponse)?.texte ?? "", application)
         photo("dans-l-application")
 
-        // L'application est fermée : la porte d'abord, puis la ligne dont parle le message, ouverte dans Achats.
+        // L'application est fermée : la porte d'abord, puis la ligne dont parle le message, ouverte chez son fournisseur.
         application.terminate()
         attendre(2)
         voir(try envoyer("reprendre"), ecran).tap()

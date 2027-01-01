@@ -57,6 +57,7 @@ struct PochetteOuverte: View {
         case .sansVous: PageSansVous(espace: espace)
         case .annee: PageAnnee(espace: espace)
         case .geste(let id): PageGeste(espace: espace, id: id)
+        case .fournisseur(let clef): PageFournisseur(espace: espace, clef: clef)
         case .rayon(let id): PageRayon(espace: espace, id: id)
         case .equipe: PageEquipe(espace: espace)
         case .salarie(let id): PageSalarie(espace: espace, id: id)

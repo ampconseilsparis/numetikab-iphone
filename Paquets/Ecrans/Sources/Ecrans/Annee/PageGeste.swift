@@ -1,7 +1,7 @@
 import Noyau
 import SwiftUI
 
-/// Un geste, et toute l'année de ce fournisseur est réglée.
+/// Un geste, et toute l'année de ce fournisseur est réglée. Le stock et la caisse, ou un fournisseur dont le cabinet ne donne que le nombre de factures : les autres ont `PageFournisseur`.
 struct PageGeste: View {
     let espace: Espace
     let id: Geste.ID
@@ -13,30 +13,10 @@ struct PageGeste: View {
                 EnTetePage(titre: g.genre == .chiffres ? Textes.Bilan.au(espace.bilan?.dernierJour) : g.nom) { espace.revenir() }
                 // Avant les mois : sur un petit iPhone, sa dernière ligne passait sous les boutons.
                 if force { Avertissement(alertes: alertes(g)).transition(.offset(y: 12).combined(with: .opacity)) }
-                if g.genre != .chiffres { CarteMois(geste: g, lettres: espace.bilan?.lettres ?? Textes.Bilan.lettres) }
-                switch g.etat {
-                case nil:
-                    switch g.genre {
-                    case .mail: MailPret(courriel: espace.courriel(g), adresse: espace.societe?.adressePapiers ?? "")
-                    case .fichier: if let etapes = g.etapes, !etapes.isEmpty { Etapes(etapes: etapes) }
-                    case .chiffres: DeuxChiffres(espace: espace)
-                    }
-                case .demande:
-                    CarteMot(titre: Textes.Bilan.parti, texte: g.demandeLe.map { Textes.Bilan.attente($0, aujourdhui: espace.aujourdhui, seul: espace.arriveSeul) } ?? Textes.Bilan.reponse(seul: espace.arriveSeul))
-                case .lecture:
-                    CarteMot(titre: (g.recus ?? 0) > 0 ? Textes.Bilan.etat(g, aujourdhui: espace.aujourdhui) : Textes.Bilan.arrive, texte: Textes.Bilan.onRange)
-                case .attend:
-                    let n = max(1, g.enRoute ?? 1)
-                    CarteMot(titre: Textes.Factures.attendReseau(n), texte: n > 1 ? Textes.Factures.partiraSeul : Textes.Factures.partiraSeulUn)
-                case .force where g.genre == .chiffres:
-                    CarteMot(titre: Textes.Bilan.repris, texte: espace.repris == [.caisse] ? Textes.Alertes.caisse(espace.collaborateur) : Textes.Alertes.stock(espace.collaborateur))
-                case .force:
-                    CarteMot(titre: Textes.Bilan.sans(g.piece), texte: Textes.Bilan.sansSuite(g.piece))
-                case .recu:
-                    CarteMot(titre: Textes.Bilan.etat(g, aujourdhui: espace.aujourdhui), texte: g.ensuite ?? Textes.Bilan.rangee)
-                }
+                if g.genre != .chiffres { CarteMois(g, lettres: espace.bilan?.lettres ?? Textes.Bilan.lettres) }
+                SuiteDuGeste(espace: espace, geste: g)
             }
-            .bas { Boutons(espace: espace, geste: g, force: force) }
+            .bas { BoutonsGeste(espace: espace, geste: g, force: force) }
         }
     }
 
@@ -46,19 +26,55 @@ struct PageGeste: View {
     }
 }
 
+/// Où il en est : le mail à envoyer, les étapes d'un fichier, ou ce qui va se passer.
+struct SuiteDuGeste: View {
+    let espace: Espace
+    let geste: Geste
+    /// Ses factures sont dessous, une par une : le mail se replie, et ce qui est arrivé n'a plus de carte.
+    var court = false
+
+    var body: some View {
+        let g = geste
+        switch g.etat {
+        case nil:
+            switch g.genre {
+            case .mail: MailPret(espace: espace, courriel: espace.courriel(g), replie: court)
+            case .fichier: if let etapes = g.etapes, !etapes.isEmpty { Etapes(etapes: etapes) }
+            case .chiffres: DeuxChiffres(espace: espace)
+            }
+        case .demande:
+            CarteMot(titre: Textes.Bilan.parti, texte: g.demandeLe.map { Textes.Bilan.attente($0, aujourdhui: espace.aujourdhui, seul: espace.arriveSeul) } ?? Textes.Bilan.reponse(seul: espace.arriveSeul))
+        case .lecture:
+            CarteMot(titre: (g.recus ?? 0) > 0 ? Textes.Bilan.etat(g, aujourdhui: espace.aujourdhui) : Textes.Bilan.arrive, texte: Textes.Bilan.onRange)
+        case .attend:
+            let n = max(1, g.enRoute ?? 1)
+            CarteMot(titre: Textes.Factures.attendReseau(n), texte: n > 1 ? Textes.Factures.partiraSeul : Textes.Factures.partiraSeulUn)
+        case .force where g.genre == .chiffres:
+            CarteMot(titre: Textes.Bilan.repris, texte: espace.repris == [.caisse] ? Textes.Alertes.caisse(espace.collaborateur) : Textes.Alertes.stock(espace.collaborateur))
+        case .force:
+            CarteMot(titre: Textes.Bilan.sans(g.piece), texte: Textes.Bilan.sansSuite(g.piece))
+        case .recu:
+            if !court { CarteMot(titre: Textes.Bilan.etat(g, aujourdhui: espace.aujourdhui), texte: g.ensuite ?? Textes.Bilan.rangee) }
+        }
+    }
+}
+
 // MARK: Les boutons
 
-private struct Boutons: View {
+struct BoutonsGeste: View {
     let espace: Espace
     let geste: Geste
     let force: Bool
+    /// Le fournisseur dont la page montre les factures une par une : l'appareil photo les prend alors l'une après l'autre.
+    var chez: String?
 
     var body: some View {
         VStack(spacing: force ? 9 : 2) {
             switch geste.etat {
             case nil:
                 switch geste.genre {
-                case .mail: aFaire(Textes.Bilan.envoyerMail, Textes.Bilan.jaDeja(geste.piece), principal: ecrire, second: photographier)
+                case .mail: aFaire(Textes.Bilan.envoyerMail, chez == nil ? Textes.Bilan.jaDeja(geste.piece) : Textes.Accueil.photo, principal: ecrire, second: photographier)
+                case .fichier where geste.unParUn: aFaire(Textes.Factures.photos(combien), Textes.Accueil.fichier, principal: photographier, second: fichiers)
                 // Sans mail tout prêt, il envoie celles qu'il a, en photo.
                 case .fichier:
                     let mail = geste.corps != nil
@@ -112,11 +128,20 @@ private struct Boutons: View {
     private func ecrire() { Task { await espace.ecrire(geste) } }
     private func outre() { Task { await espace.passerOutre(geste) } }
     private func choisir() { espace.choisir(.fichiers, pour: .geste(geste.id)) }
-    private func photographier() { espace.photographier(.geste(geste.id)) }
+    /// Un ou plusieurs fichiers : chacun trouve sa ligne.
+    private func fichiers() { if let chez { espace.choisir(.fichiers, pour: .papier(nil), chez: chez) } else { choisir() } }
+    /// Celles de ce mois avec les plus anciennes.
+    private var combien: Int { chez.flatMap { espace.chez($0)?.manquent } ?? geste.aTrouver }
+
+    /// Un relevé, un échéancier : un seul papier répond pour toute l'année. Des factures, il les faut toutes, et chacune trouve sa ligne.
+    private func photographier() {
+        if let chez, geste.piece != .releve, geste.piece != .echeancier { espace.photographier(.papier(nil), chez: chez) } else { espace.photographier(.geste(geste.id)) }
+    }
 
     /// Le papier est là, finalement : le fichier d'un fournisseur, ou une photo.
     private func reprendre() {
         switch geste.genre {
+        case .fichier where geste.unParUn: photographier()
         case .fichier: choisir()
         case .mail: photographier()
         case .chiffres: espace.redonnerChiffres(geste)
@@ -126,40 +151,44 @@ private struct Boutons: View {
 
 // MARK: Les mois
 
-/// Un rond par facture qui manque, au-dessus de son mois.
-private struct CarteMois: View {
-    let geste: Geste
-    /// Celles de l'exercice, dans l'ordre.
-    let lettres: [String]
+/// Combien il en manque, et quand : un rond par facture au-dessus de son mois. Au-delà de trois, un nombre.
+struct CarteMois: View {
+    struct Colonne: Hashable, Identifiable {
+        let id: Int
+        let lettre: String
+        let nombre: Int
+    }
 
-    /// Ce qui manque encore. Une fois tout reçu, ce que ça pesait.
-    private var montant: String { (geste.etat == .recu ? geste.montant : geste.montantManquant).rond }
+    let titre: String
+    let montant: String
+    /// Vide quand tout est du même mois : il n'y a rien à montrer.
+    let colonnes: [Colonne]
+    /// Tout est là.
+    var recu = false
+    /// Ce qu'en dit VoiceOver.
+    var dit: String?
 
     var body: some View {
-        let haut = min(3, geste.parMois.max() ?? 1)
+        let haut = colonnes.map(\.nombre).max() ?? 0
         Carte {
             VStack(spacing: 11) {
                 DeuxBouts {
-                    Text(Textes.Bilan.combien(geste)).texte(16.5, .semibold, .encre)
+                    Text(titre).texte(16.5, .semibold, .encre)
                 } droite: {
-                    Text(montant).texte(16.5, .semibold, .encre).monospacedDigit()
+                    if !montant.isEmpty { Text(montant).texte(16.5, .semibold, .encre).monospacedDigit() }
                 }
-                HStack(spacing: 0) {
-                    ForEach(Array(geste.parMois.enumerated()), id: \.offset) { i, n in
-                        VStack(spacing: 4) {
-                            ZStack(alignment: .bottom) {
-                                Color.clear.frame(height: CGFloat(haut) * 13 - 4)
-                                VStack(spacing: 4) {
-                                    if n == 0 || geste.etat == .recu {
-                                        Circle().fill(geste.etat == .recu ? Color.vert : Color(0xC9F0EA)).frame(width: 5, height: 5).frame(height: 9)
-                                    } else {
-                                        ForEach(0..<min(n, 3), id: \.self) { _ in Circle().strokeBorder(Color(0x7F91BC), lineWidth: 2).frame(width: 9, height: 9) }
-                                    }
+                if !colonnes.isEmpty {
+                    HStack(spacing: 0) {
+                        ForEach(colonnes) { c in
+                            VStack(spacing: 4) {
+                                ZStack(alignment: .bottom) {
+                                    Color.clear.frame(height: haut > 3 ? 18 : CGFloat(max(1, haut)) * 13 - 4)
+                                    nombre(c.nombre, enChiffres: haut > 3)
                                 }
+                                Text(c.lettre).font(.system(size: 12)).foregroundStyle(Color.gris)
                             }
-                            Text(lettres[i % 12]).font(.system(size: 12)).foregroundStyle(Color.gris)
+                            .frame(maxWidth: .infinity)
                         }
-                        .frame(maxWidth: .infinity)
                     }
                 }
             }
@@ -167,7 +196,29 @@ private struct CarteMois: View {
             .padding(.vertical, 13)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Textes.Bilan.parMois(geste) + ", " + montant)
+        .accessibilityLabel((dit ?? titre) + (montant.isEmpty ? "" : ", " + montant))
+    }
+
+    @ViewBuilder private func nombre(_ n: Int, enChiffres: Bool) -> some View {
+        if n == 0 || recu {
+            Circle().fill(recu ? Color.vert : Color(0xC9F0EA)).frame(width: 5, height: 5).frame(height: enChiffres ? 18 : 9)
+        } else if enChiffres {
+            Text(String(n)).font(.system(size: 15, weight: .semibold)).monospacedDigit().foregroundStyle(Color.encreDouce).lineLimit(1).minimumScaleFactor(0.6).frame(height: 18)
+        } else {
+            VStack(spacing: 4) {
+                ForEach(0..<n, id: \.self) { _ in Circle().strokeBorder(Color(0x7F91BC), lineWidth: 2).frame(width: 9, height: 9) }
+            }
+        }
+    }
+}
+
+extension CarteMois {
+    /// Un geste dont le cabinet ne donne que les nombres. `lettres` : celles de l'exercice, dans l'ordre.
+    init(_ g: Geste, lettres: [String]) {
+        // Ce qui manque encore. Une fois tout reçu, ce que ça pesait.
+        self.init(titre: Textes.Bilan.combien(g), montant: (g.etat == .recu ? g.montant : g.montantManquant).rond,
+                  colonnes: g.parMois.enumerated().map { Colonne(id: $0.offset, lettre: lettres[$0.offset % 12], nombre: $0.element) },
+                  recu: g.etat == .recu, dit: Textes.Bilan.parMois(g))
     }
 }
 
@@ -190,23 +241,36 @@ struct CarteMot: View {
 // MARK: Le mail
 
 private struct MailPret: View {
+    let espace: Espace
     let courriel: Courriel
-    let adresse: String
+    /// Il se lit d'une touche.
+    let replie: Bool
+    @State private var ouvert = false
+
+    private var adresse: String { espace.societe?.adressePapiers ?? "" }
 
     var body: some View {
+        let entier = ouvert || !replie
         Carte {
             VStack(alignment: .leading, spacing: 0) {
                 entete(Textes.Bilan.a, courriel.a)
                 Trait()
                 entete(Textes.Bilan.objet, courriel.objet)
                 Trait()
-                Text(corps).texte(15.5, .regular, .encreDouce).lineSpacing(3)
-                    .padding(.top, 13)
-                    .fixedSize(horizontal: false, vertical: true)
+                if entier {
+                    Text(corps).texte(15.5, .regular, .encreDouce).lineSpacing(3)
+                        .padding(.top, 13)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .transition(.opacity)
+                } else {
+                    Button(Textes.Pochettes.lireLeMail) { withAnimation(espace.mouvement(.glisse)) { ouvert = true } }
+                        .buttonStyle(BoutonLien())
+                        .frame(maxWidth: .infinity)
+                }
             }
             .padding(.horizontal, 16)
             .padding(.top, 4)
-            .padding(.bottom, 16)
+            .padding(.bottom, entier ? 16 : 2)
         }
         Text(Textes.Bilan.reponse(seul: !adresse.isEmpty)).texte(14.5, .regular, .gris).padding(.leading, 4)
     }

@@ -48,7 +48,9 @@ extension Espace {
 
     private func refermerGeste(_ g: Geste) async {
         await patienter(0.7)
-        if page == .geste(g.id), let pochette { withAnimation(mouvement(.glisse)) { _ = chemins[pochette]?.popLast() } }
+        // La page d'un fournisseur reste s'il lui en manque encore : celles du mois.
+        let fini = page == .geste(g.id) || (page == .fournisseur(g.clef) && (chez(g.clef)?.manquent ?? 0) == 0)
+        if fini, let pochette { withAnimation(mouvement(.glisse)) { _ = chemins[pochette]?.popLast() } }
         force = nil
     }
 

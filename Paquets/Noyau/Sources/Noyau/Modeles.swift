@@ -323,9 +323,13 @@ public struct Geste: Codable, Hashable, Sendable, Identifiable {
     public var objet: String?
     public var corps: String?
     public var etapes: [String]?
+    /// Où trouver une de ses factures, en une phrase.
+    public var ou: String?
     public var ensuite: String?
     public var etat: Etat?
     public var demandeLe: Moment?
+    /// Ceux dont la facture manque, un par un, du plus ancien au plus récent. Vide quand le cabinet n'en donne que le nombre.
+    public var paiements: [Paiement]?
 }
 
 // MARK: Les papiers reçus
@@ -420,6 +424,13 @@ public struct FichierLu: Codable, Hashable, Sendable {
     /// Ce que pèsent celles qui manquaient.
     public var montant: Montant?
     public var pages: Int?
+
+    public init(lues: Int, deja: [Int] = [], montant: Montant? = nil, pages: Int? = nil) {
+        self.lues = lues
+        self.deja = deja
+        self.montant = montant
+        self.pages = pages
+    }
 
     public var nouvelles: Int { lues - deja.count }
 }
