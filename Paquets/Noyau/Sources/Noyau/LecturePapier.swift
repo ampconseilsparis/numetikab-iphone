@@ -78,7 +78,7 @@ extension Lecture {
             .releve
         } else if Self.estTicketZ(plates) {
             .ticketZ
-        } else if let titre, !titre.sorte.estUneLettre, tva ?? .zero == .zero, !Self.estUnAchat(mots, avant: titre.rang) {
+        } else if let titre, !titre.sorte.estUneLettre, tva ?? .zero == .zero, !(titre.sorte.naPasDeTotal && total != nil), !Self.estUnAchat(mots, avant: titre.rang) {
             .document
         } else if dit(["impots", "finances publiques", "urssaf"]), dit(["rappel", "avis", "mise en demeure", "relance"]) {
             .courrier
