@@ -48,6 +48,72 @@ struct RapprochementTests {
         #expect(Rapprochement.chercher(papier("Primeurs Lacroix", 38_620, "11/12/2026"), dans: [demande] + (try liste())) == .sur("primeurs-2"))
     }
 
+    private func demande(_ nom: String) -> Fournisseur { Fournisseur(id: "document-" + nom, nom: nom, nature: .document, ou: "", paiements: [Paiement(id: nom)]) }
+
+    /// Un document rejoint ce que le cabinet demande : par ce qu'il est, puis par ce qu'il dit.
+    @Test func unDocumentTrouveSaDemande() throws {
+        let attestation = Lecture(lignes: ["ASSURANCES DU PORT", "ATTESTATION D'ASSURANCE", "Responsabilité civile professionnelle", "Garantie 284,17 €"])
+        let camion = Lecture(lignes: ["Attestation d'assurance automobile", "Camion AB-123-CD"]), plan = Lecture(lignes: ["Attestation de conformité", "Hotte de la cuisine"])
+        var l = [demande("Kbis"), demande("Attestation d’assurance")] + (try liste())
+        #expect(Rapprochement.chercher(attestation, dans: l) == .sur("Attestation d’assurance"))
+        #expect(Rapprochement.chercher(camion, dans: l + [demande("Assurance du camion")]) == .sur("Assurance du camion"))
+        #expect(Rapprochement.chercher(plan, dans: l + [demande("Conformité de la hotte")]) == .sur("Conformité de la hotte"))
+        // Rien ne l'attend, ou deux l'attendent autant : le cabinet le range. Jamais sur un achat, même de la même somme.
+        #expect(Rapprochement.chercher(plan, dans: l) == .inconnu)
+        #expect(Rapprochement.chercher(attestation, dans: l + [demande("Assurance des locaux"), demande("Assurance du camion")]) == .sur("Attestation d’assurance"))
+        #expect(Rapprochement.chercher(attestation, dans: [demande("Assurance des locaux"), demande("Assurance du camion")]) == .inconnu)
+        // « Je ne l'ai pas », et la voilà.
+        l[1].paiements[0].etat = .explique(.sansFacture)
+        #expect(Rapprochement.chercher(attestation, dans: l) == .sur("Attestation d’assurance"))
+        // L'avis de CFE reste une lettre, sauf si le cabinet l'a demandé.
+        let cfe = Lecture(lignes: ["FINANCES PUBLIQUES", "AVIS D'IMPOT", "CFE 2026", "Montant à payer 612,00 €"])
+        #expect(Rapprochement.chercher(cfe, dans: l) == .inconnu && Rapprochement.chercher(cfe, dans: l + [demande("Avis de CFE")]) == .sur("Avis de CFE"))
+    }
+
+    private func chez(_ id: String, _ nom: String, _ jour: String, _ centimes: Int?, nature: Nature = .facture, numero: String? = nil, tva: Int? = nil, marques: Int = 2, etat: String? = nil) -> Papier {
+        Papier(id: id, fournisseur: nom, nature: nature, jour: Jour(lu: jour)!, montant: centimes.map(Montant.init(centimes:)), tva: tva.map(Montant.init(centimes:)), numero: numero,
+               origine: .photo, suivi: Array(repeating: Suivi(), count: marques), etat: etat)
+    }
+
+    /// La même facture, reprise en photo : elle ne part pas une deuxième fois.
+    @Test func leMemePapierUneAutrePhoto() {
+        let recu = [chez("g", "Garage Morin", "12/11/2026", 18_640, numero: "GM-2611-084", tva: 3_107)]
+        var l = papier("GARAGE MORIN SARL", 18_640, "12/11/2026")
+        #expect(Rapprochement.deja(l, parmi: recu, dans: []))
+        l.numero = "2611-084"
+        #expect(Rapprochement.deja(l, parmi: recu, dans: []))
+        // Un autre numéro, une autre taxe, un autre jour, une autre nature : ce n'est pas elle.
+        for autre in [{ $0.numero = "2611-085" }, { $0.tva = Montant(centimes: 1_000) }, { $0.jour = Jour(lu: "13/11/2026") }, { $0.montant = Montant(centimes: 18_650) }, { $0.nature = .ticket },
+                      { $0.fournisseur = "Garage du Canal" }, { $0.fournisseur = nil }, { $0.montant = nil }, { $0.jour = nil }] as [(inout Lecture) -> Void] {
+            var m = l
+            autre(&m)
+            #expect(!Rapprochement.deja(m, parmi: recu, dans: []))
+        }
+        // Le cabinet n'arrive pas à la lire : elle est attendue.
+        #expect(!Rapprochement.deja(l, parmi: [chez("g", "Garage Morin", "12/11/2026", 18_640, etat: "À reprendre")], dans: []))
+        // Deux comptes de la même banque ont le même nom et le même mois. Deux tickets Z, non.
+        #expect(!Rapprochement.deja(papier("Banque des Lilas", nil, "30/11/2026", nature: .releve), parmi: [chez("r", "Banque des Lilas", "30/11/2026", nil, nature: .releve)], dans: []))
+        #expect(Rapprochement.deja(papier(nil, 382_240, "30/11/2026", nature: .ticketZ), parmi: [chez("z", "Votre caisse", "30/11/2026", 382_240, nature: .ticketZ)], dans: []))
+    }
+
+    /// La même somme attend encore : on regarde si ce papier a déjà son paiement.
+    @Test func laMemeSommeAttendEncore() {
+        let novembre = papier("Loyer du Port", 120_000, "01/11/2026")
+        func loyers(_ etat: EtatPaiement?, _ jours: [String] = ["03/11/2026", "03/12/2026"]) -> [Fournisseur] {
+            var p = jours.enumerated().map { Paiement(id: "p\($0.offset)", jour: Jour(lu: $0.element), montant: Montant(euros: 1_200)) }
+            p[0].etat = etat
+            return [Fournisseur(id: "loyer", nom: "Loyer du Port", nature: .facture, ou: "", paiements: p)]
+        }
+        let recu = [chez("n", "Loyer du Port", "01/11/2026", 120_000)], paye = [chez("n", "Loyer du Port", "01/11/2026", 120_000, marques: 4)]
+        // Celle de novembre est à sa place : elle ne vaut pas pour décembre.
+        #expect(Rapprochement.deja(novembre, parmi: recu, dans: loyers(.recu(papier: "n"))))
+        #expect(Rapprochement.deja(novembre, parmi: paye, dans: loyers(.explique(.perdue))))
+        // Le cabinet l'a, mais la lui demande encore : elle repart, et sa ligne se règle.
+        #expect(!Rapprochement.deja(novembre, parmi: recu, dans: loyers(nil)))
+        // Deux fois la même somme le même jour : ce sont deux achats.
+        #expect(!Rapprochement.deja(novembre, parmi: recu, dans: loyers(.recu(papier: "n"), ["03/11/2026", "03/11/2026"])))
+    }
+
     /// Le total est froissé, mais le nom se lit : le client montre lequel.
     @Test func sansMontantOnDemandeLequel() throws {
         #expect(Rapprochement.chercher(papier("Primeurs Lacroix", nil), dans: try liste()) == .aConfirmer(["primeurs-1", "primeurs-2", "primeurs-3"]))

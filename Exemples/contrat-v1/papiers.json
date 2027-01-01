@@ -13,6 +13,7 @@
       { "quand": "2027-01-13T08:11" }
     ],
     "tva": 2650,
+    "numero": "HM-27-0112",
     "prevu_le": "2027-01-20",
     "comptee": "Marchandises",
     "reglement_nom": "Prélevée",
@@ -93,6 +94,7 @@
       { "quand": "2027-01-05T06:00" }
     ],
     "tva": 700,
+    "parent": "photo-0104",
     "comptee": "Téléphone et internet",
     "reglement_nom": "Payée",
     "reglement": "deux fois, le 4 janvier",
@@ -153,6 +155,7 @@
       { "quand": "2027-01-05T06:00" }
     ],
     "tva": 3033,
+    "numero": "FA 1228",
     "comptee": "Gaz et électricité",
     "reglement_nom": "Payée",
     "reglement": "par prélèvement, le 5 janvier"

@@ -129,6 +129,75 @@ struct LectureTests {
         #expect(Lecture(lignes: ["Facture", "11/01/2027", "Pizza Soleil", "12 rue des Lilas", "93100 Valbourg", "Total TTC 64,80 €", "Halles Moreau, SARL au capital de 8 000 €"], connus: tous).fournisseur == "Halles Moreau")
     }
 
+    /// « 14 rue des Lilas » ne parle pas de la SCI des Lilas, même attendue.
+    @Test func uneAdresseNEstPasUnNom() {
+        let tous = connus + ["SCI des Lilas", "Place des Vins", "Halles Moreau"]
+        let nom = { (lignes: [String]) in Lecture(lignes: lignes + ["Total TTC 64,80 €"], connus: tous).fournisseur }
+        #expect(nom(["Garage Morin", "14 rue des Lilas", "93100 Valbourg", "Facture n° 88"]) == "Garage Morin")
+        #expect(nom(["Garage Morin", "14bis, bd des Halles Moreau", "93100 Valbourg", "Facture n° 88"]) == "Garage Morin")
+        #expect(nom(["Banque des Lilas", "3 quai du Nord", "Facture n° 88"]) == "Banque des Lilas")
+        #expect(nom(["SCI DES LILAS 12 rue du Port", "Facture n° 88"]) == "SCI des Lilas")
+        #expect(nom(["Place des Vins", "12 rue du Port", "Facture n° 88"]) == "Place des Vins")
+        #expect(nom(["Facture 10234 Halles Moreau", "12 rue du Port"]) == "Halles Moreau")
+    }
+
+    /// Le bord du papier se lit comme un « 1 » collé au total. Le reste du papier dit la vérité, ou on ne touche à rien.
+    @Test(arguments: [
+        (["TICKET Z", "TOTAL TTC 13 822,40", "CARTE 3 180,40", "ESPECES 642,00", "dont TVA 20 % 637,07"], 382_240),
+        (["TICKET Z", "TOTAL TTC 13 822,40", "CARTE 3 180,40", "ESPECES 642,00"], 382_240),
+        (["Facture n° 88", "Total HT 150,00", "TVA 20 % 30,00", "Total TTC 1180,00"], 18_000),
+        // Deux taux, un total écrit deux fois, rien pour vérifier : ce qui est lu reste.
+        (["Facture n° 88", "TVA 5,5 % 11,19", "TVA 20 % 4,00", "Total TTC 1 238,60"], 123_860),
+        (["Facture n° 88", "TVA 20 % 637,07", "Total TTC 13 822,40", "Net à payer 13 822,40"], 1_382_240),
+        (["Facture n° 88", "Total TTC 1 240,00"], 124_000), (["Facture n° 88", "TVA 20 % 206,67", "Total TTC 1 240,00"], 124_000),
+        (["Facture n° 88", "TVA 20 % 20,00", "Total TTC 120,00"], 12_000),
+    ] as [([String], Int)])
+    func leTotalSeVerifie(_ lignes: [String], _ centimes: Int) {
+        #expect(Lecture(lignes: lignes).montant == Montant(centimes: centimes))
+    }
+
+    /// Un document se reconnaît à son titre. Ni date ni montant : sur un Kbis, ce sont ceux d'une naissance et d'un capital.
+    @Test(arguments: [
+        (["ASSURANCES DU PORT", "ATTESTATION D'ASSURANCE", "Responsabilité civile professionnelle", "Du 01/01/2027 au 31/12/2027", "Garantie 500 000,00 €"], .assurance),
+        (["Greffe du tribunal de commerce", "Extrait Kbis", "EXTRAIT D'IMMATRICULATION PRINCIPALE AU REGISTRE DU COMMERCE ET DES SOCIETES", "Capital 8 000,00 €"], .kbis),
+        (["REPUBLIQUE FRANCAISE", "CERTIFICAT D'IMMATRICULATION", "AB-123-CD"], .carteGrise),
+        (["BANQUE DES LILAS", "Relevé d'identité bancaire", "IBAN FR76 0000"], .rib),
+        (["Urssaf", "ATTESTATION DE VIGILANCE", "avis de situation"], .vigilance), (["Finances publiques", "Attestation de régularité fiscale", "avis"], .fiscale),
+        (["Bail commercial", "Entre les soussignés", "Loyer annuel 14 400,00 €"], .bail), (["CONTRAT DE PRET", "Capital emprunté 30 000,00 €"], .pret),
+        (["PASSEPORT"], .identite), (["Statuts", "Article 1"], .statuts), (["PROCES-VERBAL", "de l'assemblée générale"], .assemblee),
+        (["Contrat de location longue durée", "Véhicule AB-123-CD"], .location), (["Attestation sur l'honneur"], .attestation),
+    ] as [([String], SorteDeDocument)])
+    func unDocument(_ lignes: [String], _ sorte: SorteDeDocument) {
+        let l = Lecture(lignes: lignes, connus: connus)
+        #expect(l.nature == .document && l.sorte == sorte && l.reconnue)
+        #expect(l.montant == nil && l.jour == nil && l.tva == nil && l.fournisseur == Textes.Envoi.nom(sorte))
+    }
+
+    /// Une facture parle aussi d'un contrat, d'une attestation ou d'un RIB. Un loyer, une échéance se paient.
+    @Test(arguments: [
+        (["NORD ASCENSEURS", "FACTURE N° 88", "Contrat de maintenance 2027", "Total TTC 240,00 €"], .facture),
+        (["Contrat de maintenance 2027", "TVA 20 % 40,00", "Total 240,00 €"], .ticket), (["LE VERGER", "RIB FR76 3000 4000 0100", "TOTAL 64,80"], .ticket),
+        (["Cabinet du Port", "Note d'honoraires", "RIB", "FR76 3000 4000", "Total 240,00 €"], .ticket),
+        (["AVIS DE CONTRAVENTION", "Procès-verbal n° 88", "Amende forfaitaire 90,00 €"], .ticket),
+        (["AGENCE DU PARC", "AVIS D'ECHEANCE", "Bail commercial du 3 quai du Nord", "Loyer 1 200,00 €"], .ticket),
+        (["MAISON VULCANO", "DEVIS N° 2027-014", "Contrat d'entretien", "Total TTC 9 800,00 €"], .devis),
+        (["BANQUE DES LILAS", "RELEVE DE COMPTE", "RIB", "du 01/12/2026 au 31/12/2026"], .releve),
+        (["FINANCES PUBLIQUES", "AVIS D'IMPOT", "CFE 2026", "Montant à payer 612,00 €"], .courrier),
+    ] as [([String], Nature)])
+    func cePapierNEstPasUnDocument(_ lignes: [String], _ nature: Nature) {
+        let l = Lecture(lignes: lignes, connus: connus)
+        #expect(l.nature == nature && (l.sorte == nil || nature == .courrier))
+    }
+
+    @Test(arguments: [
+        ("Kbis", .kbis), ("Attestation d’assurance", .assurance), ("Assurance du véhicule", .assurance), ("Contrat de prêt et échéancier", .pret), ("Carte grise", .carteGrise),
+        ("Avis de CFE", .cfe), ("Avis de taxe foncière", .fonciere), ("Pièce d’identité", .identite), ("Contrat de location", .location), ("Attestation de vigilance", .vigilance),
+        ("RIB", .rib), ("Bail", .bail), ("Bail du 3 rue du Port", .bail), ("Photo de la vitrine", nil),
+    ] as [(String, SorteDeDocument?)])
+    func ceQueLeCabinetDemande(_ nom: String, _ sorte: SorteDeDocument?) {
+        #expect(SorteDeDocument(demande: nom) == sorte)
+    }
+
     @Test(arguments: [
         ("total ttc 1 240,00 €", [124_000]), ("tva 5,5 % 11,19", [1_119]), ("08/07/26 14:12", []), ("2 x 12,50 25,00", [1_250, 2_500]),
         ("08.07.26", []), ("45 €", [4_500]), ("tel 99 42 00 00 00", []), ("1.240,00", [124_000]), ("20 %", []),
