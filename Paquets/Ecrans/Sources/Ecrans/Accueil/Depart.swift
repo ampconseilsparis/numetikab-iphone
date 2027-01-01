@@ -127,9 +127,10 @@ struct PastilleDepart: View {
                 Button(Textes.Accueil.page(p.photos.count + 1, sur: nil)) { espace.ajouterPage() }.buttonStyle(BoutonDePastille())
             }
             if retour { Button(Textes.annuler) { espace.annulerDepart() }.buttonStyle(BoutonDePastille()) }
+            if p.renvoyable { Button(Textes.Accueil.renvoyer) { Task { await espace.renvoyer() } }.buttonStyle(BoutonDePastille()) }
         }
         .padding(.leading, 17)
-        .padding(.trailing, retour ? 6 : 20)
+        .padding(.trailing, retour || p.renvoyable ? 6 : 20)
         .frame(minHeight: 58)
         .background(Color(0x180F08).opacity(0.92), in: .rect(cornerRadius: 29))
         .shadow(color: .black.opacity(0.3), radius: 10, y: 5)

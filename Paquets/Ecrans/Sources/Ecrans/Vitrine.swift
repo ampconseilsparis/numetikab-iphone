@@ -104,7 +104,7 @@ public enum Vitrine: String, CaseIterable, Sendable {
         case .pastille, .rangee: await prendre(e, .papier(nil))
         case .pasDansLaListe, .dejaRecue:
             await viser(e, .papier(nil))
-            e.partance = Partance(cliches: [Cliche(lecture: a.pile.factureRetrouvee)], deja: self == .dejaRecue, inconnu: self == .pasDansLaListe)
+            e.partance = Partance(cliches: [Cliche(lecture: a.pile.factureRetrouvee)], deja: self == .dejaRecue, renvoyable: self == .dejaRecue, inconnu: self == .pasDansLaListe)
         case .garde, .enAttente:
             e.reseau = false
             for _ in 0..<(self == .garde ? 1 : 2) { await prendre(e, .papier(nil)) }

@@ -76,8 +76,10 @@ nonisolated final class Partage: Essai {
         XCTAssert(bouton.waitForExistence(timeout: 45), ou.debugDescription)
         bouton.tap()
         let nous = ou.descendants(matching: .any).matching(NSPredicate(format: "label == %@", Textes.application)).firstMatch
-        // La liste met parfois une demi-minute à s'ouvrir sur un Mac chargé.
-        _ = ou.cells.matching(identifier: "shareCell").firstMatch.waitForExistence(timeout: 40)
+        // La liste met parfois une demi-minute à s'ouvrir sur un Mac chargé, et un menu encore en train de s'ouvrir ne prend pas l'appui : on recommence.
+        for _ in 0..<2 where !ou.cells.matching(identifier: "shareCell").firstMatch.waitForExistence(timeout: 40) {
+            if bouton.exists, bouton.isHittable { bouton.tap() }
+        }
         for _ in 0..<7 where !(nous.waitForExistence(timeout: 3) && nous.isHittable) { glisser(ou) }
         attendre(0.6)
         photo(nom + "-la-liste-de-l-iphone")
